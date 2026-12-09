@@ -21,6 +21,12 @@ class CountryCodeTest {
         assertFalse(CountryCode.isForeign("+16045550123", "CA"))
     }
 
+    @Test fun internationalDialingPrefixUsesTheDetectedRegionsIddRules() {
+        // The US uses 011 as its international dialing prefix, not 00.
+        assertTrue(CountryCode.isForeign("011442079460000", "US"))
+        assertFalse(CountryCode.isForeign("0015417540000", "US"))
+    }
+
     @Test fun localMalformedAndUnknownNumbersAreNeverGuessedForeign() {
         assertFalse(CountryCode.isForeign("555-0100", "MX"))
         assertFalse(CountryCode.isForeign("+999123456789", "MX"))
