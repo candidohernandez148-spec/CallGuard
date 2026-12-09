@@ -61,6 +61,7 @@ internal object BlockedCallNotifier {
             .setAutoCancel(true)
             .setOnlyAlertOnce(true)
             .setCategory(android.app.Notification.CATEGORY_STATUS)
+            .setVisibility(android.app.Notification.VISIBILITY_PRIVATE)
             .build()
         manager.notify(NOTIFICATION_ID, notification)
     }
