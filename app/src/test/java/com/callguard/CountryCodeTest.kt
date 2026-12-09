@@ -5,18 +5,26 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CountryCodeTest {
-    @Test fun nationalAndOwnInternationalPrefixesAreNotForeign() {
-        assertFalse(CountryCode.isForeign("+525512345678", "52"))
-        assertFalse(CountryCode.isForeign("00525512345678", "52"))
-        assertFalse(CountryCode.isForeign("5512345678", "52"))
+    @Test fun mexicanNumbersRemainDomestic() {
+        assertFalse(CountryCode.isForeign("+525512345678", "MX"))
+        assertFalse(CountryCode.isForeign("00525512345678", "MX"))
+        assertFalse(CountryCode.isForeign("5512345678", "MX"))
     }
 
-    @Test fun otherInternationalPrefixIsForeign() {
-        assertTrue(CountryCode.isForeign("+14155550123", "52"))
-        assertTrue(CountryCode.isForeign("00442079460000", "52"))
+    @Test fun internationalNumbersAreComparedByRegionNotOnlyCallingCode() {
+        assertTrue(CountryCode.isForeign("+14155550123", "MX"))
+        assertTrue(CountryCode.isForeign("00442079460000", "MX"))
     }
 
-    @Test fun localNumbersAreNotGuessedAsForeign() {
-        assertFalse(CountryCode.isForeign("555-0100", "52"))
+    @Test fun sharedCallingCodeUsesActualRegion() {
+        assertTrue(CountryCode.isForeign("+14155550123", "CA"))
+        assertFalse(CountryCode.isForeign("+16045550123", "CA"))
+    }
+
+    @Test fun localMalformedAndUnknownNumbersAreNeverGuessedForeign() {
+        assertFalse(CountryCode.isForeign("555-0100", "MX"))
+        assertFalse(CountryCode.isForeign("+999123456789", "MX"))
+        assertFalse(CountryCode.isForeign("001234", "MX"))
+        assertFalse(CountryCode.isForeign("+14155550123", ""))
     }
 }
