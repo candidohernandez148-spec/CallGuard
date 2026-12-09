@@ -101,7 +101,7 @@ internal fun CallPolicyControls() {
             maxItemsInEachRow = if (wideLayout) 3 else 1
         ) {
             PolicyModule(title = "PROTECCIÓN", width = moduleWidth) {
-PolicyGroup(title = "Quién puede llamarte", modifier = Modifier.width(groupWidth)) {
+PolicyGroup(title = "Quién puede llamarte", modifier = Modifier.fillMaxWidth()) {
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 listOf(
                     CallPolicy.AllowMode.CONTACTS.ordinal to "Contactos",
@@ -154,7 +154,7 @@ PolicyGroup(title = "Quién puede llamarte", modifier = Modifier.width(groupWidt
                 }
             }
         }
-PolicyGroup(title = "Excepciones", modifier = Modifier.width(groupWidth)) {
+PolicyGroup(title = "Excepciones", modifier = Modifier.fillMaxWidth()) {
             PolicySwitchRow(
                 icon = Icons.Rounded.Replay,
                 accent = AccentGreen,
@@ -177,7 +177,7 @@ PolicyGroup(title = "Excepciones", modifier = Modifier.width(groupWidth)) {
         }
             }
             PolicyModule(title = "REGLAS", width = moduleWidth) {
-PolicyGroup(title = "Protección avanzada", modifier = Modifier.width(groupWidth)) {
+PolicyGroup(title = "Protección avanzada", modifier = Modifier.fillMaxWidth()) {
             val code = remember { CountryCode.ownCallingCode(context) }
             PolicySwitchRow(
                 icon = Icons.Rounded.Public,
@@ -219,7 +219,7 @@ PolicyGroup(title = "Protección avanzada", modifier = Modifier.width(groupWidth
                 }
             )
         }
-PolicyGroup(title = "Horario", modifier = Modifier.width(groupWidth)) {
+PolicyGroup(title = "Horario", modifier = Modifier.fillMaxWidth()) {
             PolicySwitchRow(
                 icon = Icons.Rounded.Schedule,
                 accent = AccentBlue,
@@ -256,7 +256,7 @@ PolicyGroup(title = "Horario", modifier = Modifier.width(groupWidth)) {
         }
             }
             PolicyModule(title = "ACTIVIDAD", width = moduleWidth) {
-PolicyGroup(title = "Pausa temporal", modifier = Modifier.width(groupWidth)) {
+PolicyGroup(title = "Pausa temporal", modifier = Modifier.fillMaxWidth()) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(30, 60, 120).forEach { minutes ->
                     OutlinedButton(
@@ -281,7 +281,7 @@ PolicyGroup(title = "Pausa temporal", modifier = Modifier.width(groupWidth)) {
                 }
             }
         }
-PolicyGroup(title = "Actividad", modifier = Modifier.width(groupWidth)) {
+PolicyGroup(title = "Actividad", modifier = Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.size(8.dp))
