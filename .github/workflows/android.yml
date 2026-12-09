@@ -73,6 +73,11 @@ jobs:
           echo "KEYSTORE_PATH=$RUNNER_TEMP/callguard-release.jks" >> "$GITHUB_ENV"
 
       - name: Build Android and run Kotlin unit tests (no emulator or device)
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/callguard-release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           gradle :app:assembleDebug
           gradle :app:testDebugUnitTest
