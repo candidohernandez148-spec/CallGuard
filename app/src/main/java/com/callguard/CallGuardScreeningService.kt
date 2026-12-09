@@ -89,7 +89,7 @@ class CallGuardScreeningService : CallScreeningService() {
                 setDisallowCall(true)
                 setRejectCall(true)
                 setSkipCallLog(false)
-                setSkipNotification(true)
+                setSkipNotification(policy.notificationsEnabled())
             }
         }.build()
 
@@ -99,7 +99,7 @@ class CallGuardScreeningService : CallScreeningService() {
         if (!allow) {
             runCatching {
                 policy.addBlocked(number, silenced = silence)
-                BlockedCallNotifier.show(this, policy)
+                if (!silence) BlockedCallNotifier.show(this, policy)
             }.onFailure { Log.w(TAG, "Unable to record blocked call", it) }
         }
         Log.i(TAG, "Call decision: $reason")
