@@ -28,11 +28,12 @@ The Gradle `preBuild` task compiles the Rust library for arm64-v8a, armeabi-v7a,
 cargo test --manifest-path rust/Cargo.toml
 gradle :app:assembleDebug
 gradle :app:testDebugUnitTest
+gradle :app:assembleRelease
 ```
 
 ## Automated testing policy
 
-CallGuard uses **simulated and automated tests only**. CI runs Rust unit tests and Kotlin/JVM unit tests against synthetic phone numbers, policy inputs, timestamps, and regional-number examples. The workflow does not provision an emulator, connect an Android device, place or receive a real call, use a SIM, or interact with a carrier. No real-call/device test is part of the acceptance criteria. A passing simulation verifies only the tested code paths; it does not certify behavior on a handset or mobile network.
+CallGuard uses **simulated and automated tests only**. CI runs Rust unit tests and Kotlin/JVM unit tests against synthetic phone numbers, policy inputs, timestamps, and regional-number examples. The workflow builds Debug and unsigned Release APKs and does not provision an emulator, connect an Android device, place or receive a real call, use a SIM, or interact with a carrier. The Release artifact is unsigned and must be signed through a controlled release process before distribution. No real-call/device test is part of the acceptance criteria. A passing simulation verifies only the tested code paths; it does not certify behavior on a handset or mobile network.
 
 ## How it works
 
