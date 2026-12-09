@@ -117,6 +117,8 @@ private fun CallGuardScreen() {
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
+                CallPolicyControls()
+
                 Text(
                     text = "Solo tus contactos pueden llamarte.",
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.72f)
