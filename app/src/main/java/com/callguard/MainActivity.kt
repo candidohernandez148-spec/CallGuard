@@ -294,7 +294,7 @@ private fun CallGuardScreen() {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        if (!contactsPermissionGranted && !contactsPromptAttempted) {
+                        if (!contactsPermissionGranted) {
                             Card(
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(22.dp),
@@ -306,15 +306,23 @@ private fun CallGuardScreen() {
                                     Text("Permite reconocer tus contactos", fontWeight = FontWeight.SemiBold)
                                     Button(
                                         onClick = {
-                                            permissionPrefs.edit().putBoolean("contacts_prompt_attempted", true).apply()
-                                            contactsPromptAttempted = true
-                                            contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+                                            if (contactsPromptAttempted && !shouldShowContactsRationale(context)) {
+                                                context.startActivity(android.content.Intent(
+                                                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                                    android.net.Uri.parse("package:" + context.packageName)
+                                                ))
+                                            } else {
+                                                permissionPrefs.edit().putBoolean("contacts_prompt_attempted", true).apply()
+                                                contactsPromptAttempted = true
+                                                contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+                                            }
                                         },
                                         modifier = Modifier.fillMaxWidth()
-                                    ) { Text("Permitir") }
+                                    ) { Text(if (contactsPromptAttempted) "Configurar" else "Permitir") }
                                 }
                             }
                         }
+                        if (!roleGranted) {
                             Card(
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(22.dp),
