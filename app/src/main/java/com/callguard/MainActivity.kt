@@ -215,67 +215,6 @@ private fun CallGuardScreen() {
                     }
                 }
 
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(20.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Text("Silenciamiento de SMS", fontWeight = FontWeight.SemiBold)
-                        Text(
-                            when {
-                                !contactsPermissionGranted ->
-                                    "Primero permite el acceso a tus contactos."
-                                !smsPermissionGranted ->
-                                    "CallGuard necesita recibir el aviso del SMS entrante para identificar al remitente. No necesita leer ni guardar el contenido del mensaje."
-                                !dndAccessGranted ->
-                                    "Concede acceso especial a No molestar para silenciar temporalmente las notificaciones de remitentes desconocidos."
-                                smsEnabled ->
-                                    "Activo. Los SMS de tus contactos mantienen sus avisos normales; los desconocidos se reciben sin interrupciones."
-                                else ->
-                                    "Desactivado. Los SMS seguirán llegando normalmente."
-                            }
-                        )
-                        Button(
-                            onClick = {
-                                when {
-                                    !contactsPermissionGranted ->
-                                        contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
-                                    !smsPermissionGranted ->
-                                        smsPermissionLauncher.launch(Manifest.permission.RECEIVE_SMS)
-                                    !dndAccessGranted ->
-                                        dndSettingsLauncher.launch(
-                                            Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
-                                        )
-                                    else -> {
-                                        val nextEnabled = !smsEnabled
-                                        SmsSilencingPreferences(context).setEnabled(nextEnabled)
-                                        smsEnabled = nextEnabled
-                                    }
-                                }
-                            },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                when {
-                                    !contactsPermissionGranted -> "Permitir acceso a contactos"
-                                    !smsPermissionGranted -> "Permitir recepción de SMS"
-                                    !dndAccessGranted -> "Permitir acceso a No molestar"
-                                    smsEnabled -> "Desactivar silenciamiento SMS"
-                                    else -> "Activar silenciamiento SMS"
-                                }
-                            )
-                        }
-                        Text(
-                            "Los SMS no se bloquean ni se borran. CallGuard no será tu aplicación SMS predeterminada. El silencio temporal puede afectar brevemente a otras notificaciones mientras Android publica el aviso del mensaje.",
-                            color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.72f)
-                        )
-                    }
-                }
-
                 Text(
                     "Cómo funciona",
                     fontSize = 20.sp,
