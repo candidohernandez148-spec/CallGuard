@@ -222,7 +222,7 @@ private fun CallGuardScreen() {
                                     protectionEnabled = it
                                     policy.setEnabled(it)
                                     if (!it) policy.resume()
-                                    protectionStatus = protectionStatusText(policy, roleGranted)
+                                    protectionStatus = protectionStatusText(policy, roleGranted, contactsPermissionGranted)
                                 },
                                 enabled = roleGranted
                             )
