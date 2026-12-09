@@ -73,7 +73,7 @@ internal class CallPolicy(context: Context) {
         val value = number?.takeIf { it.isNotBlank() } ?: "Número privado"
         val old = prefs.getStringSet("blocked_history", emptySet()).orEmpty().toMutableSet()
         old.add("${System.currentTimeMillis()}|$value")
-        while (old.size > 100) old.remove(old.minByOrNull { it.substringBefore('|').toLongOrNull() ?: Long.MAX_VALUE })
+        while (old.size > 100) old.minByOrNull { it.substringBefore('|').toLongOrNull() ?: Long.MAX_VALUE }?.let(old::remove)
         prefs.edit().putStringSet("blocked_history", old).apply()
     }
 
