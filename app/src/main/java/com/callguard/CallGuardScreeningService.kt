@@ -31,27 +31,36 @@ class CallGuardScreeningService : CallScreeningService() {
         try {
             if (policy.isEnabled() && !policy.isPaused()) {
                 val mode = policy.allowMode()
-                val contactsPermission = checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+                val filteringNow = policy.isFilteringNow()
+                val contactsPermission =
+                    checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
                 val needsContacts = contactsPermission &&
                     (mode == CallPolicy.AllowMode.CONTACTS || policy.blockForeignEnabled())
-                // Strict read: provider errors throw and the outer catch lets the call through.
-                val contacts = if (needsContacts) ContactsRepository.getPhoneNumbersStrict(this) else emptyList()
+
+                // Query only this caller, rather than scanning every contact on every call.
+                // Provider errors reach the outer fail-open handler.
+                val inContacts = number != null && needsContacts &&
+                    ContactsRepository.isNumberInContactsStrict(this, number)
                 val allowedNumbers = CallGuardPreferences(this).getAllowedNumbers()
                 val onAllowlist = number != null && numberMatcher.matches(number, allowedNumbers)
-                val inContacts = number != null && contacts.isNotEmpty() &&
-                    numberMatcher.matches(number, contacts)
                 val recentlyCalled = number != null && policy.wasRecentlyCalled(number)
                 val known = onAllowlist || recentlyCalled || inContacts ||
                     (mode == CallPolicy.AllowMode.CONTACTS && !contactsPermission) ||
                     (policy.blockForeignEnabled() && !contactsPermission)
 
-                // International blocking is independent of the schedule, but never overrides
-                // a contact, a saved number or a recent outgoing-call relationship.
-                val ownCode = if (policy.blockForeignEnabled()) CountryCode.ownCallingCode(this) else null
-                val foreignUnknown = number != null && ownCode != null &&
-                    CountryCode.isForeign(number, ownCode) && !known
+                // The master switch, pause and active schedule govern every blocking rule.
+                // International blocking never overrides a known contact or saved exception.
+                val ownCode = if (policy.blockForeignEnabled() && filteringNow) {
+                    CountryCode.ownCallingCode(this)
+                } else null
+                val isForeign = number != null && ownCode != null &&
+                    CountryCode.isForeign(number, ownCode)
+                val foreignUnknown = CallDecision.shouldBlockForeignNumber(
+                    filteringNow = filteringNow,
+                    isForeign = isForeign,
+                    isKnown = known
+                )
 
-                val filteringNow = policy.isFilteringNow()
                 val repeatedCaller = filteringNow &&
                     mode != CallPolicy.AllowMode.NOBODY &&
                     number != null && !onAllowlist && !inContacts && !recentlyCalled &&
