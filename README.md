@@ -11,6 +11,7 @@ CallGuard is an Android call-screening app built with **Kotlin + Jetpack Compose
 - No account, ads, backend, network access, or `INTERNET` permission.
 - Kotlin owns Android lifecycle, Telecom integration, contacts permission, and UI.
 - Rust owns deterministic phone-number normalization and contact-number matching.
+- Google libphonenumber supplies bundled, offline international-number metadata; it makes no runtime network requests.
 
 ## Requirements
 
@@ -59,7 +60,7 @@ The schedule and pause are evaluated at call time. The screening service stays s
 CallGuard can also:
 
 - Allow callbacks from numbers the user dialed in the previous seven days. Android reports outgoing calls to the selected call-screening role; the app stores at most 50 recent numbers locally and expires them after seven days.
-- Optionally identify explicit international numbers (plus prefix or 00 prefix) using the SIM/network country code. Unknown country information disables this rule rather than guessing. Contacts, saved allowlist numbers and recent callbacks remain exceptions.
+- Optionally identify explicit international numbers (plus prefix or 00 prefix) using bundled phone-number metadata and the SIM region (network region only as a fallback). Shared calling-code regions are distinguished where metadata permits. Unknown or invalid numbers are never guessed to be foreign. Contacts, saved allowlist numbers and recent callbacks remain exceptions.
 - Silence a call instead of rejecting it. Android keeps the call available in the dialer, but suppresses its ringtone; it is not a hard block.
 - Show one quiet, updating notification for filtered calls. Android 13 and later require the user to grant notification permission.
 
