@@ -17,6 +17,7 @@ class AllowlistPolicyTest {
         assertTrue(" + - () ".filter(Char::isDigit).isEmpty())
         assertFalse("".isNotBlank())
     }
+
     @Test
     fun savedListModeAllowsRepeatCallerButStillBlocksOtherUnknownNumbers() {
         val mode = CallPolicy.AllowMode.SAVED_LIST
@@ -48,6 +49,34 @@ class AllowlistPolicyTest {
         assertTrue(decide(CallPolicy.AllowMode.CONTACTS, hasNumber = false, contactsPermission = false))
     }
 
+    @Test
+    fun foreignNumbersAreNotBlockedOutsideTheActiveSchedule() {
+        assertFalse(CallDecision.shouldBlockForeignNumber(
+            filteringNow = false,
+            isForeign = true,
+            isKnown = false
+        ))
+    }
+
+    @Test
+    fun foreignNumbersAreBlockedOnlyWhenUnknownAndFilteringIsActive() {
+        assertTrue(CallDecision.shouldBlockForeignNumber(
+            filteringNow = true,
+            isForeign = true,
+            isKnown = false
+        ))
+        assertFalse(CallDecision.shouldBlockForeignNumber(
+            filteringNow = true,
+            isForeign = true,
+            isKnown = true
+        ))
+        assertFalse(CallDecision.shouldBlockForeignNumber(
+            filteringNow = true,
+            isForeign = false,
+            isKnown = false
+        ))
+    }
+
     private fun decide(
         mode: CallPolicy.AllowMode,
         filtering: Boolean = true,
@@ -65,5 +94,4 @@ class AllowlistPolicyTest {
         recentlyCalled = false,
         repeatedCaller = repeated
     )
-
 }
