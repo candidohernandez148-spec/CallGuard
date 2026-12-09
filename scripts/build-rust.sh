@@ -14,4 +14,4 @@ cargo ndk \
   -t armeabi-v7a \
   -t x86_64 \
   -o "$ROOT_DIR/app/src/main/jniLibs" \
-  build --manifest-path Cargo.toml --release
+  build --release
