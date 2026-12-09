@@ -5,7 +5,7 @@ import android.telecom.CallScreeningService
 import android.util.Log
 
 /**
- * Android's system invokes this service for incoming calls after the user grants
+ * Android invokes this service for incoming calls after the user grants
  * CallGuard the Call Screening role.
  */
 class CallGuardScreeningService : CallScreeningService() {
@@ -13,14 +13,13 @@ class CallGuardScreeningService : CallScreeningService() {
 
     override fun onScreenCall(details: Call.Details) {
         val number = details.handle?.schemeSpecificPart
-        val allowedNumbers = CallGuardPreferences(this).getAllowedNumbers().toTypedArray()
+        val contactsNumbers = ContactsRepository.getPhoneNumbers(this).toTypedArray()
 
+        // If contacts cannot be read, fail closed rather than allowing unknown callers.
         val shouldAllow = runCatching {
-            nativeFilter.nativeShouldAllow(number, allowedNumbers)
+            nativeFilter.nativeShouldAllow(number, contactsNumbers)
         }.getOrElse { error ->
-            // Fail closed: if the native filter fails, do not accidentally allow
-            // a number that is not on the user's allowlist.
-            Log.e(TAG, "Native allowlist check failed", error)
+            Log.e(TAG, "Native contacts check failed", error)
             false
         }
 
