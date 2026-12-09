@@ -37,7 +37,7 @@ class CallGuardScreeningService : CallScreeningService() {
                     )
                 }
                 reason = if (allow) "allowed" else "not in allowlist"
-                if (!allow && number != null && policy.isRepeated(number)) {
+                if (!allow && mode != CallPolicy.AllowMode.NOBODY && number != null && policy.isRepeated(number)) {
                     allow = true
                     reason = "repeat caller"
                 }
