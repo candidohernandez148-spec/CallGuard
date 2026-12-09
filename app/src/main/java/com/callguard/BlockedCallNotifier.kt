@@ -16,11 +16,12 @@ internal object BlockedCallNotifier {
     private const val CHANNEL_ID = "callguard_blocked_calls"
     private const val NOTIFICATION_ID = 4102
 
+    fun canNotify(context: Context): Boolean =
+        Build.VERSION.SDK_INT < 33 ||
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+
     fun show(context: Context, policy: CallPolicy) {
-        if (!policy.notificationsEnabled()) return
-        if (Build.VERSION.SDK_INT >= 33 &&
-            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) return
+        if (!policy.notificationsEnabled() || !canNotify(context)) return
 
         val history = policy.blockedHistory()
         val latest = history.firstOrNull() ?: return
