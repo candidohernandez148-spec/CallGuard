@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.dp
 import java.text.DateFormat
 import java.util.Date
 
+private val AccentGreen = Color(0xFF67C99A)
 private val AccentBlue = Color(0xFF5798F2)
 private val AccentOrange = Color(0xFFE9A04B)
 private val AccentPurple = Color(0xFFAB83E8)
