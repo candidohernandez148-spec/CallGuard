@@ -68,6 +68,15 @@ private fun CallGuardScreen() {
         )
     }
     var roleGranted by remember { mutableStateOf(isCallScreeningRoleGranted(context)) }
+    val permissionPrefs = remember {
+        context.getSharedPreferences("callguard_permission_prompts", Context.MODE_PRIVATE)
+    }
+    var contactsPromptAttempted by remember {
+        mutableStateOf(permissionPrefs.getBoolean("contacts_prompt_attempted", false))
+    }
+    var rolePromptAttempted by remember {
+        mutableStateOf(permissionPrefs.getBoolean("role_prompt_attempted", false))
+    }
     var protectionEnabled by remember { mutableStateOf(policy.isEnabled()) }
     var blockedCount by remember { mutableStateOf(policy.blockedHistory().size) }
     var protectionStatus by remember {
@@ -79,6 +88,8 @@ private fun CallGuardScreen() {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 roleGranted = isCallScreeningRoleGranted(context)
+                contactsPromptAttempted = permissionPrefs.getBoolean("contacts_prompt_attempted", false)
+                rolePromptAttempted = permissionPrefs.getBoolean("role_prompt_attempted", false)
                 protectionEnabled = policy.isEnabled()
                 contactsPermissionGranted = hasContactsPermission(context)
                 contactNumberCount = if (contactsPermissionGranted) {
@@ -95,6 +106,7 @@ private fun CallGuardScreen() {
     val contactsPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
+        contactsPromptAttempted = true
         contactsPermissionGranted = granted
         contactNumberCount =
             if (granted) ContactsRepository.getPhoneNumbers(context).size else 0
@@ -104,6 +116,7 @@ private fun CallGuardScreen() {
     val roleLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
+        rolePromptAttempted = true
         roleGranted = isCallScreeningRoleGranted(context)
         protectionStatus = protectionStatusText(policy, roleGranted)
     }
@@ -248,67 +261,74 @@ private fun CallGuardScreen() {
                 )
                 CallPolicyControls()
 
-                Text(
-                    "Permisos y sistema",
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
+                // Los avisos de permisos se muestran solo hasta el primer intento.
+                // Android conserva la decisión del usuario; CallGuard no vuelve a lanzar
+                // solicitudes automáticamente ni insiste al abrir la aplicación.
+                val showPermissionSetup =
+                    (!contactsPermissionGranted && !contactsPromptAttempted) ||
+                    (!roleGranted && !rolePromptAttempted)
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Card(
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(22.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                if (showPermissionSetup) {
+                    Text(
+                        "Permisos y sistema",
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("CONTACTOS", fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary)
-                            Text(if (contactsPermissionGranted) "Permitido" else "Sin acceso",
-                                fontWeight = FontWeight.SemiBold)
-                            Button(
-                                onClick = { contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS) },
-                                enabled = !contactsPermissionGranted,
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text(if (contactsPermissionGranted) "Listo" else "Permitir") }
+                        if (!contactsPermissionGranted && !contactsPromptAttempted) {
+                            Card(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(22.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                            ) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("CONTACTOS", fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary)
+                                    Text("Permite reconocer tus contactos", fontWeight = FontWeight.SemiBold)
+                                    Button(
+                                        onClick = {
+                                            permissionPrefs.edit().putBoolean("contacts_prompt_attempted", true).apply()
+                                            contactsPromptAttempted = true
+                                            contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+                                        },
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("Permitir una vez") }
+                                }
+                            }
+                        }
+                        if (!roleGranted && !rolePromptAttempted) {
+                            Card(
+                                modifier = Modifier.weight(1f),
+                                shape = RoundedCornerShape(22.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                            ) {
+                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    Text("FILTRO ANDROID", fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.primary)
+                                    Text("Activa el filtro de llamadas", fontWeight = FontWeight.SemiBold)
+                                    Button(
+                                        onClick = {
+                                            permissionPrefs.edit().putBoolean("role_prompt_attempted", true).apply()
+                                            rolePromptAttempted = true
+                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                                val manager = context.getSystemService(RoleManager::class.java)
+                                                if (manager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)) {
+                                                    roleLauncher.launch(manager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING))
+                                                }
+                                            }
+                                        },
+                                        enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q,
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) { Text("Activar una vez") }
+                                }
+                            }
                         }
                     }
-                    Card(
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(22.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                    ) {
-                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text("FILTRO ANDROID", fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.primary)
-                            Text(if (roleGranted) "Autorizado" else "Pendiente",
-                                fontWeight = FontWeight.SemiBold)
-                            Button(
-                                onClick = {
-                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                                        val manager = context.getSystemService(RoleManager::class.java)
-                                        if (manager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)) {
-                                            roleLauncher.launch(manager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING))
-                                        }
-                                    }
-                                },
-                                enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !roleGranted,
-                                modifier = Modifier.fillMaxWidth()
-                            ) { Text(if (roleGranted) "Listo" else "Activar") }
-                        }
-                    }
-                }
-                if (contactsPermissionGranted) {
-                    OutlinedButton(
-                        onClick = {
-                            contactNumberCount = ContactsRepository.getPhoneNumbers(context).size
-                            blockedCount = policy.blockedHistory().size
-                        },
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Actualizar") }
                 }
 
                 Text(
