@@ -11,7 +11,9 @@ internal object CountryCode {
 
     fun ownRegion(context: Context): String? = runCatching {
         val telephony = context.getSystemService(TelephonyManager::class.java)
-        listOf(telephony?.simCountryIso, telephony?.networkCountryIso)
+        val simRegion = runCatching { telephony?.simCountryIso }.getOrNull()
+        val networkRegion = runCatching { telephony?.networkCountryIso }.getOrNull()
+        listOf(simRegion, networkRegion)
             .firstNotNullOfOrNull { raw ->
                 val region = raw?.trim()?.uppercase(Locale.ROOT)?.takeIf { it.length == 2 }
                     ?: return@firstNotNullOfOrNull null
