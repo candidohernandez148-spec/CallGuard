@@ -1,87 +1,137 @@
 package com.callguard
 
 import android.content.Context
+import android.telephony.PhoneNumberUtils
 import java.util.Calendar
 
-/** Local, synchronous policy storage for fast Android call-screening decisions. */
+/** Local call policy and minimal on-device history. */
 internal class CallPolicy(context: Context) {
-    private val prefs = context.getSharedPreferences("callguard_policy", Context.MODE_PRIVATE)
+    private val prefs = context.applicationContext.getSharedPreferences("callguard_policy", Context.MODE_PRIVATE)
 
     enum class AllowMode { CONTACTS, SAVED_LIST, NOBODY }
 
-    fun isEnabled(): Boolean = prefs.getBoolean("enabled", true)
+    fun isEnabled() = prefs.getBoolean("enabled", true)
     fun setEnabled(value: Boolean) { prefs.edit().putBoolean("enabled", value).apply() }
-
-    fun allowMode(): AllowMode = AllowMode.values().getOrElse(
+    fun allowMode() = AllowMode.values().getOrElse(
         prefs.getInt("allow_mode", 0).coerceIn(0, AllowMode.values().lastIndex)
     ) { AllowMode.CONTACTS }
-
     fun setAllowMode(mode: AllowMode) { prefs.edit().putInt("allow_mode", mode.ordinal).apply() }
-    fun isScheduleEnabled(): Boolean = prefs.getBoolean("schedule_enabled", false)
-    fun scheduleStart(): Int = prefs.getInt("schedule_start", 20 * 60)
-    fun scheduleEnd(): Int = prefs.getInt("schedule_end", 6 * 60)
-    fun pausedUntil(): Long = prefs.getLong("paused_until", 0L)
-    fun setRepeatedAllowed(value: Boolean) { prefs.edit().putBoolean("allow_repeated", value).apply() }
-    fun repeatedAllowed(): Boolean = prefs.getBoolean("allow_repeated", true)
 
+    fun isScheduleEnabled() = prefs.getBoolean("schedule_enabled", false)
+    fun scheduleStart() = prefs.getInt("schedule_start", 20 * 60)
+    fun scheduleEnd() = prefs.getInt("schedule_end", 6 * 60)
     fun setSchedule(enabled: Boolean, startMinute: Int, endMinute: Int) {
         prefs.edit().putBoolean("schedule_enabled", enabled)
             .putInt("schedule_start", startMinute.coerceIn(0, 1439))
             .putInt("schedule_end", endMinute.coerceIn(0, 1439)).apply()
     }
 
-    fun isFilteringNow(now: Calendar = Calendar.getInstance()): Boolean {
-        if (!isEnabled()) return false
-        if (prefs.getLong("paused_until", 0L) > System.currentTimeMillis()) return false
-        if (!prefs.getBoolean("schedule_enabled", false)) return true
-        val start = prefs.getInt("schedule_start", 20 * 60)
-        val end = prefs.getInt("schedule_end", 6 * 60)
-        if (start == end) return true
-        val minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
-        return if (start < end) minute in start until end else minute >= start || minute < end
-    }
-
+    fun pausedUntil() = prefs.getLong("paused_until", 0L)
+    fun isPaused() = pausedUntil() > System.currentTimeMillis()
     fun pauseForMinutes(minutes: Int) {
         require(minutes == 30 || minutes == 60 || minutes == 120)
         prefs.edit().putLong("paused_until", System.currentTimeMillis() + minutes * 60_000L).apply()
     }
     fun resume() { prefs.edit().putLong("paused_until", 0L).apply() }
 
-    /** A second call from the same number within three minutes is allowed. */
+    fun isFilteringNow(now: Calendar = Calendar.getInstance()): Boolean {
+        if (!isEnabled() || isPaused()) return false
+        if (!isScheduleEnabled()) return true
+        val start = scheduleStart()
+        val end = scheduleEnd()
+        if (start == end) return true
+        val minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+        return if (start < end) minute in start until end else minute >= start || minute < end
+    }
+
+    fun repeatedAllowed() = prefs.getBoolean("allow_repeated", true)
+    fun setRepeatedAllowed(value: Boolean) { prefs.edit().putBoolean("allow_repeated", value).apply() }
+
+    fun recentCallbacksAllowed() = prefs.getBoolean("allow_recent", true)
+    fun setRecentCallbacksAllowed(value: Boolean) { prefs.edit().putBoolean("allow_recent", value).apply() }
+
+    fun blockForeignEnabled() = prefs.getBoolean("block_foreign", false)
+    fun setBlockForeignEnabled(value: Boolean) { prefs.edit().putBoolean("block_foreign", value).apply() }
+
+    fun silenceBlockedEnabled() = prefs.getBoolean("silence_blocked", false)
+    fun setSilenceBlockedEnabled(value: Boolean) { prefs.edit().putBoolean("silence_blocked", value).apply() }
+
+    fun notificationsEnabled() = prefs.getBoolean("notify_blocked", false)
+    fun setNotificationsEnabled(value: Boolean) { prefs.edit().putBoolean("notify_blocked", value).apply() }
+
+    /** A repeat caller gets through on the second attempt within three minutes. */
     fun isRepeated(number: String): Boolean {
-        if (!prefs.getBoolean("allow_repeated", true)) return false
-        val normalized = number.filter(Char::isDigit)
-        if (normalized.isEmpty()) return false
+        if (!repeatedAllowed()) return false
         val now = System.currentTimeMillis()
-        val entries = prefs.getStringSet("recent_blocked", emptySet()).orEmpty()
+        val entries = prefs.getStringSet(KEY_RECENT_BLOCKED, emptySet()).orEmpty()
         val match = entries.firstOrNull { entry ->
-            val split = entry.lastIndexOf('|')
-            split > 0 && entry.substring(0, split) == normalized &&
-                entry.substring(split + 1).toLongOrNull()?.let { now - it in 0..180_000L } == true
+            val split = entry.indexOf('|')
+            split > 0 && PhoneNumberUtils.compare(entry.substring(0, split), number) &&
+                entry.substring(split + 1).toLongOrNull()?.let { now - it in 0..REPEAT_WINDOW_MS } == true
         }
         if (match != null) return true
-        val updated = entries.filter { entry ->
-            val split = entry.lastIndexOf('|')
-            split > 0 && entry.substring(split + 1).toLongOrNull()?.let { now - it < 180_000L } == true
-        }.toMutableSet()
-        updated.add("$normalized|$now")
-        prefs.edit().putStringSet("recent_blocked", updated).apply()
+        val updated = entries.filterTo(mutableSetOf()) { entry ->
+            val split = entry.indexOf('|')
+            split > 0 && entry.substring(split + 1).toLongOrNull()?.let { now - it < REPEAT_WINDOW_MS } == true
+        }
+        updated.add("$number|$now")
+        prefs.edit().putStringSet(KEY_RECENT_BLOCKED, updated).apply()
         return false
     }
 
-    fun addBlocked(number: String?) {
+    /** Remember numbers dialed by the user for seven days; outgoing call details are supplied by Telecom. */
+    fun rememberOutgoing(number: String) {
+        if (!recentCallbacksAllowed()) return
+        val now = System.currentTimeMillis()
+        val entries = prefs.getStringSet(KEY_OUTGOING, emptySet()).orEmpty()
+        val updated = entries.filterTo(mutableSetOf()) { entry ->
+            val split = entry.indexOf('|')
+            split > 0 && entry.substring(split + 1).toLongOrNull()?.let { now - it < CALLBACK_WINDOW_MS } == true &&
+                !PhoneNumberUtils.compare(entry.substring(0, split), number)
+        }
+        updated.add("$number|$now")
+        while (updated.size > MAX_OUTGOING) {
+            updated.minByOrNull { it.substringAfterLast('|').toLongOrNull() ?: Long.MIN_VALUE }?.let(updated::remove)
+        }
+        prefs.edit().putStringSet(KEY_OUTGOING, updated).commit()
+    }
+
+    fun wasRecentlyCalled(number: String): Boolean {
+        if (!recentCallbacksAllowed()) return false
+        val since = System.currentTimeMillis() - CALLBACK_WINDOW_MS
+        return prefs.getStringSet(KEY_OUTGOING, emptySet()).orEmpty().any { entry ->
+            val split = entry.indexOf('|')
+            split > 0 && entry.substringAfterLast('|').toLongOrNull()?.let { it >= since } == true &&
+                PhoneNumberUtils.compare(entry.substring(0, split), number)
+        }
+    }
+
+    fun addBlocked(number: String?, silenced: Boolean = false) {
         val value = number?.takeIf { it.isNotBlank() } ?: "Número privado"
-        val old = prefs.getStringSet("blocked_history", emptySet()).orEmpty().toMutableSet()
-        old.add("${System.currentTimeMillis()}|$value")
-        while (old.size > 100) old.minByOrNull { it.substringBefore('|').toLongOrNull() ?: Long.MAX_VALUE }?.let(old::remove)
-        prefs.edit().putStringSet("blocked_history", old).apply()
+        val old = prefs.getStringSet(KEY_BLOCKED_HISTORY, emptySet()).orEmpty().toMutableSet()
+        old.add("${System.currentTimeMillis()}|${if (silenced) "S|" else ""}$value")
+        while (old.size > MAX_HISTORY) {
+            old.minByOrNull { it.substringBefore('|').toLongOrNull() ?: Long.MAX_VALUE }?.let(old::remove)
+        }
+        prefs.edit().putStringSet(KEY_BLOCKED_HISTORY, old).commit()
     }
 
     fun blockedHistory(): List<Pair<Long, String>> =
-        prefs.getStringSet("blocked_history", emptySet()).orEmpty().mapNotNull { entry ->
+        prefs.getStringSet(KEY_BLOCKED_HISTORY, emptySet()).orEmpty().mapNotNull { entry ->
             val split = entry.indexOf('|')
-            if (split <= 0) null else entry.substring(0, split).toLongOrNull()?.let {
-                it to entry.substring(split + 1)
+            if (split <= 0) null else entry.substring(0, split).toLongOrNull()?.let { timestamp ->
+                val value = entry.substring(split + 1)
+                timestamp to if (value.startsWith("S|")) "Silenciada · ${value.substring(2)}" else value
             }
         }.sortedByDescending { it.first }
+
+    private companion object {
+        const val KEY_RECENT_BLOCKED = "recent_blocked"
+        const val KEY_OUTGOING = "outgoing_numbers"
+        const val KEY_BLOCKED_HISTORY = "blocked_history"
+        const val REPEAT_WINDOW_MS = 180_000L
+        const val CALLBACK_WINDOW_MS = 7L * 24 * 60 * 60 * 1000
+        const val MAX_OUTGOING = 50
+        const val MAX_HISTORY = 100
+    }
 }
