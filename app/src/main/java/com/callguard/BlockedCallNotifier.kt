@@ -46,12 +46,13 @@ internal object BlockedCallNotifier {
             context, 4102, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val title = if (latest.second.startsWith("Silenciada")) {
+        val title = if (latest.silenced) {
             "Llamada silenciada"
         } else {
             "Llamada bloqueada"
         }
-        val body = latest.second + " · " + DateFormat.getTimeFormat(context).format(Date(latest.first))
+        val caller = latest.displayName ?: latest.phoneNumber
+        val body = caller + " · " + DateFormat.getTimeFormat(context).format(Date(latest.timestamp))
         val notification = android.app.Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_callguard)
             .setContentTitle("$title · ${history.size} en historial")
