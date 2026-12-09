@@ -1,0 +1,113 @@
+package com.callguard
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import java.text.DateFormat
+import java.util.Date
+
+@Composable
+internal fun CallPolicyControls() {
+    val context = LocalContext.current
+    val policy = remember { CallPolicy(context) }
+    var enabled by remember { mutableStateOf(policy.isEnabled()) }
+    var mode by remember { mutableIntStateOf(policy.allowMode().ordinal) }
+    var scheduled by remember { mutableStateOf(policy.isScheduleEnabled()) }
+    var repeated by remember { mutableStateOf(policy.repeatedAllowed()) }
+    var pausedUntil by remember { mutableStateOf(policy.pausedUntil()) }
+    var history by remember { mutableIntStateOf(policy.blockedHistory().size) }
+
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text("Control inteligente de llamadas", style = MaterialTheme.typography.titleMedium)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Protección")
+                    Text(if (enabled) "Filtro activado" else "Todas las llamadas pasan",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(checked = enabled, onCheckedChange = {
+                    policy.setEnabled(it); enabled = it
+                    if (!it) { policy.resume(); pausedUntil = 0L }
+                })
+            }
+            Text("Quién puede llamarte", style = MaterialTheme.typography.labelLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(onClick = {
+                    mode = CallPolicy.AllowMode.CONTACTS.ordinal
+                    policy.setAllowMode(CallPolicy.AllowMode.CONTACTS)
+                }, modifier = Modifier.weight(1f)) { Text("Contactos") }
+                OutlinedButton(onClick = {
+                    mode = CallPolicy.AllowMode.SAVED_LIST.ordinal
+                    policy.setAllowMode(CallPolicy.AllowMode.SAVED_LIST)
+                }, modifier = Modifier.weight(1f)) { Text("Mi lista") }
+                OutlinedButton(onClick = {
+                    mode = CallPolicy.AllowMode.NOBODY.ordinal
+                    policy.setAllowMode(CallPolicy.AllowMode.NOBODY)
+                }, modifier = Modifier.weight(1f)) { Text("Nadie") }
+            }
+            Text("Modo actual: " + when (mode) {
+                1 -> "Solo números de tu lista permitida"
+                2 -> "Rechaza todas las llamadas entrantes"
+                else -> "Contactos y números de tu lista"
+            }, style = MaterialTheme.typography.bodySmall)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Permitir llamadas insistentes")
+                    Text("La segunda llamada del mismo número en 3 minutos pasa.",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(checked = repeated, onCheckedChange = {
+                    repeated = it; policy.setRepeatedAllowed(it)
+                })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Programar protección")
+                    Text("Horario predeterminado: 20:00–06:00",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(checked = scheduled, onCheckedChange = {
+                    scheduled = it; policy.setSchedule(it, 20 * 60, 6 * 60)
+                })
+            }
+            Text("Pausa temporal", style = MaterialTheme.typography.labelLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(30, 60, 120).forEach { minutes ->
+                    OutlinedButton(onClick = {
+                        policy.pauseForMinutes(minutes)
+                        pausedUntil = policy.pausedUntil()
+                    }, modifier = Modifier.weight(1f)) { Text("${minutes} min") }
+                }
+            }
+            if (pausedUntil > System.currentTimeMillis()) {
+                Text("Protección pausada hasta " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(pausedUntil)))
+                Button(onClick = { policy.resume(); pausedUntil = 0L }, modifier = Modifier.fillMaxWidth()) {
+                    Text("Reanudar protección")
+                }
+            }
+            Text("Llamadas bloqueadas registradas: $history", style = MaterialTheme.typography.bodySmall)
+            OutlinedButton(onClick = { history = policy.blockedHistory().size }, modifier = Modifier.fillMaxWidth()) {
+                Text("Actualizar historial")
+            }
+        }
+    }
+}
