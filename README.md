@@ -36,7 +36,7 @@ gradle :app:testDebugUnitTest
 3. On incoming calls, CallGuard evaluates the selected mode, local allowlist, schedule, pause state and enabled exceptions.
 4. Contact matching and number normalization are performed locally; outgoing calls observed by Telecom can be remembered for the seven-day callback exception.
 
-The app reads contacts at call time, so additions and deletions apply to the next screened call. If contacts permission is missing in Contacts mode, or the contacts provider/native matcher fails, CallGuard allows the call rather than accidentally rejecting a legitimate caller. Unknown/private numbers are filtered only while the applicable protection rules are active. Android and carrier behavior can vary; validate screening on a real device before relying on it.
+The app reads contacts at call time, so additions and deletions apply to the next screened call. Android normally withholds calls from saved contacts from the screening service unless READ_CONTACTS is granted. In Contacts mode, this system behavior lets saved contacts ring while CallGuard screens the unknown callers Android delivers; without the permission, contact lookup and contact counts are unavailable. In Saved List and Nobody modes, missing READ_CONTACTS limits protection because Android may omit calls from contacts before CallGuard can evaluate them. If the contacts provider or native matcher fails unexpectedly, CallGuard allows the call rather than risking a false block. Unknown/private numbers are filtered only while the applicable protection rules are active. Android and carrier behavior can vary; validate screening on a real device before relying on it.
 
 ## Privacy
 
@@ -60,7 +60,7 @@ The schedule and pause are evaluated at call time. The screening service stays s
 CallGuard can also:
 
 - Allow callbacks from numbers the user dialed in the previous seven days. Android reports outgoing calls to the selected call-screening role; the app stores at most 50 recent numbers locally and expires them after seven days.
-- Optionally identify explicit international numbers (plus prefix or 00 prefix) using bundled phone-number metadata and the SIM region (network region only as a fallback). Shared calling-code regions are distinguished where metadata permits. Unknown or invalid numbers are never guessed to be foreign. Contacts, saved allowlist numbers and recent callbacks remain exceptions.
+- Optionally identify explicit international numbers (plus prefix or 00 prefix) using bundled phone-number metadata and the device's default SIM region (network region only as a fallback). Shared calling-code regions are distinguished where metadata permits. On dual-SIM devices, Android's default telephony subscription may not identify the SIM associated with a specific incoming call, so international classification remains a conservative device-region estimate. Unknown or invalid numbers are never guessed to be foreign. Contacts, saved allowlist numbers and recent callbacks remain exceptions.
 - Silence a call instead of rejecting it. Android keeps the call available in the dialer, but suppresses its ringtone; it is not a hard block.
 - Show one quiet, updating notification for filtered calls. Android 13 and later require the user to grant notification permission.
 
