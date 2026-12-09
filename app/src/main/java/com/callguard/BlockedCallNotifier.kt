@@ -1,0 +1,66 @@
+package com.callguard
+
+import android.Manifest
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.text.format.DateFormat
+import java.util.Date
+
+/** One quiet, updating notification; no service or polling runs in the background. */
+internal object BlockedCallNotifier {
+    private const val CHANNEL_ID = "callguard_blocked_calls"
+    private const val NOTIFICATION_ID = 4102
+
+    fun show(context: Context, policy: CallPolicy) {
+        if (!policy.notificationsEnabled()) return
+        if (Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) return
+
+        val history = policy.blockedHistory()
+        val latest = history.firstOrNull() ?: return
+        val manager = context.getSystemService(NotificationManager::class.java) ?: return
+        manager.createNotificationChannel(
+            NotificationChannel(
+                CHANNEL_ID,
+                "Llamadas filtradas",
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = "Aviso silencioso de llamadas rechazadas o silenciadas por CallGuard"
+                setSound(null, null)
+                enableVibration(false)
+                setShowBadge(true)
+            }
+        )
+
+        val intent = Intent(context, MainActivity::class.java)
+            .putExtra("open_blocked_history", true)
+            .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        val pending = PendingIntent.getActivity(
+            context, 4102, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val title = if (latest.second.startsWith("Silenciada")) {
+            "Llamada silenciada"
+        } else {
+            "Llamada bloqueada"
+        }
+        val body = latest.second + " · " + DateFormat.getTimeFormat(context).format(Date(latest.first))
+        val notification = android.app.Notification.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_callguard)
+            .setContentTitle("$title · ${history.size} en historial")
+            .setContentText(body)
+            .setNumber(history.size)
+            .setContentIntent(pending)
+            .setAutoCancel(true)
+            .setOnlyAlertOnce(true)
+            .setCategory(android.app.Notification.CATEGORY_STATUS)
+            .build()
+        manager.notify(NOTIFICATION_ID, notification)
+    }
+}
