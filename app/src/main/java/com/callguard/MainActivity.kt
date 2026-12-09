@@ -30,6 +30,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -43,6 +44,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -66,6 +70,27 @@ private fun CallGuardScreen() {
     var roleGranted by remember { mutableStateOf(isCallScreeningRoleGranted(context)) }
     var protectionEnabled by remember { mutableStateOf(policy.isEnabled()) }
     var blockedCount by remember { mutableStateOf(policy.blockedHistory().size) }
+    var protectionStatus by remember {
+        mutableStateOf(protectionStatusText(policy, roleGranted))
+    }
+
+    DisposableEffect(context) {
+        val owner = context as? LifecycleOwner
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                roleGranted = isCallScreeningRoleGranted(context)
+                protectionEnabled = policy.isEnabled()
+                contactsPermissionGranted = hasContactsPermission(context)
+                contactNumberCount = if (contactsPermissionGranted) {
+                    ContactsRepository.getPhoneNumbers(context).size
+                } else 0
+                blockedCount = policy.blockedHistory().size
+                protectionStatus = protectionStatusText(policy, roleGranted)
+            }
+        }
+        owner?.lifecycle?.addObserver(observer)
+        onDispose { owner?.lifecycle?.removeObserver(observer) }
+    }
 
     val contactsPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -73,12 +98,14 @@ private fun CallGuardScreen() {
         contactsPermissionGranted = granted
         contactNumberCount =
             if (granted) ContactsRepository.getPhoneNumbers(context).size else 0
+        protectionStatus = protectionStatusText(policy, roleGranted)
     }
 
     val roleLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
         roleGranted = isCallScreeningRoleGranted(context)
+        protectionStatus = protectionStatusText(policy, roleGranted)
     }
 
     MaterialTheme(
@@ -144,7 +171,7 @@ private fun CallGuardScreen() {
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                if (roleGranted && protectionEnabled) "● PROTECCIÓN ACTIVA" else if (!roleGranted) "○ CONFIGURACIÓN PENDIENTE" else "○ PROTECCIÓN PAUSADA",
+                                protectionStatus.uppercase(),
                                 color = Color(0xFFE0E7FF),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
@@ -154,7 +181,13 @@ private fun CallGuardScreen() {
                             Text("◆", color = Color(0xFFA5B4FC), fontSize = 22.sp)
                         }
                         Text(
-                            if (roleGranted && protectionEnabled) "CallGuard está activo" else if (!roleGranted) "Configura CallGuard" else "Protección desactivada",
+                            when (protectionStatus) {
+                                "Protección activa" -> "CallGuard está activo"
+                                "Fuera de horario" -> "Protección fuera de horario"
+                                "Protección pausada" -> "Protección temporalmente pausada"
+                                "Protección desactivada" -> "Protección desactivada"
+                                else -> "Configura CallGuard"
+                            },
                             color = Color.White,
                             fontSize = 21.sp,
                             fontWeight = FontWeight.Bold
@@ -172,6 +205,7 @@ private fun CallGuardScreen() {
                                     protectionEnabled = it
                                     policy.setEnabled(it)
                                     if (!it) policy.resume()
+                                    protectionStatus = protectionStatusText(policy, roleGranted)
                                 },
                                 enabled = roleGranted
                             )
@@ -286,6 +320,15 @@ private fun CallGuardScreen() {
             }
         }
     }
+}
+
+private fun protectionStatusText(policy: CallPolicy, roleGranted: Boolean): String = when {
+    !roleGranted -> "Configuración pendiente"
+    !policy.isEnabled() -> "Protección desactivada"
+    policy.isPaused() -> "Protección pausada"
+    policy.isScheduleEnabled() && !policy.isFilteringNow() -> "Fuera de horario"
+    policy.isFilteringNow() -> "Protección activa"
+    else -> "Protección pausada"
 }
 
 private fun hasContactsPermission(context: Context): Boolean =
