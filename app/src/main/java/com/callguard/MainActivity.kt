@@ -167,10 +167,10 @@ private fun CallGuardScreen() {
                         Text("Protección de llamadas", fontWeight = FontWeight.SemiBold)
                         Text(
                             when {
-                                !contactsPermissionGranted ->
-                                    "Primero permite el acceso a tus contactos."
                                 roleGranted ->
                                     "Protección activada. Los contactos se consultan al recibir cada llamada."
+                                !contactsPermissionGranted ->
+                                    "Puedes activar el filtro sin dar acceso a contactos y usar Mi lista o Nadie. El modo Contactos requiere ese permiso."
                                 else ->
                                     "Activa CallGuard como aplicación de filtrado de llamadas."
                             }
