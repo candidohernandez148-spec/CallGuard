@@ -17,6 +17,12 @@ internal class CallPolicy(context: Context) {
     ) { AllowMode.CONTACTS }
 
     fun setAllowMode(mode: AllowMode) { prefs.edit().putInt("allow_mode", mode.ordinal).apply() }
+    fun isScheduleEnabled(): Boolean = prefs.getBoolean("schedule_enabled", false)
+    fun scheduleStart(): Int = prefs.getInt("schedule_start", 20 * 60)
+    fun scheduleEnd(): Int = prefs.getInt("schedule_end", 6 * 60)
+    fun pausedUntil(): Long = prefs.getLong("paused_until", 0L)
+    fun setRepeatedAllowed(value: Boolean) { prefs.edit().putBoolean("allow_repeated", value).apply() }
+    fun repeatedAllowed(): Boolean = prefs.getBoolean("allow_repeated", true)
 
     fun setSchedule(enabled: Boolean, startMinute: Int, endMinute: Int) {
         prefs.edit().putBoolean("schedule_enabled", enabled)
