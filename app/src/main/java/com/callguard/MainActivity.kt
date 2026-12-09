@@ -80,8 +80,6 @@ private fun CallGuardScreen() {
     var contactsPromptAttempted by remember {
         mutableStateOf(permissionPrefs.getBoolean("contacts_prompt_attempted", false))
     }
-        mutableStateOf(permissionPrefs.getBoolean("role_prompt_attempted", false))
-    }
     var protectionEnabled by remember { mutableStateOf(policy.isEnabled()) }
     var blockedCount by remember { mutableStateOf(policy.blockedHistory().size) }
     var protectionStatus by remember {
