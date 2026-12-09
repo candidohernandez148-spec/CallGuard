@@ -117,7 +117,13 @@ class CallGuardScreeningService : CallScreeningService() {
 
         if (!allow) {
             runCatching {
-                policy.addBlocked(number, silenced = silence)
+                // Persist the system response first; this optional, single-number lookup
+                // must never influence the screening decision or request a permission.
+                val displayName = if (
+                    number != null &&
+                    checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+                ) ContactsRepository.lookupDisplayName(this, number) else null
+                policy.addBlocked(number, silenced = silence, displayName = displayName)
                 if (!silence) BlockedCallNotifier.show(this, policy)
             }.onFailure { Log.w(TAG, "Unable to record blocked call", it) }
         }
