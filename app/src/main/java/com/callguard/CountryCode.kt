@@ -19,13 +19,13 @@ internal object CountryCode {
         "id" to "62", "my" to "60", "sg" to "65", "th" to "66", "vn" to "84"
     )
 
-    fun ownCallingCode(context: Context): String? {
+    fun ownCallingCode(context: Context): String? = runCatching {
         val telephony = context.getSystemService(TelephonyManager::class.java)
         val iso = listOf(telephony?.simCountryIso, telephony?.networkCountryIso)
             .firstOrNull { !it.isNullOrBlank() && callingCodes.containsKey(it.lowercase(Locale.ROOT)) }
-            ?: return null
-        return callingCodes[iso.lowercase(Locale.ROOT)]
-    }
+            ?: return@runCatching null
+        callingCodes[iso.lowercase(Locale.ROOT)]
+    }.getOrNull()
 
     /** Only explicit international formats (+ or 00) are classified; local numbers are never guessed. */
     fun isForeign(number: String, ownCode: String): Boolean {
