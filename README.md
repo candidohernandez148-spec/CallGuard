@@ -5,11 +5,12 @@ CallGuard is an Android call-screening app built with **Kotlin + Jetpack Compose
 ## Project direction
 
 - Android-native call screening through `CallScreeningService`.
-- Local allowlist: only numbers explicitly added by the user are allowed; other incoming numbers are rejected.
-- All allowlist data stays on-device in private app preferences.
+- Contact-based allowlist: phone numbers saved in the device address book are allowed; numbers not found in contacts are rejected.
+- Contacts are read locally when an incoming call is screened. Changes to the address book apply to the next call without manual re-import.
+- Contacts are not uploaded, copied to a server, or synchronized with a backend.
 - No account, ads, backend, network access, or `INTERNET` permission.
-- Kotlin owns Android lifecycle, Telecom integration, permissions, and UI.
-- Rust owns deterministic phone-number normalization and allowlist matching.
+- Kotlin owns Android lifecycle, Telecom integration, contacts permission, and UI.
+- Rust owns deterministic phone-number normalization and contact-number matching.
 
 ## Requirements
 
@@ -27,16 +28,15 @@ gradle :app:assembleDebug
 gradle :app:testDebugUnitTest
 ```
 
-Open the repository in Android Studio after installing the prerequisites. The native build task currently uses Bash, so Windows users should build from WSL or a Bash-compatible environment.
+## How it works
 
-## First prototype scope
+1. Grant CallGuard access to read contacts.
+2. Grant CallGuard the Android Call Screening role.
+3. On each incoming call, CallGuard reads the phone numbers in the local address book and passes them to the Rust matcher.
+4. Numbers matching a contact are allowed; unknown, unavailable, or private numbers are rejected.
 
-1. Grant CallGuard the Android Call Screening role from the app.
-2. Add trusted phone numbers to the local allowlist.
-3. Incoming numbers matching an allowlist entry are allowed; unmatched, unavailable, or private numbers are rejected.
-
-The first version uses exact digit-based matching after removing formatting characters. It does not yet sync contacts, identify callers, filter SMS, or provide a cloud lookup. Android and carrier behavior can vary, so validate screening on a real device before relying on it.
+The app reads contacts at call time, so additions and deletions take effect on the next screened call. If contacts permission is revoked or the contacts provider cannot be read, the filter fails closed and rejects the call. Android and carrier behavior can vary; validate screening on a real device before relying on it.
 
 ## Privacy
 
-CallGuard does not request the `INTERNET` permission. The allowlist is stored in app-private SharedPreferences and is removed when the app is uninstalled or its data is cleared.
+CallGuard requests only `READ_CONTACTS` for local caller matching and does not request the `INTERNET` permission. Contact data is read from Android's Contacts Provider and is not transmitted or persisted by CallGuard.
