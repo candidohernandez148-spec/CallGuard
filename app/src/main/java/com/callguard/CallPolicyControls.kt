@@ -25,7 +25,6 @@ import androidx.compose.material.icons.rounded.PhoneDisabled
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -55,7 +54,6 @@ import androidx.compose.ui.unit.dp
 import java.text.DateFormat
 import java.util.Date
 
-private val AccentGreen = Color(0xFF35B779)
 private val AccentBlue = Color(0xFF5798F2)
 private val AccentOrange = Color(0xFFE9A04B)
 private val AccentPurple = Color(0xFFAB83E8)
@@ -65,7 +63,6 @@ private val AccentPink = Color(0xFFE17BA5)
 internal fun CallPolicyControls() {
     val context = LocalContext.current
     val policy = remember { CallPolicy(context) }
-    var enabled by remember { mutableStateOf(policy.isEnabled()) }
     var mode by remember { mutableIntStateOf(policy.allowMode().ordinal) }
     var scheduled by remember { mutableStateOf(policy.isScheduleEnabled()) }
     var repeated by remember { mutableStateOf(policy.repeatedAllowed()) }
@@ -89,24 +86,6 @@ internal fun CallPolicyControls() {
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        PolicyGroup(title = "Protección") {
-            PolicySwitchRow(
-                icon = Icons.Rounded.Shield,
-                accent = AccentGreen,
-                title = "Filtro de llamadas",
-                subtitle = if (enabled) "Protección activada" else "Protección desactivada",
-                checked = enabled,
-                onCheckedChange = {
-                    policy.setEnabled(it)
-                    enabled = it
-                    if (!it) {
-                        policy.resume()
-                        pausedUntil = 0L
-                    }
-                }
-            )
-        }
-
         PolicyGroup(title = "Quién puede llamarte") {
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 listOf(
