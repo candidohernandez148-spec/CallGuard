@@ -298,7 +298,7 @@ PolicyGroup(title = "Pausa temporal", modifier = Modifier.fillMaxWidth()) {
                             pausedUntil = policy.pausedUntil()
                         },
                         modifier = Modifier.weight(1f)
-                    ) { Text("${minutes} min") }
+                    ) { Text(if (minutes == 120) "2 h" else if (minutes == 60) "1 h" else "30 min") }
                 }
             }
             if (pausedUntil > System.currentTimeMillis()) {
@@ -345,7 +345,7 @@ private fun PolicyModule(
 ) {
     Column(
         modifier = Modifier.width(width),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Text(title, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
@@ -356,12 +356,12 @@ private fun PolicyModule(
 private fun PolicyGroup(title: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Card(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(18.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
     ) {
         Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
         ) {
             Text(
                 title,
@@ -387,16 +387,16 @@ private fun PolicySwitchRow(
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         androidx.compose.foundation.layout.Box(
             modifier = Modifier
-                .size(38.dp)
+                .size(34.dp)
                 .clip(CircleShape)
                 .background(accent.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center
         ) {
-            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(20.dp))
+            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
