@@ -2,6 +2,8 @@ package com.callguard
 
 import android.Manifest
 import android.app.TimePickerDialog
+import android.content.Intent
+import android.provider.Settings
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -77,6 +79,12 @@ internal fun CallPolicyControls() {
     var blockForeign by remember { mutableStateOf(policy.blockForeignEnabled()) }
     var silenceBlocked by remember { mutableStateOf(policy.silenceBlockedEnabled()) }
     var notifyBlocked by remember { mutableStateOf(policy.notificationsEnabled()) }
+    val permissionPrefs = remember {
+        context.getSharedPreferences("callguard_permission_prompts", android.content.Context.MODE_PRIVATE)
+    }
+    var notificationPromptAttempted by remember {
+        mutableStateOf(permissionPrefs.getBoolean("notification_prompt_attempted", false))
+    }
     var pausedUntil by remember { mutableStateOf(policy.pausedUntil()) }
     var history by remember { mutableIntStateOf(policy.blockedHistory().size) }
     var startMinute by remember { mutableIntStateOf(policy.scheduleStart()) }
@@ -88,6 +96,8 @@ internal fun CallPolicyControls() {
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
+        notificationPromptAttempted = true
+        permissionPrefs.edit().putBoolean("notification_prompt_attempted", true).apply()
         notifyBlocked = granted
         policy.setNotificationsEnabled(granted)
     }
@@ -203,7 +213,9 @@ PolicyGroup(title = "Protección avanzada", modifier = Modifier.fillMaxWidth()) 
                 icon = Icons.Rounded.NotificationsNone,
                 accent = AccentPink,
                 title = "Avisos de bloqueo",
-                subtitle = "Notificación local",
+                subtitle = if (Build.VERSION.SDK_INT < 33 ||
+                    context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
+                ) "Notificación local" else if (notificationPromptAttempted) "Permiso pendiente · abrir Ajustes" else "Notificación local",
                 checked = notifyBlocked,
                 onCheckedChange = { value ->
                     if (!value) {
@@ -212,7 +224,17 @@ PolicyGroup(title = "Protección avanzada", modifier = Modifier.fillMaxWidth()) 
                     } else if (Build.VERSION.SDK_INT >= 33 &&
                         context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
                     ) {
-                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        if (!notificationPromptAttempted) {
+                            permissionPrefs.edit().putBoolean("notification_prompt_attempted", true).apply()
+                            notificationPromptAttempted = true
+                            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                        } else {
+                            context.startActivity(
+                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                    putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                                }
+                            )
+                        }
                     } else {
                         notifyBlocked = true
                         policy.setNotificationsEnabled(true)
