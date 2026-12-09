@@ -7,8 +7,8 @@ plugins {
 val buildRust by tasks.registering(Exec::class) {
     group = "build"
     description = "Builds the Rust call-filtering library for Android ABIs."
-    workingDir(rootProject.projectDir)
-    commandLine("bash", "scripts/build-rust.sh")
+    workingDir(rootProject.projectDir.resolve("rust"))
+    commandLine("bash", rootProject.file("scripts/build-rust.sh").absolutePath)
     inputs.files(fileTree("rust"))
     outputs.dir(layout.projectDirectory.dir("app/src/main/jniLibs"))
 }
