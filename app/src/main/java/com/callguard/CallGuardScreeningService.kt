@@ -89,7 +89,7 @@ class CallGuardScreeningService : CallScreeningService() {
                 setDisallowCall(true)
                 setRejectCall(true)
                 setSkipCallLog(false)
-                setSkipNotification(policy.notificationsEnabled())
+                setSkipNotification(policy.notificationsEnabled() && BlockedCallNotifier.canNotify(this))
             }
         }.build()
 
