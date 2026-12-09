@@ -25,13 +25,13 @@ class CallGuardScreeningService : CallScreeningService() {
         if (details.callDirection != Call.Details.DIRECTION_INCOMING) return
 
         var allow = true
-        var reason = "protection inactive"
+        var reason = if (policy.isEnabled() && !policy.isPaused()) "outside schedule" else "protection inactive"
         var silence = false
 
         try {
-            if (policy.isEnabled() && !policy.isPaused()) {
+            if (policy.isFilteringNow()) {
                 val mode = policy.allowMode()
-                val filteringNow = policy.isFilteringNow()
+                val filteringNow = true
                 val contactsPermission =
                     checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
                 val needsContacts = contactsPermission &&
@@ -50,11 +50,11 @@ class CallGuardScreeningService : CallScreeningService() {
 
                 // The master switch, pause and active schedule govern every blocking rule.
                 // International blocking never overrides a known contact or saved exception.
-                val ownCode = if (policy.blockForeignEnabled() && filteringNow) {
-                    CountryCode.ownCallingCode(this)
+                val ownRegion = if (policy.blockForeignEnabled()) {
+                    CountryCode.ownRegion(this)
                 } else null
-                val isForeign = number != null && ownCode != null &&
-                    CountryCode.isForeign(number, ownCode)
+                val isForeign = number != null && ownRegion != null &&
+                    CountryCode.isForeign(number, ownRegion)
                 val foreignUnknown = CallDecision.shouldBlockForeignNumber(
                     filteringNow = filteringNow,
                     isForeign = isForeign,
