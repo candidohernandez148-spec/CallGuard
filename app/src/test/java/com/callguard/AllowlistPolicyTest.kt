@@ -37,9 +37,8 @@ class AllowlistPolicyTest {
     }
 
     @Test
-    fun contactsModeAllowsContactsButBlocksUnknownCallersEvenWithoutContactsPermission() {
+    fun contactsModeAllowsContactsButBlocksUnknownCallers() {
         assertTrue(decide(CallPolicy.AllowMode.CONTACTS, inContacts = true))
-        assertFalse(decide(CallPolicy.AllowMode.CONTACTS, contactsPermission = false))
         assertFalse(decide(CallPolicy.AllowMode.CONTACTS))
     }
 
@@ -52,7 +51,7 @@ class AllowlistPolicyTest {
     @Test
     fun numbersWithoutCallerIdAreRejectedInFilteringModes() {
         assertFalse(decide(CallPolicy.AllowMode.SAVED_LIST, hasNumber = false))
-        assertFalse(decide(CallPolicy.AllowMode.CONTACTS, hasNumber = false, contactsPermission = false))
+        assertFalse(decide(CallPolicy.AllowMode.CONTACTS, hasNumber = false))
     }
 
     @Test
@@ -95,7 +94,6 @@ class AllowlistPolicyTest {
         mode: CallPolicy.AllowMode,
         filtering: Boolean = true,
         hasNumber: Boolean = true,
-        contactsPermission: Boolean = true,
         inContacts: Boolean = false,
         repeated: Boolean = false,
         recentlyCalled: Boolean = false
