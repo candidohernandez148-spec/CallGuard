@@ -37,9 +37,9 @@ class AllowlistPolicyTest {
     }
 
     @Test
-    fun contactsModeAllowsKnownContactsAndFailsOpenWithoutPermission() {
+    fun contactsModeAllowsContactsButBlocksUnknownCallersEvenWithoutContactsPermission() {
         assertTrue(decide(CallPolicy.AllowMode.CONTACTS, inContacts = true))
-        assertTrue(decide(CallPolicy.AllowMode.CONTACTS, contactsPermission = false))
+        assertFalse(decide(CallPolicy.AllowMode.CONTACTS, contactsPermission = false))
         assertFalse(decide(CallPolicy.AllowMode.CONTACTS))
     }
 
@@ -50,9 +50,9 @@ class AllowlistPolicyTest {
     }
 
     @Test
-    fun privateNumbersAreRejectedWhileFilteringExceptContactsModeWithoutPermission() {
+    fun numbersWithoutCallerIdAreRejectedInFilteringModes() {
         assertFalse(decide(CallPolicy.AllowMode.SAVED_LIST, hasNumber = false))
-        assertTrue(decide(CallPolicy.AllowMode.CONTACTS, hasNumber = false, contactsPermission = false))
+        assertFalse(decide(CallPolicy.AllowMode.CONTACTS, hasNumber = false, contactsPermission = false))
     }
 
     @Test
@@ -104,7 +104,6 @@ class AllowlistPolicyTest {
         filteringNow = filtering,
         hasNumber = hasNumber,
         onAllowlist = false,
-        contactsPermission = contactsPermission,
         inContacts = inContacts,
         recentlyCalled = recentlyCalled,
         repeatedCaller = repeated
