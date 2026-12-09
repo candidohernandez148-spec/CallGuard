@@ -28,6 +28,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -63,6 +64,7 @@ private fun CallGuardScreen() {
         )
     }
     var roleGranted by remember { mutableStateOf(isCallScreeningRoleGranted(context)) }
+    var protectionEnabled by remember { mutableStateOf(policy.isEnabled()) }
     var blockedCount by remember { mutableStateOf(policy.blockedHistory().size) }
 
     val contactsPermissionLauncher = rememberLauncherForActivityResult(
@@ -142,7 +144,7 @@ private fun CallGuardScreen() {
                     Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                if (roleGranted) "● SERVICIO AUTORIZADO" else "○ CONFIGURACIÓN PENDIENTE",
+                                if (roleGranted && protectionEnabled) "● PROTECCIÓN ACTIVA" else if (!roleGranted) "○ CONFIGURACIÓN PENDIENTE" else "○ PROTECCIÓN PAUSADA",
                                 color = Color(0xFFE0E7FF),
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
@@ -152,21 +154,28 @@ private fun CallGuardScreen() {
                             Text("◆", color = Color(0xFFA5B4FC), fontSize = 22.sp)
                         }
                         Text(
-                            if (roleGranted) "Protección lista" else "Activa CallGuard",
+                            if (roleGranted && protectionEnabled) "CallGuard está activo" else if (!roleGranted) "Configura CallGuard" else "Protección desactivada",
                             color = Color.White,
                             fontSize = 21.sp,
                             fontWeight = FontWeight.Bold
                         )
-                        Text(
-                            if (roleGranted) {
-                                "Servicio autorizado por Android."
-                            } else {
-                                "Falta autorizar el filtro de llamadas."
-                            },
-                            color = Color.White.copy(alpha = 0.82f),
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp
-                        )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "Protección",
+                                color = Color.White,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Switch(
+                                checked = protectionEnabled,
+                                onCheckedChange = {
+                                    protectionEnabled = it
+                                    policy.setEnabled(it)
+                                    if (!it) policy.resume()
+                                },
+                                enabled = roleGranted
+                            )
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
