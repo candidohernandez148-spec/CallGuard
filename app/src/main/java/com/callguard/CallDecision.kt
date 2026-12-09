@@ -1,0 +1,26 @@
+package com.callguard
+
+/** Pure allow/deny decision for the local call policy. */
+internal object CallDecision {
+    fun shouldAllow(
+        mode: CallPolicy.AllowMode,
+        filteringNow: Boolean,
+        hasNumber: Boolean,
+        onAllowlist: Boolean,
+        contactsPermission: Boolean,
+        inContacts: Boolean,
+        recentlyCalled: Boolean,
+        repeatedCaller: Boolean
+    ): Boolean = when {
+        mode == CallPolicy.AllowMode.NOBODY && filteringNow -> false
+        !filteringNow -> true
+        !hasNumber -> false
+        onAllowlist -> true
+        mode == CallPolicy.AllowMode.SAVED_LIST -> repeatedCaller
+        mode == CallPolicy.AllowMode.CONTACTS && !contactsPermission -> true
+        inContacts -> true
+        recentlyCalled -> true
+        repeatedCaller && mode != CallPolicy.AllowMode.NOBODY -> true
+        else -> false
+    }
+}
