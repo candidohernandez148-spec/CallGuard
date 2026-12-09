@@ -1,12 +1,13 @@
 package com.callguard
 
 import android.content.Context
-import android.telephony.PhoneNumberUtils
 import java.util.Calendar
 
 /** Local call policy and minimal on-device history. */
 internal class CallPolicy(context: Context) {
-    private val prefs = context.applicationContext.getSharedPreferences("callguard_policy", Context.MODE_PRIVATE)
+    private val appContext = context.applicationContext
+    private val prefs = appContext.getSharedPreferences("callguard_policy", Context.MODE_PRIVATE)
+    private val ownRegion by lazy { CountryCode.ownRegion(appContext) }
 
     enum class AllowMode { CONTACTS, SAVED_LIST, NOBODY }
 
@@ -66,7 +67,7 @@ internal class CallPolicy(context: Context) {
         val entries = prefs.getStringSet(KEY_RECENT_BLOCKED, emptySet()).orEmpty()
         val match = entries.firstOrNull { entry ->
             val split = entry.indexOf('|')
-            split > 0 && PhoneNumberUtils.compare(entry.substring(0, split), number) &&
+            split > 0 && PhoneNumbers.matches(entry.substring(0, split), number, ownRegion) &&
                 entry.substring(split + 1).toLongOrNull()?.let { CallDecision.isTimestampWithinWindow(it, now, REPEAT_WINDOW_MS) } == true
         }
         if (match != null) return true
@@ -90,7 +91,7 @@ internal class CallPolicy(context: Context) {
         val updated = entries.filterTo(mutableSetOf()) { entry ->
             val split = entry.indexOf('|')
             split > 0 && entry.substring(split + 1).toLongOrNull()?.let { CallDecision.isTimestampWithinWindow(it, now, CALLBACK_WINDOW_MS) } == true &&
-                !PhoneNumberUtils.compare(entry.substring(0, split), number)
+                !PhoneNumbers.matches(entry.substring(0, split), number, ownRegion)
         }
         updated.add("$number|$now")
         while (updated.size > MAX_OUTGOING) {
@@ -104,7 +105,7 @@ internal class CallPolicy(context: Context) {
         return prefs.getStringSet(KEY_OUTGOING, emptySet()).orEmpty().any { entry ->
             val split = entry.indexOf('|')
             split > 0 && entry.substringAfterLast('|').toLongOrNull()?.let { CallDecision.isTimestampWithinWindow(it, System.currentTimeMillis(), CALLBACK_WINDOW_MS) } == true &&
-                PhoneNumberUtils.compare(entry.substring(0, split), number)
+                PhoneNumbers.matches(entry.substring(0, split), number, ownRegion)
         }
     }
 

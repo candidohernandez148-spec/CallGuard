@@ -80,7 +80,6 @@ private fun CallGuardScreen() {
     var contactsPromptAttempted by remember {
         mutableStateOf(permissionPrefs.getBoolean("contacts_prompt_attempted", false))
     }
-    var rolePromptAttempted by remember {
         mutableStateOf(permissionPrefs.getBoolean("role_prompt_attempted", false))
     }
     var protectionEnabled by remember { mutableStateOf(policy.isEnabled()) }
@@ -95,7 +94,6 @@ private fun CallGuardScreen() {
             if (event == Lifecycle.Event.ON_RESUME) {
                 roleGranted = isCallScreeningRoleGranted(context)
                 contactsPromptAttempted = permissionPrefs.getBoolean("contacts_prompt_attempted", false)
-                rolePromptAttempted = permissionPrefs.getBoolean("role_prompt_attempted", false)
                 protectionEnabled = policy.isEnabled()
                 contactsPermissionGranted = hasContactsPermission(context)
                 contactCountRefreshKey++
@@ -104,7 +102,16 @@ private fun CallGuardScreen() {
             }
         }
         owner?.lifecycle?.addObserver(observer)
-        onDispose { owner?.lifecycle?.removeObserver(observer) }
+        val policyPreferences = context.getSharedPreferences("callguard_policy", Context.MODE_PRIVATE)
+        val policyListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+            protectionEnabled = policy.isEnabled()
+            protectionStatus = protectionStatusText(policy, roleGranted, contactsPermissionGranted)
+        }
+        policyPreferences.registerOnSharedPreferenceChangeListener(policyListener)
+        onDispose {
+            owner?.lifecycle?.removeObserver(observer)
+            policyPreferences.unregisterOnSharedPreferenceChangeListener(policyListener)
+        }
     }
 
     val contactsPermissionLauncher = rememberLauncherForActivityResult(
@@ -119,7 +126,6 @@ private fun CallGuardScreen() {
     val roleLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) {
-        rolePromptAttempted = true
         roleGranted = isCallScreeningRoleGranted(context)
         protectionStatus = protectionStatusText(policy, roleGranted, contactsPermissionGranted)
     }
@@ -273,12 +279,8 @@ private fun CallGuardScreen() {
                 )
                 CallPolicyControls()
 
-                // Los avisos de permisos se muestran solo hasta el primer intento.
-                // Android conserva la decisión del usuario; CallGuard no vuelve a lanzar
-                // solicitudes automáticamente ni insiste al abrir la aplicación.
-                val showPermissionSetup =
-                    (!contactsPermissionGranted && !contactsPromptAttempted) ||
-                    (!roleGranted && !rolePromptAttempted)
+                // Los permisos pendientes conservan una opción manual de recuperación.
+                val showPermissionSetup = !contactsPermissionGranted || !roleGranted
 
                 if (showPermissionSetup) {
                     Text(
@@ -313,7 +315,6 @@ private fun CallGuardScreen() {
                                 }
                             }
                         }
-                        if (!roleGranted && !rolePromptAttempted) {
                             Card(
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(22.dp),
@@ -325,8 +326,6 @@ private fun CallGuardScreen() {
                                     Text("Activa el filtro de llamadas", fontWeight = FontWeight.SemiBold)
                                     Button(
                                         onClick = {
-                                            permissionPrefs.edit().putBoolean("role_prompt_attempted", true).apply()
-                                            rolePromptAttempted = true
                                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                                                 val manager = context.getSystemService(RoleManager::class.java)
                                                 if (manager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)) {
@@ -367,6 +366,9 @@ private fun protectionStatusText(
     policy.isFilteringNow() -> "Protección activa"
     else -> "Protección pausada"
 }
+
+private fun shouldShowContactsRationale(context: Context): Boolean =
+    (context as? ComponentActivity)?.shouldShowRequestPermissionRationale(Manifest.permission.READ_CONTACTS) == true
 
 private fun hasContactsPermission(context: Context): Boolean =
     Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||

@@ -42,7 +42,8 @@ class CallGuardScreeningService : CallScreeningService() {
                 val inContacts = number != null && needsContacts &&
                     ContactsRepository.isNumberInContactsStrict(this, number)
                 val allowedNumbers = CallGuardPreferences(this).getAllowedNumbers()
-                val onAllowlist = number != null && numberMatcher.matches(number, allowedNumbers)
+                val ownRegion = CountryCode.ownRegion(this)
+                val onAllowlist = number != null && numberMatcher.matches(number, allowedNumbers, ownRegion)
                 val recentlyCalled = number != null && policy.wasRecentlyCalled(number)
                 // Android withholds calls from saved contacts unless READ_CONTACTS is granted.
                 // Calls delivered without that permission are unknown; never mark them all trusted.
@@ -50,10 +51,7 @@ class CallGuardScreeningService : CallScreeningService() {
 
                 // The master switch, pause and active schedule govern every blocking rule.
                 // International blocking never overrides a known contact or saved exception.
-                val ownRegion = if (policy.blockForeignEnabled()) {
-                    CountryCode.ownRegion(this)
-                } else null
-                val isForeign = number != null && ownRegion != null &&
+                val isForeign = number != null && policy.blockForeignEnabled() && ownRegion != null &&
                     CountryCode.isForeign(number, ownRegion)
                 val foreignUnknown = CallDecision.shouldBlockForeignNumber(
                     filteringNow = filteringNow,

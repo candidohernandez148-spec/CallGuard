@@ -10,7 +10,7 @@ CallGuard is an Android call-screening app built with **Kotlin + Jetpack Compose
 - Contacts are not uploaded, copied to a server, or synchronized with a backend.
 - No account, ads, backend, network access, or `INTERNET` permission.
 - Kotlin owns Android lifecycle, Telecom integration, contacts permission, and UI.
-- Rust owns deterministic phone-number normalization and contact-number matching.
+- Rust provides an exact-digit fast path; Kotlin uses bundled Google libphonenumber for strict region-aware phone-number comparison.
 - Google libphonenumber supplies bundled, offline international-number metadata; it makes no runtime network requests.
 
 ## Requirements
@@ -18,7 +18,7 @@ CallGuard is an Android call-screening app built with **Kotlin + Jetpack Compose
 - Android Studio with Android SDK 35 and JDK 17.
 - Android NDK (the CI workflow installs NDK 27.2.12479018).
 - Rust stable and `cargo-ndk` (`cargo install cargo-ndk`).
-- Android 10 (API 29) or newer is required to activate the standard Android Call Screening role. The current APK still declares minSdk 27, so Android 8.1/9 can install it but cannot activate this screening flow.
+- Android 10 (API 29) or newer. The app sets minSdk 29 because the standard Android Call Screening role is required for its core function.
 
 ## Build
 
@@ -41,7 +41,7 @@ CallGuard uses **simulated and automated tests only**. CI runs Rust unit tests a
 3. On incoming calls, CallGuard evaluates the selected mode, local allowlist, schedule, pause state and enabled exceptions.
 4. Contact matching and number normalization are performed locally; outgoing calls observed by Telecom can be remembered for the seven-day callback exception.
 
-The app reads contacts at call time, so additions and deletions apply to the next screened call. Android normally withholds calls from saved contacts from the screening service unless READ_CONTACTS is granted. In Contacts mode, this system behavior lets saved contacts ring while CallGuard screens the unknown callers Android delivers; without the permission, contact lookup and contact counts are unavailable. In Saved List and Nobody modes, missing READ_CONTACTS limits protection because Android may omit calls from contacts before CallGuard can evaluate them. If the contacts provider or native matcher fails unexpectedly, CallGuard allows the call rather than risking a false block. Unknown numbers delivered by Android are evaluated only while the applicable protection rules are active. Calls whose caller-ID presentation is restricted, unknown, unavailable, or payphone may not be delivered to a third-party CallScreeningService at all; CallGuard cannot promise to block those calls through this API.
+The app reads contacts at call time, so additions and deletions apply to the next screened call. If contacts access or the call-screening role is denied, the home screen keeps a manual recovery path. Android normally withholds calls from saved contacts from the screening service unless READ_CONTACTS is granted. In Contacts mode, this system behavior lets saved contacts ring while CallGuard screens the unknown callers Android delivers; without the permission, contact lookup and contact counts are unavailable. In Saved List and Nobody modes, missing READ_CONTACTS limits protection because Android may omit calls from contacts before CallGuard can evaluate them. If the contacts provider or native matcher fails unexpectedly, CallGuard allows the call rather than risking a false block. Unknown numbers delivered by Android are evaluated only while the applicable protection rules are active. Calls whose caller-ID presentation is restricted, unknown, unavailable, or payphone may not be delivered to a third-party CallScreeningService at all; CallGuard cannot promise to block those calls through this API.
 
 ## Privacy
 
