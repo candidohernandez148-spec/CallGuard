@@ -111,14 +111,14 @@ private fun CallGuardScreen() {
                         letterSpacing = 2.sp
                     )
                     Text(
-                        "Tu teléfono, bajo control",
-                        fontSize = 27.sp,
+                        "Protección de llamadas",
+                        fontSize = 24.sp,
                         lineHeight = 32.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        "Decide quién puede interrumpirte.",
+                        "Control simple. Privacidad local.",
                         color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.68f)
                     )
                 }
@@ -152,16 +152,16 @@ private fun CallGuardScreen() {
                             Text("◆", color = Color(0xFFA5B4FC), fontSize = 22.sp)
                         }
                         Text(
-                            if (roleGranted) "Filtro de llamadas listo" else "Activa la protección",
+                            if (roleGranted) "Protección lista" else "Activa CallGuard",
                             color = Color.White,
-                            fontSize = 23.sp,
+                            fontSize = 21.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
                             if (roleGranted) {
-                                "Android ha concedido a CallGuard el rol para evaluar las llamadas entrantes."
+                                "Servicio autorizado por Android."
                             } else {
-                                "Concede a CallGuard el rol de filtrado para que Android pueda aplicar tus reglas."
+                                "Falta autorizar el filtro de llamadas."
                             },
                             color = Color.White.copy(alpha = 0.82f),
                             fontSize = 14.sp,
@@ -182,7 +182,7 @@ private fun CallGuardScreen() {
                                     fontSize = 21.sp,
                                     fontWeight = FontWeight.Bold
                                 )
-                                Text("Números en contactos", color = Color.White.copy(alpha = 0.78f), fontSize = 11.sp)
+                                Text("Contactos", color = Color.White.copy(alpha = 0.78f), fontSize = 11.sp)
                             }
                             Column(Modifier.weight(1f)) {
                                 Text(
@@ -191,7 +191,7 @@ private fun CallGuardScreen() {
                                     fontSize = 21.sp,
                                     fontWeight = FontWeight.Bold
                                 )
-                                Text("Eventos en historial", color = Color.White.copy(alpha = 0.78f), fontSize = 11.sp)
+                                Text("Bloqueos", color = Color.White.copy(alpha = 0.78f), fontSize = 11.sp)
                             }
                         }
                     }
@@ -212,114 +212,66 @@ private fun CallGuardScreen() {
                     color = MaterialTheme.colorScheme.onBackground
                 )
 
-                Card(
+                Row(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    Card(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(22.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                     ) {
-                        Text("Acceso a tus contactos", fontWeight = FontWeight.SemiBold)
-                        Text(
-                            if (contactsPermissionGranted) {
-                                "La agenda se consulta localmente en este teléfono."
-                            } else {
-                                "Opcional. Necesario únicamente para usar el modo Contactos."
-                            },
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
-                        )
-                        Button(
-                            onClick = {
-                                contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
-                            },
-                            enabled = !contactsPermissionGranted,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(if (contactsPermissionGranted) "Acceso permitido" else "Permitir acceso a contactos")
-                        }
-                        if (contactsPermissionGranted) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Números detectados", color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f))
-                                Spacer(Modifier.weight(1f))
-                                Text(
-                                    contactNumberCount.toString(),
-                                    color = MaterialTheme.colorScheme.primary,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                            OutlinedButton(
-                                onClick = {
-                                    contactNumberCount = ContactsRepository.getPhoneNumbers(context).size
-                                    blockedCount = policy.blockedHistory().size
-                                },
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("CONTACTOS", fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary)
+                            Text(if (contactsPermissionGranted) "Permitido" else "Sin acceso",
+                                fontWeight = FontWeight.SemiBold)
+                            Button(
+                                onClick = { contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS) },
+                                enabled = !contactsPermissionGranted,
                                 modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Text("Actualizar datos")
-                            }
+                            ) { Text(if (contactsPermissionGranted) "Listo" else "Permitir") }
                         }
                     }
-                }
-
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    Card(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(22.dp),
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                     ) {
-                        Text("Rol de filtrado de llamadas", fontWeight = FontWeight.SemiBold)
-                        Text(
-                            if (roleGranted) {
-                                "CallGuard está seleccionado por Android como servicio de filtrado."
-                            } else {
-                                "Android debe autorizar a CallGuard para evaluar las llamadas entrantes."
-                            },
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f)
-                        )
-                        Button(
-                            onClick = {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                                    val manager = context.getSystemService(RoleManager::class.java)
-                                    if (manager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)) {
-                                        roleLauncher.launch(
-                                            manager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING)
-                                        )
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text("FILTRO ANDROID", fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.primary)
+                            Text(if (roleGranted) "Autorizado" else "Pendiente",
+                                fontWeight = FontWeight.SemiBold)
+                            Button(
+                                onClick = {
+                                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                        val manager = context.getSystemService(RoleManager::class.java)
+                                        if (manager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)) {
+                                            roleLauncher.launch(manager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING))
+                                        }
                                     }
-                                }
-                            },
-                            enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !roleGranted,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(if (roleGranted) "Rol concedido" else "Conceder rol de filtrado")
-                        }
-                        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
-                            Text("El rol de filtrado requiere Android 10 o posterior.")
-                        }
-                        if (!contactsPermissionGranted) {
-                            Text(
-                                "Sin permiso de contactos, el modo Contactos deja pasar las llamadas por seguridad. Puedes usar Mi lista o Nadie.",
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.68f),
-                                fontSize = 12.sp
-                            )
+                                },
+                                enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !roleGranted,
+                                modifier = Modifier.fillMaxWidth()
+                            ) { Text(if (roleGranted) "Listo" else "Activar") }
                         }
                     }
                 }
+                if (contactsPermissionGranted) {
+                    OutlinedButton(
+                        onClick = {
+                            contactNumberCount = ContactsRepository.getPhoneNumbers(context).size
+                            blockedCount = policy.blockedHistory().size
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text("Actualizar") }
+                }
 
                 Text(
-                    "Privacidad local",
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    "Tus contactos, reglas e historial permanecen en el dispositivo. CallGuard no necesita una cuenta ni envía tu agenda a un servidor.",
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.68f),
-                    fontSize = 13.sp,
-                    lineHeight = 19.sp,
+                    "PRIVACIDAD  ·  Todo permanece en tu teléfono",
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f),
+                    fontSize = 11.sp,
                     modifier = Modifier.padding(bottom = 12.dp)
                 )
             }
