@@ -51,18 +51,24 @@ class CallGuardScreeningService : CallScreeningService() {
                 val foreignUnknown = number != null && ownCode != null &&
                     CountryCode.isForeign(number, ownCode) && !known
 
-                allow = when {
-                    mode == CallPolicy.AllowMode.NOBODY && policy.isFilteringNow() -> false
-                    foreignUnknown -> false
-                    !policy.isFilteringNow() -> true
-                    number == null -> false
-                    onAllowlist -> true
-                    mode == CallPolicy.AllowMode.SAVED_LIST -> false
-                    mode == CallPolicy.AllowMode.CONTACTS && !contactsPermission -> true
-                    inContacts -> true
-                    recentlyCalled -> true
-                    policy.allowRepeatedFor(number, mode) -> true
-                    else -> false
+                val filteringNow = policy.isFilteringNow()
+                val repeatedCaller = number != null &&
+                    !onAllowlist && !inContacts && !recentlyCalled &&
+                    policy.allowRepeatedFor(number, mode)
+
+                allow = if (foreignUnknown) {
+                    false
+                } else {
+                    CallDecision.shouldAllow(
+                        mode = mode,
+                        filteringNow = filteringNow,
+                        hasNumber = number != null,
+                        onAllowlist = onAllowlist,
+                        contactsPermission = contactsPermission,
+                        inContacts = inContacts,
+                        recentlyCalled = recentlyCalled,
+                        repeatedCaller = repeatedCaller
+                    )
                 }
                 reason = when {
                     allow && recentlyCalled -> "recent callback"
