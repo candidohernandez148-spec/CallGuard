@@ -1,5 +1,7 @@
 package com.callguard
 
+import android.app.TimePickerDialog
+
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,6 +37,8 @@ internal fun CallPolicyControls() {
     var repeated by remember { mutableStateOf(policy.repeatedAllowed()) }
     var pausedUntil by remember { mutableStateOf(policy.pausedUntil()) }
     var history by remember { mutableIntStateOf(policy.blockedHistory().size) }
+    var startMinute by remember { mutableIntStateOf(policy.scheduleStart()) }
+    var endMinute by remember { mutableIntStateOf(policy.scheduleEnd()) }
     val allowlist = remember { CallGuardPreferences(context) }
     var numberInput by remember { mutableStateOf("") }
     var savedNumbers by remember { mutableStateOf(allowlist.getAllowedNumbers()) }
@@ -110,12 +114,32 @@ internal fun CallPolicyControls() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("Programar protección")
-                    Text("Horario predeterminado: 20:00–06:00",
+                    Text("El filtro solo se aplica dentro del horario elegido.",
                         style = MaterialTheme.typography.bodySmall)
                 }
                 Switch(checked = scheduled, onCheckedChange = {
-                    scheduled = it; policy.setSchedule(it, 20 * 60, 6 * 60)
+                    scheduled = it; policy.setSchedule(it, startMinute, endMinute)
                 })
+            }
+            if (scheduled) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        TimePickerDialog(context, { _, hour, minute ->
+                            startMinute = hour * 60 + minute
+                            policy.setSchedule(true, startMinute, endMinute)
+                        }, startMinute / 60, startMinute % 60, true).show()
+                    }, modifier = Modifier.weight(1f)) {
+                        Text("Desde %02d:%02d".format(startMinute / 60, startMinute % 60))
+                    }
+                    OutlinedButton(onClick = {
+                        TimePickerDialog(context, { _, hour, minute ->
+                            endMinute = hour * 60 + minute
+                            policy.setSchedule(true, startMinute, endMinute)
+                        }, endMinute / 60, endMinute % 60, true).show()
+                    }, modifier = Modifier.weight(1f)) {
+                        Text("Hasta %02d:%02d".format(endMinute / 60, endMinute % 60))
+                    }
+                }
             }
             Text("Pausa temporal", style = MaterialTheme.typography.labelLarge)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -132,7 +156,13 @@ internal fun CallPolicyControls() {
                     Text("Reanudar protección")
                 }
             }
-            Text("Llamadas bloqueadas registradas: $history", style = MaterialTheme.typography.bodySmall)
+            Text("Historial de llamadas bloqueadas ($history)", style = MaterialTheme.typography.labelLarge)
+            policy.blockedHistory().take(5).forEach { (timestamp, caller) ->
+                Text(
+                    caller + " · " + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(timestamp)),
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
             OutlinedButton(onClick = { history = policy.blockedHistory().size }, modifier = Modifier.fillMaxWidth()) {
                 Text("Actualizar historial")
             }
