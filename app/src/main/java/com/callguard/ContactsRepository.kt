@@ -9,7 +9,12 @@ import android.util.Log
  * Nothing is copied to a server or persisted by CallGuard.
  */
 internal object ContactsRepository {
-    fun getPhoneNumbers(context: Context): List<String> {
+    fun getPhoneNumbers(context: Context): List<String> = runCatching {
+        getPhoneNumbersStrict(context)
+    }.getOrDefault(emptyList())
+
+    /** Throws on provider/permission errors so call screening can fail open safely. */
+    fun getPhoneNumbersStrict(context: Context): List<String> {
         val numbers = linkedSetOf<String>()
         return try {
             val projection = arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER)
@@ -30,12 +35,9 @@ internal object ContactsRepository {
                 }
             }
             numbers.toList()
-        } catch (error: SecurityException) {
-            Log.w(TAG, "Contacts permission is not available", error)
-            emptyList()
         } catch (error: Exception) {
             Log.e(TAG, "Unable to read device contacts", error)
-            emptyList()
+            throw error
         }
     }
 
