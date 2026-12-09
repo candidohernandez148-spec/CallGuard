@@ -188,27 +188,27 @@ private fun CallGuardScreen() {
                     .fillMaxSize()
                     .padding(contentPadding)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp, vertical = 18.dp),
-                verticalArrangement = Arrangement.spacedBy(18.dp)
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
                         "CALLGUARD",
                         color = MaterialTheme.colorScheme.primary,
-                        fontSize = 12.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.sp
+                        letterSpacing = 1.8.sp
                     )
                     Text(
-                        "Protección de llamadas",
-                        fontSize = 24.sp,
-                        lineHeight = 32.sp,
+                        when (selectedSection) {
+                            CallGuardSection.PROTECTION -> "Protección de llamadas"
+                            CallGuardSection.RULES -> "Reglas de llamadas"
+                            CallGuardSection.ACTIVITY -> "Actividad"
+                        },
+                        fontSize = 21.sp,
+                        lineHeight = 26.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground
-                    )
-                    Text(
-                        "Control simple. Privacidad local.",
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.68f)
                     )
                 }
 
@@ -217,7 +217,7 @@ private fun CallGuardScreen() {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(30.dp))
+                        .clip(RoundedCornerShape(24.dp))
                         .background(
                             Brush.linearGradient(
                                 listOf(
@@ -227,9 +227,9 @@ private fun CallGuardScreen() {
                                 )
                             )
                         )
-                        .padding(22.dp)
+                        .padding(16.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 protectionStatus.uppercase(),
@@ -239,7 +239,7 @@ private fun CallGuardScreen() {
                                 letterSpacing = 1.sp
                             )
                             Spacer(Modifier.weight(1f))
-                            Text("◆", color = Color(0xFFA5B4FC), fontSize = 22.sp)
+                            Text("◆", color = Color(0xFFA5B4FC), fontSize = 16.sp)
                         }
                         Text(
                             when (protectionStatus) {
@@ -251,7 +251,8 @@ private fun CallGuardScreen() {
                                 else -> "Configura CallGuard"
                             },
                             color = Color.White,
-                            fontSize = 21.sp,
+                            fontSize = 17.sp,
+                            lineHeight = 22.sp,
                             fontWeight = FontWeight.Bold
                         )
                         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -277,14 +278,14 @@ private fun CallGuardScreen() {
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(18.dp))
                                 .background(Color.White.copy(alpha = 0.10f))
-                                .padding(horizontal = 14.dp, vertical = 13.dp),
+                                .padding(horizontal = 12.dp, vertical = 9.dp),
                             horizontalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(
                                     contactNumberCount.toString(),
                                     color = Color.White,
-                                    fontSize = 21.sp,
+                                    fontSize = 18.sp,
                                     fontWeight = FontWeight.Bold
                                 )
                                 Text("Contactos", color = Color.White.copy(alpha = 0.78f), fontSize = 11.sp)
@@ -304,16 +305,6 @@ private fun CallGuardScreen() {
 
                 }
 
-                Text(
-                    when (selectedSection) {
-                        CallGuardSection.PROTECTION -> "Contactos y excepciones"
-                        CallGuardSection.RULES -> "Reglas de llamadas"
-                        CallGuardSection.ACTIVITY -> "Registro de actividad"
-                    },
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
                 CallPolicyControls(selectedSection)
 
                 // La recuperación de permisos permanece disponible en Protección.
