@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -91,15 +92,16 @@ internal fun CallPolicyControls() {
     }
 
     BoxWithConstraints {
-      val wideLayout = maxWidth >= 900.dp
-      val groupWidth = if (wideLayout) (maxWidth - 28.dp) / 3 else maxWidth
-      FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        maxItemsInEachRow = if (wideLayout) 3 else 1
-      ) {
-        PolicyGroup(title = "Quién puede llamarte", modifier = Modifier.width(groupWidth)) {
+        val wideLayout = maxWidth >= 900.dp
+        val moduleWidth = if (wideLayout) (maxWidth - 28.dp) / 3 else maxWidth
+        FlowRow(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+            maxItemsInEachRow = if (wideLayout) 3 else 1
+        ) {
+            PolicyModule(title = "PROTECCIÓN", width = moduleWidth) {
+PolicyGroup(title = "Quién puede llamarte", modifier = Modifier.width(groupWidth)) {
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 listOf(
                     CallPolicy.AllowMode.CONTACTS.ordinal to "Contactos",
@@ -152,8 +154,7 @@ internal fun CallPolicyControls() {
                 }
             }
         }
-
-        PolicyGroup(title = "Excepciones", modifier = Modifier.width(groupWidth)) {
+PolicyGroup(title = "Excepciones", modifier = Modifier.width(groupWidth)) {
             PolicySwitchRow(
                 icon = Icons.Rounded.Replay,
                 accent = AccentGreen,
@@ -174,8 +175,9 @@ internal fun CallPolicyControls() {
                 onCheckedChange = { allowRecent = it; policy.setRecentCallbacksAllowed(it) }
             )
         }
-
-        PolicyGroup(title = "Protección avanzada", modifier = Modifier.width(groupWidth)) {
+            }
+            PolicyModule(title = "REGLAS", width = moduleWidth) {
+PolicyGroup(title = "Protección avanzada", modifier = Modifier.width(groupWidth)) {
             val code = remember { CountryCode.ownCallingCode(context) }
             PolicySwitchRow(
                 icon = Icons.Rounded.Public,
@@ -217,8 +219,7 @@ internal fun CallPolicyControls() {
                 }
             )
         }
-
-        PolicyGroup(title = "Horario", modifier = Modifier.width(groupWidth)) {
+PolicyGroup(title = "Horario", modifier = Modifier.width(groupWidth)) {
             PolicySwitchRow(
                 icon = Icons.Rounded.Schedule,
                 accent = AccentBlue,
@@ -253,8 +254,9 @@ internal fun CallPolicyControls() {
                 }
             }
         }
-
-        PolicyGroup(title = "Pausa temporal", modifier = Modifier.width(groupWidth)) {
+            }
+            PolicyModule(title = "ACTIVIDAD", width = moduleWidth) {
+PolicyGroup(title = "Pausa temporal", modifier = Modifier.width(groupWidth)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(30, 60, 120).forEach { minutes ->
                     OutlinedButton(
@@ -279,8 +281,7 @@ internal fun CallPolicyControls() {
                 }
             }
         }
-
-        PolicyGroup(title = "Actividad", modifier = Modifier.width(groupWidth)) {
+PolicyGroup(title = "Actividad", modifier = Modifier.width(groupWidth)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.size(8.dp))
@@ -298,10 +299,26 @@ internal fun CallPolicyControls() {
                 )
             }
         }
-      }
+            }
+        }
     }
 }
 
+@Composable
+private fun PolicyModule(
+    title: String,
+    width: androidx.compose.ui.unit.Dp,
+    content: @Composable () -> Unit
+) {
+    Column(
+        modifier = Modifier.width(width),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Text(title, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge,
+            fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+        content()
+    }
+}
 @Composable
 private fun PolicyGroup(title: String, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Card(
