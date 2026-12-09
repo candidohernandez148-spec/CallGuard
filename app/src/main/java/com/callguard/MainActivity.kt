@@ -297,7 +297,7 @@ private fun CallGuardScreen() {
                                             contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
                                         },
                                         modifier = Modifier.fillMaxWidth()
-                                    ) { Text("Permitir una vez") }
+                                    ) { Text("Permitir") }
                                 }
                             }
                         }
@@ -324,7 +324,7 @@ private fun CallGuardScreen() {
                                         },
                                         enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q,
                                         modifier = Modifier.fillMaxWidth()
-                                    ) { Text("Activar una vez") }
+                                    ) { Text("Activar") }
                                 }
                             }
                         }
