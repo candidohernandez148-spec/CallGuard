@@ -13,7 +13,7 @@ internal object PhoneNumbers {
         if (a.isEmpty() || b.isEmpty()) return false
         val defaultRegion = region?.trim()?.uppercase(Locale.ROOT)
             ?.takeIf { it.length == 2 && util.getCountryCodeForRegion(it) > 0 }
-            ?: PhoneNumberUtil.UNKNOWN_REGION
+            ?: "ZZ"
         val parsed = runCatching {
             val left = util.parse(a, defaultRegion)
             val right = util.parse(b, defaultRegion)
