@@ -103,7 +103,7 @@ private fun CallGuardScreen() {
                 CallPolicyControls()
 
                 Text(
-                    text = "Solo tus contactos pueden llamarte.",
+                    text = "Configura quién puede llamarte y cuándo se aplica la protección.",
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.72f)
                 )
 
@@ -186,14 +186,15 @@ private fun CallGuardScreen() {
                                     }
                                 }
                             },
-                            enabled = contactsPermissionGranted &&
-                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !roleGranted,
+                            enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !roleGranted,
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(if (roleGranted) "Protección activada" else "Activar protección")
                         }
                         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
                             Text("La activación mediante el rol del sistema requiere Android 10 o posterior.")
+                        } else if (!contactsPermissionGranted) {
+                            Text("Sin permiso de contactos, el modo Contactos deja pasar las llamadas por seguridad. Puedes usar los modos Mi lista o Nadie.")
                         }
                     }
                 }
