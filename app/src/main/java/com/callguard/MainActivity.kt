@@ -1,7 +1,9 @@
 package com.callguard
 
+import android.Manifest
 import android.app.role.RoleManager
-import android.content.Intent
+import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -14,18 +16,13 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -34,29 +31,39 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent {
-            CallGuardScreen()
-        }
+        setContent { CallGuardScreen() }
     }
 }
 
 @androidx.compose.runtime.Composable
 private fun CallGuardScreen() {
     val context = LocalContext.current
-    val preferences = remember { CallGuardPreferences(context) }
-    var allowedNumbers by remember { mutableStateOf(preferences.getAllowedNumbers()) }
-    var numberInput by remember { mutableStateOf("") }
+    var contactsPermissionGranted by remember {
+        mutableStateOf(hasContactsPermission(context))
+    }
+    var contactNumberCount by remember {
+        mutableStateOf(
+            if (contactsPermissionGranted) ContactsRepository.getPhoneNumbers(context).size else 0
+        )
+    }
     var roleGranted by remember { mutableStateOf(isCallScreeningRoleGranted(context)) }
+
+    val contactsPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        contactsPermissionGranted = granted
+        contactNumberCount =
+            if (granted) ContactsRepository.getPhoneNumbers(context).size else 0
+    }
 
     val roleLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -90,7 +97,7 @@ private fun CallGuardScreen() {
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "Tu teléfono. Tus reglas.",
+                    text = "Solo tus contactos pueden llamarte.",
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.72f)
                 )
 
@@ -103,10 +110,64 @@ private fun CallGuardScreen() {
                         modifier = Modifier.padding(18.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        Text("Acceso a tus contactos", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            if (contactsPermissionGranted) {
+                                "CallGuard puede consultar tu agenda directamente en el teléfono."
+                            } else {
+                                "Permite el acceso para reconocer los números guardados en tu agenda."
+                            }
+                        )
+                        Button(
+                            onClick = {
+                                contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+                            },
+                            enabled = !contactsPermissionGranted,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(if (contactsPermissionGranted) "Acceso a contactos permitido" else "Permitir acceso a contactos")
+                        }
+                        if (contactsPermissionGranted) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Números detectados en tu agenda")
+                                Spacer(Modifier.weight(1f))
+                                Text(
+                                    contactNumberCount.toString(),
+                                    color = MaterialTheme.colorScheme.primary,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    contactNumberCount = ContactsRepository.getPhoneNumbers(context).size
+                                },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text("Actualizar recuento")
+                            }
+                        }
+                    }
+                }
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(20.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         Text("Protección de llamadas", fontWeight = FontWeight.SemiBold)
                         Text(
-                            if (roleGranted) "El permiso de filtrado está activado."
-                            else "Activa CallGuard como aplicación de filtrado de llamadas."
+                            when {
+                                !contactsPermissionGranted ->
+                                    "Primero permite el acceso a tus contactos."
+                                roleGranted ->
+                                    "Protección activada. Los contactos se consultan al recibir cada llamada."
+                                else ->
+                                    "Activa CallGuard como aplicación de filtrado de llamadas."
+                            }
                         )
                         Button(
                             onClick = {
@@ -119,7 +180,9 @@ private fun CallGuardScreen() {
                                     }
                                 }
                             },
-                            enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !roleGranted
+                            enabled = contactsPermissionGranted &&
+                                Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && !roleGranted,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(if (roleGranted) "Protección activada" else "Activar protección")
                         }
@@ -129,78 +192,28 @@ private fun CallGuardScreen() {
                     }
                 }
 
-                Text("Lista de permitidos", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
                 Text(
-                    "Solo los números de esta lista podrán llamarte mientras CallGuard esté activo.",
+                    "Cómo funciona",
+                    fontSize = 20.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text("• Los números guardados en tus contactos pueden llamarte.")
+                Text("• Los números que no estén en tu agenda se rechazan.")
+                Text("• Los cambios en tus contactos se reflejan automáticamente en la siguiente llamada.")
+                Text(
+                    "Tu agenda permanece en el dispositivo. CallGuard no la envía a ningún servidor.",
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.72f)
                 )
-                OutlinedTextField(
-                    value = numberInput,
-                    onValueChange = { numberInput = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    label = { Text("Número de teléfono") },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone)
-                )
-                Button(
-                    onClick = {
-                        if (preferences.addAllowedNumber(numberInput)) {
-                            allowedNumbers = preferences.getAllowedNumbers()
-                            numberInput = ""
-                        }
-                    },
-                    enabled = numberInput.isNotBlank(),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Añadir número")
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("Números guardados", fontWeight = FontWeight.SemiBold)
-                    Spacer(Modifier.weight(1f))
-                    Text(allowedNumbers.size.toString(), color = MaterialTheme.colorScheme.primary)
-                }
-
-                if (allowedNumbers.isEmpty()) {
-                    Text(
-                        "Todavía no hay números permitidos. Añade uno para comenzar.",
-                        color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.65f)
-                    )
-                } else {
-                    LazyColumn(
-                        modifier = Modifier.weight(1f, fill = true),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        items(allowedNumbers, key = { it }) { number ->
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(number, modifier = Modifier.weight(1f))
-                                    OutlinedButton(onClick = {
-                                        preferences.removeAllowedNumber(number)
-                                        allowedNumbers = preferences.getAllowedNumbers()
-                                    }) {
-                                        Text("Quitar")
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
             }
         }
     }
 }
 
-private fun isCallScreeningRoleGranted(context: android.content.Context): Boolean {
+private fun hasContactsPermission(context: Context): Boolean =
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+        context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+
+private fun isCallScreeningRoleGranted(context: Context): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
     val manager = context.getSystemService(RoleManager::class.java) ?: return false
     return manager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING) &&
