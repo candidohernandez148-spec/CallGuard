@@ -1,7 +1,11 @@
 package com.callguard
 
+import android.Manifest
 import android.app.TimePickerDialog
+import android.os.Build
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -35,6 +39,10 @@ internal fun CallPolicyControls() {
     var mode by remember { mutableIntStateOf(policy.allowMode().ordinal) }
     var scheduled by remember { mutableStateOf(policy.isScheduleEnabled()) }
     var repeated by remember { mutableStateOf(policy.repeatedAllowed()) }
+    var allowRecent by remember { mutableStateOf(policy.recentCallbacksAllowed()) }
+    var blockForeign by remember { mutableStateOf(policy.blockForeignEnabled()) }
+    var silenceBlocked by remember { mutableStateOf(policy.silenceBlockedEnabled()) }
+    var notifyBlocked by remember { mutableStateOf(policy.notificationsEnabled()) }
     var pausedUntil by remember { mutableStateOf(policy.pausedUntil()) }
     var history by remember { mutableIntStateOf(policy.blockedHistory().size) }
     var startMinute by remember { mutableIntStateOf(policy.scheduleStart()) }
@@ -42,6 +50,12 @@ internal fun CallPolicyControls() {
     val allowlist = remember { CallGuardPreferences(context) }
     var numberInput by remember { mutableStateOf("") }
     var savedNumbers by remember { mutableStateOf(allowlist.getAllowedNumbers()) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        notifyBlocked = granted
+        policy.setNotificationsEnabled(granted)
+    }
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -109,6 +123,58 @@ internal fun CallPolicyControls() {
                 }
                 Switch(checked = repeated, onCheckedChange = {
                     repeated = it; policy.setRepeatedAllowed(it)
+                })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Permitir devoluciones de llamada")
+                    Text("Si llamaste a un número en los últimos 7 días, podrá devolverte la llamada.",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(checked = allowRecent, onCheckedChange = {
+                    allowRecent = it; policy.setRecentCallbacksAllowed(it)
+                })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Bloquear números internacionales")
+                    val code = remember { CountryCode.ownCallingCode(context) }
+                    Text(if (code == null) "No se detectó el país de la SIM; la regla no bloqueará números."
+                        else "Bloquea números desconocidos con prefijo distinto de +" + code + ", incluso fuera del horario.",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(checked = blockForeign, onCheckedChange = {
+                    blockForeign = it; policy.setBlockForeignEnabled(it)
+                })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Silenciar en lugar de rechazar")
+                    Text("La llamada seguirá llegando, pero sin tono. Podrás contestarla si estás mirando el teléfono.",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(checked = silenceBlocked, onCheckedChange = {
+                    silenceBlocked = it; policy.setSilenceBlockedEnabled(it)
+                })
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Notificar llamadas bloqueadas")
+                    Text("Aviso silencioso con el número y la hora.",
+                        style = MaterialTheme.typography.bodySmall)
+                }
+                Switch(checked = notifyBlocked, onCheckedChange = { value ->
+                    if (!value) {
+                        notifyBlocked = false
+                        policy.setNotificationsEnabled(false)
+                    } else if (Build.VERSION.SDK_INT >= 33 &&
+                        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+                    ) {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    } else {
+                        notifyBlocked = true
+                        policy.setNotificationsEnabled(true)
+                    }
                 })
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
