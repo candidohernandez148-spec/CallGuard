@@ -41,9 +41,9 @@ internal object ContactsRepository {
         }
     }
 
-    /** Counts distinct phone numbers without materializing the entire address book. */
+    /** Counts phone entries without materializing the entire address book. */
     fun getPhoneNumberCount(context: Context): Int = runCatching {
-        val projection = arrayOf("DISTINCT ${ContactsContract.CommonDataKinds.Phone.NUMBER}")
+        val projection = arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER)
         val cursor = context.contentResolver.query(
             ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
             projection,
