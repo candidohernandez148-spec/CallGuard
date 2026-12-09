@@ -10,7 +10,7 @@ import android.util.Log
 
 /** Android wakes this service for a call; all decisions are local and time-bounded. */
 class CallGuardScreeningService : CallScreeningService() {
-    private val nativeFilter by lazy { NativeFilter() }
+    private val numberMatcher by lazy { NumberMatcher() }
 
     override fun onScreenCall(details: Call.Details) {
         val policy = CallPolicy(this)
@@ -37,9 +37,9 @@ class CallGuardScreeningService : CallScreeningService() {
                 // Strict read: provider errors throw and the outer catch lets the call through.
                 val contacts = if (needsContacts) ContactsRepository.getPhoneNumbersStrict(this) else emptyList()
                 val allowedNumbers = CallGuardPreferences(this).getAllowedNumbers()
-                val onAllowlist = number != null && nativeFilter.nativeShouldAllow(number, allowedNumbers.toTypedArray())
+                val onAllowlist = number != null && numberMatcher.matches(number, allowedNumbers)
                 val inContacts = number != null && contacts.isNotEmpty() &&
-                    nativeFilter.nativeShouldAllow(number, contacts.toTypedArray())
+                    numberMatcher.matches(number, contacts)
                 val recentlyCalled = number != null && policy.wasRecentlyCalled(number)
                 val known = onAllowlist || recentlyCalled || inContacts ||
                     (mode == CallPolicy.AllowMode.CONTACTS && !contactsPermission) ||
