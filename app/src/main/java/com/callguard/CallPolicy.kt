@@ -2,6 +2,15 @@ package com.callguard
 
 import android.content.Context
 import java.util.Calendar
+import android.util.Base64
+
+/** One locally stored filtered-call record. */
+internal data class BlockedCallEntry(
+    val timestamp: Long,
+    val displayName: String?,
+    val phoneNumber: String,
+    val silenced: Boolean
+)
 
 /** Local call policy and minimal on-device history. */
 internal class CallPolicy(context: Context) {
@@ -109,24 +118,53 @@ internal class CallPolicy(context: Context) {
         }
     }
 
-    fun addBlocked(number: String?, silenced: Boolean = false) {
+    fun addBlocked(number: String?, silenced: Boolean = false, displayName: String? = null) {
         val value = number?.takeIf { it.isNotBlank() } ?: "Número privado"
+        val name = displayName?.trim()?.takeIf { it.isNotEmpty() && it != value }.orEmpty()
         val old = prefs.getStringSet(KEY_BLOCKED_HISTORY, emptySet()).orEmpty().toMutableSet()
-        old.add("${System.currentTimeMillis()}|${if (silenced) "S|" else ""}$value")
+        old.add(listOf(
+            "v2",
+            System.currentTimeMillis().toString(),
+            if (silenced) "S" else "B",
+            encodeHistoryField(name),
+            encodeHistoryField(value)
+        ).joinToString("|"))
         while (old.size > MAX_HISTORY) {
-            old.minByOrNull { it.substringBefore('|').toLongOrNull() ?: Long.MAX_VALUE }?.let(old::remove)
+            old.minByOrNull { it.substringAfter('|').substringBefore('|').toLongOrNull() ?: Long.MAX_VALUE }?.let(old::remove)
         }
         prefs.edit().putStringSet(KEY_BLOCKED_HISTORY, old).commit()
     }
 
-    fun blockedHistory(): List<Pair<Long, String>> =
-        prefs.getStringSet(KEY_BLOCKED_HISTORY, emptySet()).orEmpty().mapNotNull { entry ->
-            val split = entry.indexOf('|')
-            if (split <= 0) null else entry.substring(0, split).toLongOrNull()?.let { timestamp ->
-                val value = entry.substring(split + 1)
-                timestamp to if (value.startsWith("S|")) "Silenciada · ${value.substring(2)}" else value
-            }
-        }.sortedByDescending { it.first }
+    fun blockedHistory(): List<BlockedCallEntry> =
+        prefs.getStringSet(KEY_BLOCKED_HISTORY, emptySet()).orEmpty().mapNotNull(::parseHistoryEntry)
+            .sortedByDescending { it.timestamp }
+
+    private fun parseHistoryEntry(entry: String): BlockedCallEntry? {
+        val parts = entry.split('|')
+        if (parts.size >= 5 && parts[0] == "v2") {
+            val timestamp = parts[1].toLongOrNull() ?: return null
+            val silenced = parts[2] == "S"
+            val name = decodeHistoryField(parts[3]).takeIf(String::isNotBlank)
+            val number = decodeHistoryField(parts[4]).ifBlank { "Número privado" }
+            return BlockedCallEntry(timestamp, name, number, silenced)
+        }
+        // Preserve records created by previous app versions.
+        if (parts.size >= 2) {
+            val timestamp = parts[0].toLongOrNull() ?: return null
+            val legacy = entry.substringAfter('|')
+            val silenced = legacy.startsWith("S|")
+            val number = if (silenced) legacy.substring(2) else legacy
+            return BlockedCallEntry(timestamp, null, number.ifBlank { "Número privado" }, silenced)
+        }
+        return null
+    }
+
+    private fun encodeHistoryField(value: String): String =
+        Base64.encodeToString(value.toByteArray(Charsets.UTF_8), Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING)
+
+    private fun decodeHistoryField(value: String): String = runCatching {
+        String(Base64.decode(value, Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING), Charsets.UTF_8)
+    }.getOrDefault("")
 
     private companion object {
         const val KEY_RECENT_BLOCKED = "recent_blocked"
