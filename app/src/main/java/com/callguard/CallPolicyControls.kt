@@ -91,7 +91,26 @@ internal fun CallPolicyControls(section: CallGuardSection) {
         mutableStateOf(permissionPrefs.getBoolean("notification_prompt_attempted", false))
     }
     var pausedUntil by remember { mutableStateOf(policy.pausedUntil()) }
-    var history by remember { mutableIntStateOf(policy.blockedHistory().size) }
+    var historyEntries by remember { mutableStateOf(policy.blockedHistory()) }
+
+    DisposableEffect(context, policy) {
+        val preferences = context.getSharedPreferences("callguard_policy", android.content.Context.MODE_PRIVATE)
+        val refreshHistory = { historyEntries = policy.blockedHistory() }
+        val preferencesListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "blocked_history") refreshHistory()
+        }
+        val owner = context as? LifecycleOwner
+        val lifecycleObserver = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refreshHistory()
+        }
+        preferences.registerOnSharedPreferenceChangeListener(preferencesListener)
+        owner?.lifecycle?.addObserver(lifecycleObserver)
+        refreshHistory()
+        onDispose {
+            preferences.unregisterOnSharedPreferenceChangeListener(preferencesListener)
+            owner?.lifecycle?.removeObserver(lifecycleObserver)
+        }
+    }
     var startMinute by remember { mutableIntStateOf(policy.scheduleStart()) }
     var endMinute by remember { mutableIntStateOf(policy.scheduleEnd()) }
     val allowlist = remember { CallGuardPreferences(context) }
@@ -319,17 +338,24 @@ PolicyGroup(title = "Actividad", modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Rounded.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.size(8.dp))
                 Text("Historial", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                Text(history.toString(), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-                OutlinedButton(onClick = { history = policy.blockedHistory().size }) { Text("Actualizar") }
+                Text(historyEntries.size.toString(), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             }
-            policy.blockedHistory().take(4).forEach { (timestamp, caller) ->
-                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+            if (historyEntries.isEmpty()) {
                 Text(
-                    caller + " · " + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(timestamp)),
+                    "Todavía no hay llamadas bloqueadas",
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(vertical = 3.dp)
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            } else {
+                historyEntries.take(4).forEach { (timestamp, caller) ->
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                    Text(
+                        caller + " · " + DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(timestamp)),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 3.dp)
+                    )
+                }
             }
         }
             }
