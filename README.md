@@ -40,3 +40,14 @@ The app reads contacts at call time, so additions and deletions take effect on t
 ## Privacy
 
 CallGuard requests only `READ_CONTACTS` for local caller matching and does not request the `INTERNET` permission. Contact data is read from Android's Contacts Provider and is not transmitted or persisted by CallGuard.
+
+## Optional SMS silencing
+
+- SMS silencing is opt-in and disabled by default.
+- CallGuard listens for Android's `SMS_RECEIVED` broadcast; it does not become the default SMS app and does not write, delete, or store SMS messages.
+- The sender is checked against the local Contacts Provider using the same Rust number matcher as call screening.
+- Messages from contacts are left alone. For an unknown sender, CallGuard briefly applies a contacts-only priority notification policy while the messaging app posts its notification, then restores the previous notification policy.
+- This requires `RECEIVE_SMS`, `READ_CONTACTS`, and the user's special Do Not Disturb policy access. Android/carrier/device behavior can vary. Some Android installers may restrict granting `RECEIVE_SMS`; the feature remains inactive unless all required access is granted.
+- The temporary priority policy can briefly affect other notifications during the SMS arrival window. If Do Not Disturb was already active, CallGuard does not change it.
+- SMS is still received and retained by the user's existing messaging app. This feature does not block SMS, RCS, WhatsApp, or other internet-messaging services.
+- No message body or phone number is transmitted or persisted by CallGuard.
