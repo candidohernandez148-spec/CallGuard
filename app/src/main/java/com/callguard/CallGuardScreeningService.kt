@@ -80,6 +80,12 @@ class CallGuardScreeningService : CallScreeningService() {
             allow = true
             silence = false
             reason = "policy error"
+        } catch (error: LinkageError) {
+            // A missing native library must never leave an incoming call unanswered.
+            Log.e(TAG, "Native filter unavailable; allowing call", error)
+            allow = true
+            silence = false
+            reason = "native filter unavailable"
         }
 
         val response = CallResponse.Builder().apply {
