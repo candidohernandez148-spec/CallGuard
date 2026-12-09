@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -62,6 +63,7 @@ private val AccentOrange = Color(0xFFE9A04B)
 private val AccentPurple = Color(0xFFAB83E8)
 private val AccentPink = Color(0xFFE17BA5)
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CallPolicyControls() {
     val context = LocalContext.current
