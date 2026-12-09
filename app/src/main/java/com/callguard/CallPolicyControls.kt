@@ -10,6 +10,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -34,6 +35,9 @@ internal fun CallPolicyControls() {
     var repeated by remember { mutableStateOf(policy.repeatedAllowed()) }
     var pausedUntil by remember { mutableStateOf(policy.pausedUntil()) }
     var history by remember { mutableIntStateOf(policy.blockedHistory().size) }
+    val allowlist = remember { CallGuardPreferences(context) }
+    var numberInput by remember { mutableStateOf("") }
+    var savedNumbers by remember { mutableStateOf(allowlist.getAllowedNumbers()) }
 
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -63,6 +67,30 @@ internal fun CallPolicyControls() {
                     mode = CallPolicy.AllowMode.NOBODY.ordinal
                     policy.setAllowMode(CallPolicy.AllowMode.NOBODY)
                 }, modifier = Modifier.weight(1f)) { Text("Nadie") }
+            }
+            OutlinedTextField(
+                value = numberInput,
+                onValueChange = { numberInput = it },
+                label = { Text("Añadir número permitido") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true
+            )
+            Button(onClick = {
+                if (allowlist.addAllowedNumber(numberInput)) {
+                    savedNumbers = allowlist.getAllowedNumbers()
+                    numberInput = ""
+                }
+            }, enabled = numberInput.any(Char::isDigit), modifier = Modifier.fillMaxWidth()) {
+                Text("Guardar número")
+            }
+            savedNumbers.forEach { saved ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(saved, modifier = Modifier.weight(1f))
+                    OutlinedButton(onClick = {
+                        allowlist.removeAllowedNumber(saved)
+                        savedNumbers = allowlist.getAllowedNumbers()
+                    }) { Text("Quitar") }
+                }
             }
             Text("Modo actual: " + when (mode) {
                 1 -> "Solo números de tu lista permitida"
