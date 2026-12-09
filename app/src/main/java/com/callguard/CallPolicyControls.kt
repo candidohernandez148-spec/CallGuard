@@ -189,14 +189,14 @@ PolicyGroup(title = "Excepciones", modifier = Modifier.fillMaxWidth()) {
             }
             PolicyModule(title = "REGLAS", width = moduleWidth) {
 PolicyGroup(title = "Protección avanzada", modifier = Modifier.fillMaxWidth()) {
-            val code = remember { CountryCode.ownCallingCode(context) }
+            val region = remember { CountryCode.ownRegion(context) }
             PolicySwitchRow(
                 icon = Icons.Rounded.Public,
                 accent = AccentOrange,
                 title = "Números internacionales",
-                subtitle = if (code == null) "País de SIM no detectado" else "Bloquear prefijos distintos de +$code",
+                subtitle = if (region == null) "País de SIM/red no detectado" else "Bloquear números de otros países · $region",
                 checked = blockForeign,
-                enabled = code != null,
+                enabled = region != null,
                 onCheckedChange = { blockForeign = it; policy.setBlockForeignEnabled(it) }
             )
             PolicyDivider()
