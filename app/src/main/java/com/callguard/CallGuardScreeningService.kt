@@ -52,8 +52,9 @@ class CallGuardScreeningService : CallScreeningService() {
                     CountryCode.isForeign(number, ownCode) && !known
 
                 val filteringNow = policy.isFilteringNow()
-                val repeatedCaller = number != null &&
-                    !onAllowlist && !inContacts && !recentlyCalled &&
+                val repeatedCaller = filteringNow &&
+                    mode != CallPolicy.AllowMode.NOBODY &&
+                    number != null && !onAllowlist && !inContacts && !recentlyCalled &&
                     policy.allowRepeatedFor(number, mode)
 
                 allow = if (foreignUnknown) {
