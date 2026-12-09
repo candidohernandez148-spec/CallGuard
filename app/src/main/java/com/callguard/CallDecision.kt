@@ -2,6 +2,12 @@ package com.callguard
 
 /** Pure allow/deny decision for the local call policy. */
 internal object CallDecision {
+    fun shouldBlockForeignNumber(
+        filteringNow: Boolean,
+        isForeign: Boolean,
+        isKnown: Boolean
+    ): Boolean = filteringNow && isForeign && !isKnown
+
     fun shouldAllow(
         mode: CallPolicy.AllowMode,
         filteringNow: Boolean,
