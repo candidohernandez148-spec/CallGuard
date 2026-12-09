@@ -41,6 +41,21 @@ internal object ContactsRepository {
         }
     }
 
+    /** Counts distinct phone numbers without materializing the entire address book. */
+    fun getPhoneNumberCount(context: Context): Int = runCatching {
+        val projection = arrayOf("DISTINCT ${ContactsContract.CommonDataKinds.Phone.NUMBER}")
+        val cursor = context.contentResolver.query(
+            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            projection,
+            null,
+            null,
+            null
+        ) ?: throw IllegalStateException("Contacts provider returned no count cursor")
+        cursor.use { it.count }
+    }.onFailure { error ->
+        Log.e(TAG, "Unable to count device contacts", error)
+    }.getOrDefault(0)
+
     /** Retained for the settings screen's local contact count only. */
     fun getPhoneNumbersStrict(context: Context): List<String> {
         val numbers = linkedSetOf<String>()
