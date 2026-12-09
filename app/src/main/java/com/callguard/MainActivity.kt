@@ -19,6 +19,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -45,6 +48,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
@@ -54,6 +58,8 @@ import kotlinx.coroutines.withContext
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // targetSdk 35 enforces edge-to-edge on Android 15; apply safe insets in Compose.
+        WindowCompat.setDecorFitsSystemWindows(window, false)
         setContent { CallGuardScreen() }
     }
 }
@@ -137,7 +143,9 @@ private fun CallGuardScreen() {
         )
     ) {
         Surface(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.safeDrawing),
             color = MaterialTheme.colorScheme.background
         ) {
             Column(
@@ -201,7 +209,7 @@ private fun CallGuardScreen() {
                                 "Protección activa" -> "CallGuard está activo"
                                 "Fuera de horario" -> "Protección fuera de horario"
                                 "Protección pausada" -> "Protección temporalmente pausada"
-                                "Protección limitada" -> "Falta permiso para comprobar tus contactos"
+                                "Protección limitada" -> "Android puede omitir llamadas de tus contactos"
                                 "Protección desactivada" -> "Protección desactivada"
                                 else -> "Configura CallGuard"
                             },
@@ -355,7 +363,7 @@ private fun protectionStatusText(
     !policy.isEnabled() -> "Protección desactivada"
     policy.isPaused() -> "Protección pausada"
     policy.isScheduleEnabled() && !policy.isFilteringNow() -> "Fuera de horario"
-    policy.allowMode() == CallPolicy.AllowMode.CONTACTS && !contactsPermissionGranted -> "Protección limitada"
+    !contactsPermissionGranted && policy.allowMode() != CallPolicy.AllowMode.CONTACTS -> "Protección limitada"
     policy.isFilteringNow() -> "Protección activa"
     else -> "Protección pausada"
 }
