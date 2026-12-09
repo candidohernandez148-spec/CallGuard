@@ -23,9 +23,9 @@ internal object CallDecision {
         mode == CallPolicy.AllowMode.CONTACTS && !contactsPermission -> true
         !hasNumber -> false
         onAllowlist -> true
+        recentlyCalled -> true
         mode == CallPolicy.AllowMode.SAVED_LIST -> repeatedCaller
         inContacts -> true
-        recentlyCalled -> true
         repeatedCaller && mode != CallPolicy.AllowMode.NOBODY -> true
         else -> false
     }
