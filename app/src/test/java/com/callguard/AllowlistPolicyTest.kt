@@ -83,6 +83,14 @@ class AllowlistPolicyTest {
         ))
     }
 
+    @Test
+    fun callExceptionWindowsRejectFutureAndExpiredTimestamps() {
+        assertTrue(CallDecision.isTimestampWithinWindow(900L, 1_000L, 200L))
+        assertTrue(CallDecision.isTimestampWithinWindow(800L, 1_000L, 200L))
+        assertFalse(CallDecision.isTimestampWithinWindow(799L, 1_000L, 200L))
+        assertFalse(CallDecision.isTimestampWithinWindow(1_001L, 1_000L, 200L))
+    }
+
     private fun decide(
         mode: CallPolicy.AllowMode,
         filtering: Boolean = true,
