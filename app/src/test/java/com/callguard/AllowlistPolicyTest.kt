@@ -26,6 +26,12 @@ class AllowlistPolicyTest {
     }
 
     @Test
+    fun savedListModeAllowsRecentCallbacksWhenEnabled() {
+        assertTrue(decide(CallPolicy.AllowMode.SAVED_LIST, recentlyCalled = true))
+        assertFalse(decide(CallPolicy.AllowMode.SAVED_LIST, recentlyCalled = false))
+    }
+
+    @Test
     fun nobodyModeNeverAllowsRepeatCallerDuringProtection() {
         assertFalse(decide(CallPolicy.AllowMode.NOBODY, repeated = true))
     }
@@ -83,7 +89,8 @@ class AllowlistPolicyTest {
         hasNumber: Boolean = true,
         contactsPermission: Boolean = true,
         inContacts: Boolean = false,
-        repeated: Boolean = false
+        repeated: Boolean = false,
+        recentlyCalled: Boolean = false
     ) = CallDecision.shouldAllow(
         mode = mode,
         filteringNow = filtering,
@@ -91,7 +98,7 @@ class AllowlistPolicyTest {
         onAllowlist = false,
         contactsPermission = contactsPermission,
         inContacts = inContacts,
-        recentlyCalled = false,
+        recentlyCalled = recentlyCalled,
         repeatedCaller = repeated
     )
 }
