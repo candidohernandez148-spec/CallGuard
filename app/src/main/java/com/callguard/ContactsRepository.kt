@@ -41,6 +41,29 @@ internal object ContactsRepository {
         }
     }
 
+    /** Returns the matching contact's display name without scanning the address book. */
+    fun lookupDisplayName(context: Context, number: String): String? {
+        if (number.isBlank()) return null
+        val lookupUri = Uri.withAppendedPath(
+            ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
+            Uri.encode(number)
+        )
+        return runCatching {
+            context.contentResolver.query(
+                lookupUri,
+                arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    cursor.getString(cursor.getColumnIndexOrThrow(ContactsContract.PhoneLookup.DISPLAY_NAME))
+                        ?.trim()?.takeIf(String::isNotEmpty)
+                } else null
+            }
+        }.onFailure { Log.w(TAG, "Unable to resolve caller display name", it) }.getOrNull()
+    }
+
     /** Counts phone entries without materializing the entire address book. */
     fun getPhoneNumberCount(context: Context): Int = runCatching {
         val projection = arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER)
