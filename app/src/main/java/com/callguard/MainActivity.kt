@@ -1,14 +1,12 @@
 package com.callguard
 
 import android.Manifest
-import android.app.NotificationManager
 import android.app.role.RoleManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
@@ -61,9 +59,6 @@ private fun CallGuardScreen() {
         )
     }
     var roleGranted by remember { mutableStateOf(isCallScreeningRoleGranted(context)) }
-    var smsPermissionGranted by remember { mutableStateOf(hasSmsPermission(context)) }
-    var dndAccessGranted by remember { mutableStateOf(hasDndAccess(context)) }
-    var smsEnabled by remember { mutableStateOf(SmsSilencingPreferences(context).isEnabled()) }
 
     val contactsPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -77,18 +72,6 @@ private fun CallGuardScreen() {
         ActivityResultContracts.StartActivityForResult()
     ) {
         roleGranted = isCallScreeningRoleGranted(context)
-    }
-
-    val smsPermissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        smsPermissionGranted = granted
-    }
-
-    val dndSettingsLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.StartActivityForResult()
-    ) {
-        dndAccessGranted = hasDndAccess(context)
     }
 
     MaterialTheme(
@@ -235,15 +218,6 @@ private fun CallGuardScreen() {
 private fun hasContactsPermission(context: Context): Boolean =
     Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
         context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
-
-private fun hasSmsPermission(context: Context): Boolean =
-    Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
-        context.checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED
-
-private fun hasDndAccess(context: Context): Boolean {
-    val manager = context.getSystemService(NotificationManager::class.java) ?: return false
-    return manager.isNotificationPolicyAccessGranted
-}
 
 private fun isCallScreeningRoleGranted(context: Context): Boolean {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
