@@ -54,6 +54,7 @@ jobs:
         run: cargo test --manifest-path rust/Cargo.toml
 
       - name: Prepare release signing keystore
+        if: github.event_name != 'pull_request'
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -72,14 +73,12 @@ jobs:
           echo "KEYSTORE_PATH=$RUNNER_TEMP/callguard-release.jks" >> "$GITHUB_ENV"
 
       - name: Build Android and run Kotlin unit tests (no emulator or device)
-        env:
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           gradle :app:assembleDebug
           gradle :app:testDebugUnitTest
-          gradle :app:assembleRelease
+          if [ "${GITHUB_EVENT_NAME}" != "pull_request" ]; then
+            gradle :app:assembleRelease
+          fi
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
@@ -90,6 +89,7 @@ jobs:
           retention-days: 14
 
       - name: Upload signed release APK
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: CallGuard-release-signed
