@@ -2,6 +2,9 @@ package com.callguard
 
 /** Pure allow/deny decision for the local call policy. */
 internal object CallDecision {
+    fun isTimestampWithinWindow(timestamp: Long, now: Long, windowMs: Long): Boolean =
+        timestamp <= now && now - timestamp <= windowMs
+
     fun shouldBlockForeignNumber(
         filteringNow: Boolean,
         isForeign: Boolean,
