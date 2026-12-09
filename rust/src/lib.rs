@@ -52,7 +52,7 @@ pub extern "system" fn Java_com_callguard_NativeFilter_nativeShouldAllow(
         let value = JString::from(item);
         if let Ok(value) = env.get_string(&value) {
             allowed.push(value.to_string_lossy().into_owned());
-        }
+        };
     }
 
     if is_allowed(incoming.as_deref(), &allowed) {
