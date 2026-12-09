@@ -67,14 +67,17 @@ internal class CallPolicy(context: Context) {
         val match = entries.firstOrNull { entry ->
             val split = entry.indexOf('|')
             split > 0 && PhoneNumberUtils.compare(entry.substring(0, split), number) &&
-                entry.substring(split + 1).toLongOrNull()?.let { now - it in 0..REPEAT_WINDOW_MS } == true
+                entry.substring(split + 1).toLongOrNull()?.let { CallDecision.isTimestampWithinWindow(it, now, REPEAT_WINDOW_MS) } == true
         }
         if (match != null) return true
         val updated = entries.filterTo(mutableSetOf()) { entry ->
             val split = entry.indexOf('|')
-            split > 0 && entry.substring(split + 1).toLongOrNull()?.let { now - it < REPEAT_WINDOW_MS } == true
+            split > 0 && entry.substring(split + 1).toLongOrNull()?.let { CallDecision.isTimestampWithinWindow(it, now, REPEAT_WINDOW_MS) } == true
         }
         updated.add("$number|$now")
+        while (updated.size > MAX_RECENT_BLOCKED) {
+            updated.minByOrNull { it.substringAfterLast('|').toLongOrNull() ?: Long.MIN_VALUE }?.let(updated::remove)
+        }
         prefs.edit().putStringSet(KEY_RECENT_BLOCKED, updated).apply()
         return false
     }
@@ -86,7 +89,7 @@ internal class CallPolicy(context: Context) {
         val entries = prefs.getStringSet(KEY_OUTGOING, emptySet()).orEmpty()
         val updated = entries.filterTo(mutableSetOf()) { entry ->
             val split = entry.indexOf('|')
-            split > 0 && entry.substring(split + 1).toLongOrNull()?.let { now - it < CALLBACK_WINDOW_MS } == true &&
+            split > 0 && entry.substring(split + 1).toLongOrNull()?.let { CallDecision.isTimestampWithinWindow(it, now, CALLBACK_WINDOW_MS) } == true &&
                 !PhoneNumberUtils.compare(entry.substring(0, split), number)
         }
         updated.add("$number|$now")
@@ -98,10 +101,9 @@ internal class CallPolicy(context: Context) {
 
     fun wasRecentlyCalled(number: String): Boolean {
         if (!recentCallbacksAllowed()) return false
-        val since = System.currentTimeMillis() - CALLBACK_WINDOW_MS
         return prefs.getStringSet(KEY_OUTGOING, emptySet()).orEmpty().any { entry ->
             val split = entry.indexOf('|')
-            split > 0 && entry.substringAfterLast('|').toLongOrNull()?.let { it >= since } == true &&
+            split > 0 && entry.substringAfterLast('|').toLongOrNull()?.let { CallDecision.isTimestampWithinWindow(it, System.currentTimeMillis(), CALLBACK_WINDOW_MS) } == true &&
                 PhoneNumberUtils.compare(entry.substring(0, split), number)
         }
     }
@@ -131,6 +133,7 @@ internal class CallPolicy(context: Context) {
         const val KEY_BLOCKED_HISTORY = "blocked_history"
         const val REPEAT_WINDOW_MS = 180_000L
         const val CALLBACK_WINDOW_MS = 7L * 24 * 60 * 60 * 1000
+        const val MAX_RECENT_BLOCKED = 100
         const val MAX_OUTGOING = 50
         const val MAX_HISTORY = 100
     }
