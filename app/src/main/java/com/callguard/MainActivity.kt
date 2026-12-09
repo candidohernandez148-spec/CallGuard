@@ -29,6 +29,12 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -68,6 +74,7 @@ class MainActivity : ComponentActivity() {
 private fun CallGuardScreen() {
     val context = LocalContext.current
     val policy = remember { CallPolicy(context) }
+    var selectedSection by remember { mutableStateOf(CallGuardSection.PROTECTION) }
     var contactsPermissionGranted by remember {
         mutableStateOf(hasContactsPermission(context))
     }
@@ -147,16 +154,41 @@ private fun CallGuardScreen() {
         )
     ) {
         Surface(
-            modifier = Modifier
-                .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.safeDrawing),
+            modifier = Modifier.fillMaxSize(),
             color = MaterialTheme.colorScheme.background
         ) {
+            androidx.compose.material3.Scaffold(
+                modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
+                containerColor = MaterialTheme.colorScheme.background,
+                bottomBar = {
+                    NavigationBar(containerColor = Color(0xFF10182A)) {
+                        NavigationBarItem(
+                            selected = selectedSection == CallGuardSection.PROTECTION,
+                            onClick = { selectedSection = CallGuardSection.PROTECTION },
+                            icon = { androidx.compose.material3.Icon(Icons.Rounded.Security, contentDescription = null) },
+                            label = { Text("Protección") }
+                        )
+                        NavigationBarItem(
+                            selected = selectedSection == CallGuardSection.RULES,
+                            onClick = { selectedSection = CallGuardSection.RULES },
+                            icon = { androidx.compose.material3.Icon(Icons.Rounded.Tune, contentDescription = null) },
+                            label = { Text("Reglas") }
+                        )
+                        NavigationBarItem(
+                            selected = selectedSection == CallGuardSection.ACTIVITY,
+                            onClick = { selectedSection = CallGuardSection.ACTIVITY },
+                            icon = { androidx.compose.material3.Icon(Icons.Rounded.History, contentDescription = null) },
+                            label = { Text("Actividad") }
+                        )
+                    }
+                }
+            ) { contentPadding ->
             Column(
                 modifier = Modifier
                     .fillMaxSize()
+                    .padding(contentPadding)
                     .verticalScroll(rememberScrollState())
-                    .padding(horizontal = 18.dp, vertical = 20.dp),
+                    .padding(horizontal = 18.dp, vertical = 18.dp),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -180,7 +212,8 @@ private fun CallGuardScreen() {
                     )
                 }
 
-                // Tarjeta de estado inspirada en la jerarquía visual de BlockCall.
+                if (selectedSection == CallGuardSection.PROTECTION) {
+                // Tarjeta de estado principal.
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -269,16 +302,23 @@ private fun CallGuardScreen() {
                     }
                 }
 
+                }
+
                 Text(
-                    "Reglas de llamadas",
+                    when (selectedSection) {
+                        CallGuardSection.PROTECTION -> "Contactos y excepciones"
+                        CallGuardSection.RULES -> "Reglas de llamadas"
+                        CallGuardSection.ACTIVITY -> "Registro de actividad"
+                    },
                     fontSize = 19.sp,
                     fontWeight = FontWeight.Bold,
                     color = MaterialTheme.colorScheme.onBackground
                 )
-                CallPolicyControls()
+                CallPolicyControls(selectedSection)
 
-                // Los permisos pendientes conservan una opción manual de recuperación.
-                val showPermissionSetup = !contactsPermissionGranted || !roleGranted
+                // La recuperación de permisos permanece disponible en Protección.
+                val showPermissionSetup = selectedSection == CallGuardSection.PROTECTION &&
+                    (!contactsPermissionGranted || !roleGranted)
 
                 if (showPermissionSetup) {
                     Text(
@@ -354,6 +394,7 @@ private fun CallGuardScreen() {
                     fontSize = 11.sp,
                     modifier = Modifier.padding(bottom = 12.dp)
                 )
+            }
             }
         }
     }
