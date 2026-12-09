@@ -44,9 +44,9 @@ class CallGuardScreeningService : CallScreeningService() {
                 val allowedNumbers = CallGuardPreferences(this).getAllowedNumbers()
                 val onAllowlist = number != null && numberMatcher.matches(number, allowedNumbers)
                 val recentlyCalled = number != null && policy.wasRecentlyCalled(number)
-                val known = onAllowlist || recentlyCalled || inContacts ||
-                    (mode == CallPolicy.AllowMode.CONTACTS && !contactsPermission) ||
-                    (policy.blockForeignEnabled() && !contactsPermission)
+                // Android withholds calls from saved contacts unless READ_CONTACTS is granted.
+                // Calls delivered without that permission are unknown; never mark them all trusted.
+                val known = onAllowlist || recentlyCalled || inContacts
 
                 // The master switch, pause and active schedule govern every blocking rule.
                 // International blocking never overrides a known contact or saved exception.
@@ -74,7 +74,6 @@ class CallGuardScreeningService : CallScreeningService() {
                         filteringNow = filteringNow,
                         hasNumber = number != null,
                         onAllowlist = onAllowlist,
-                        contactsPermission = contactsPermission,
                         inContacts = inContacts,
                         recentlyCalled = recentlyCalled,
                         repeatedCaller = repeatedCaller
