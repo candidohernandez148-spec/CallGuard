@@ -80,3 +80,15 @@ SMS silencing has been removed. Android does not provide a reliable way for a no
 
 BlockCall (GPL-3.0) was reviewed as a functional reference for call-screening features: https://github.com/blockcallcm/BlockCall. CallGuard retains its own Kotlin + Rust architecture and does not vendor BlockCall source files. Review BlockCall's license before copying or adapting any of its code in future changes.
 
+
+
+### Signed release APK (GitHub Actions)
+
+The workflow signs the Release APK using four repository Actions secrets. Configure these exact names under **Settings → Secrets and variables → Actions**:
+
+- `KEYSTORE_BASE64`: Base64 encoding of the release keystore file (`.jks` or `.keystore`).
+- `KEYSTORE_PASSWORD`: keystore password.
+- `KEY_ALIAS`: signing key alias.
+- `KEY_PASSWORD`: key password.
+
+The workflow decodes the keystore only into the runner's temporary directory, passes credentials through environment variables, and uploads `CallGuard-release-signed`. Never commit the keystore or print secret values in logs. A local `assembleRelease` also requires the same environment variables and a valid `KEYSTORE_PATH`.
