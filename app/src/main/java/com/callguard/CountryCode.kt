@@ -28,8 +28,7 @@ internal object CountryCode {
     fun isForeign(number: String, ownRegion: String): Boolean {
         val raw = number.trim()
         val international = when {
-            raw.startsWith("+") -> raw
-            raw.startsWith("00") -> "+" + raw.drop(2)
+            raw.startsWith("+") || raw.startsWith("00") -> raw
             else -> return false
         }
         val region = ownRegion.trim().uppercase(Locale.ROOT)
