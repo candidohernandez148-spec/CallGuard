@@ -17,4 +17,53 @@ class AllowlistPolicyTest {
         assertTrue(" + - () ".filter(Char::isDigit).isEmpty())
         assertFalse("".isNotBlank())
     }
+    @Test
+    fun savedListModeAllowsRepeatCallerButStillBlocksOtherUnknownNumbers() {
+        val mode = CallPolicy.AllowMode.SAVED_LIST
+        assertTrue(decide(mode, repeated = true))
+        assertFalse(decide(mode, repeated = false))
+    }
+
+    @Test
+    fun nobodyModeNeverAllowsRepeatCallerDuringProtection() {
+        assertFalse(decide(CallPolicy.AllowMode.NOBODY, repeated = true))
+    }
+
+    @Test
+    fun contactsModeAllowsKnownContactsAndFailsOpenWithoutPermission() {
+        assertTrue(decide(CallPolicy.AllowMode.CONTACTS, inContacts = true))
+        assertTrue(decide(CallPolicy.AllowMode.CONTACTS, contactsPermission = false))
+        assertFalse(decide(CallPolicy.AllowMode.CONTACTS))
+    }
+
+    @Test
+    fun disabledScheduleAllowsCallsRegardlessOfAllowMode() {
+        assertTrue(decide(CallPolicy.AllowMode.SAVED_LIST, filtering = false))
+        assertTrue(decide(CallPolicy.AllowMode.NOBODY, filtering = false))
+    }
+
+    @Test
+    fun privateNumbersAreRejectedWhileFilteringExceptContactsModeWithoutPermission() {
+        assertFalse(decide(CallPolicy.AllowMode.SAVED_LIST, hasNumber = false))
+        assertTrue(decide(CallPolicy.AllowMode.CONTACTS, hasNumber = false, contactsPermission = false))
+    }
+
+    private fun decide(
+        mode: CallPolicy.AllowMode,
+        filtering: Boolean = true,
+        hasNumber: Boolean = true,
+        contactsPermission: Boolean = true,
+        inContacts: Boolean = false,
+        repeated: Boolean = false
+    ) = CallDecision.shouldAllow(
+        mode = mode,
+        filteringNow = filtering,
+        hasNumber = hasNumber,
+        onAllowlist = false,
+        contactsPermission = contactsPermission,
+        inContacts = inContacts,
+        recentlyCalled = false,
+        repeatedCaller = repeated
+    )
+
 }
