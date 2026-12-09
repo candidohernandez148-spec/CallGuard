@@ -71,9 +71,10 @@ private val AccentOrange = Color(0xFFE9A04B)
 private val AccentPurple = Color(0xFFAB83E8)
 private val AccentPink = Color(0xFFE17BA5)
 
-@OptIn(ExperimentalLayoutApi::class)
+internal enum class CallGuardSection { PROTECTION, RULES, ACTIVITY }
+
 @Composable
-internal fun CallPolicyControls() {
+internal fun CallPolicyControls(section: CallGuardSection) {
     val context = LocalContext.current
     val policy = remember { CallPolicy(context) }
     var mode by remember { mutableIntStateOf(policy.allowMode().ordinal) }
@@ -107,15 +108,12 @@ internal fun CallPolicyControls() {
     }
 
     BoxWithConstraints {
-        val wideLayout = maxWidth >= 900.dp
-        val moduleWidth = if (wideLayout) (maxWidth - 28.dp) / 3 else maxWidth
-        FlowRow(
+        val moduleWidth = maxWidth
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            maxItemsInEachRow = if (wideLayout) 3 else 1
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            PolicyModule(title = "PROTECCIÓN", width = moduleWidth) {
+            if (section == CallGuardSection.PROTECTION) PolicyModule(title = "PROTECCIÓN", width = moduleWidth) {
 PolicyGroup(title = "Quién puede llamarte", modifier = Modifier.fillMaxWidth()) {
             Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                 listOf(
@@ -191,7 +189,7 @@ PolicyGroup(title = "Excepciones", modifier = Modifier.fillMaxWidth()) {
             )
         }
             }
-            PolicyModule(title = "REGLAS", width = moduleWidth) {
+            if (section == CallGuardSection.RULES) PolicyModule(title = "REGLAS", width = moduleWidth) {
 PolicyGroup(title = "Protección avanzada", modifier = Modifier.fillMaxWidth()) {
             var region by remember { mutableStateOf(CountryCode.ownRegion(context)) }
             DisposableEffect(context) {
@@ -290,7 +288,7 @@ PolicyGroup(title = "Horario", modifier = Modifier.fillMaxWidth()) {
             }
         }
             }
-            PolicyModule(title = "ACTIVIDAD", width = moduleWidth) {
+            if (section == CallGuardSection.ACTIVITY) PolicyModule(title = "ACTIVIDAD", width = moduleWidth) {
 PolicyGroup(title = "Pausa temporal", modifier = Modifier.fillMaxWidth()) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(30, 60, 120).forEach { minutes ->
