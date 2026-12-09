@@ -283,15 +283,7 @@ internal fun CallPolicyControls() {
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.bodySmall
                     )
-                    Text(
-                        "Reanudar",
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .padding(6.dp)
-                    )
-                    OutlinedButton(onClick = { policy.resume(); pausedUntil = 0L }) { Text("OK") }
+                    OutlinedButton(onClick = { policy.resume(); pausedUntil = 0L }) { Text("Reanudar") }
                 }
             }
         }
