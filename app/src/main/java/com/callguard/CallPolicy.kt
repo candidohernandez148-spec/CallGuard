@@ -106,7 +106,7 @@ internal class CallPolicy(context: Context) {
         while (updated.size > MAX_OUTGOING) {
             updated.minByOrNull { it.substringAfterLast('|').toLongOrNull() ?: Long.MIN_VALUE }?.let(updated::remove)
         }
-        prefs.edit().putStringSet(KEY_OUTGOING, updated).commit()
+        prefs.edit().putStringSet(KEY_OUTGOING, updated).apply()
     }
 
     fun wasRecentlyCalled(number: String): Boolean {
@@ -132,7 +132,7 @@ internal class CallPolicy(context: Context) {
         while (old.size > MAX_HISTORY) {
             old.minByOrNull { it.substringAfter('|').substringBefore('|').toLongOrNull() ?: Long.MAX_VALUE }?.let(old::remove)
         }
-        prefs.edit().putStringSet(KEY_BLOCKED_HISTORY, old).commit()
+        prefs.edit().putStringSet(KEY_BLOCKED_HISTORY, old).apply()
     }
 
     fun blockedHistory(): List<BlockedCallEntry> =
