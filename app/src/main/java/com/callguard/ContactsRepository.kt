@@ -18,17 +18,18 @@ internal object ContactsRepository {
         val numbers = linkedSetOf<String>()
         return try {
             val projection = arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER)
-            context.contentResolver.query(
+            val cursor = context.contentResolver.query(
                 ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
                 projection,
                 null,
                 null,
                 null
-            )?.use { cursor ->
+            ) ?: throw IllegalStateException("Contacts provider returned no cursor")
+            cursor.use {
                 val numberColumn =
-                    cursor.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.NUMBER)
-                while (cursor.moveToNext()) {
-                    cursor.getString(numberColumn)
+                    it.getColumnIndexOrThrow(ContactsContract.CommonDataKinds.Phone.NUMBER)
+                while (it.moveToNext()) {
+                    it.getString(numberColumn)
                         ?.trim()
                         ?.takeIf { it.isNotEmpty() }
                         ?.let(numbers::add)
