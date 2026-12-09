@@ -33,15 +33,10 @@ android {
 
     signingConfigs {
         create("release") {
-            val keystorePath = System.getenv("KEYSTORE_PATH")
-                ?: throw GradleException("KEYSTORE_PATH is required to build a signed Release APK.")
-            storeFile = file(keystorePath)
+            storeFile = System.getenv("KEYSTORE_PATH")?.let { file(it) }
             storePassword = System.getenv("KEYSTORE_PASSWORD")
-                ?: throw GradleException("KEYSTORE_PASSWORD is required.")
             keyAlias = System.getenv("KEY_ALIAS")
-                ?: throw GradleException("KEY_ALIAS is required.")
             keyPassword = System.getenv("KEY_PASSWORD")
-                ?: throw GradleException("KEY_PASSWORD is required.")
         }
     }
 
