@@ -44,6 +44,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -58,6 +59,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import java.text.DateFormat
 import java.util.Date
 
@@ -189,7 +193,15 @@ PolicyGroup(title = "Excepciones", modifier = Modifier.fillMaxWidth()) {
             }
             PolicyModule(title = "REGLAS", width = moduleWidth) {
 PolicyGroup(title = "Protección avanzada", modifier = Modifier.fillMaxWidth()) {
-            val region = remember { CountryCode.ownRegion(context) }
+            var region by remember { mutableStateOf(CountryCode.ownRegion(context)) }
+            DisposableEffect(context) {
+                val owner = context as? LifecycleOwner
+                val observer = LifecycleEventObserver { _, event ->
+                    if (event == Lifecycle.Event.ON_RESUME) region = CountryCode.ownRegion(context)
+                }
+                owner?.lifecycle?.addObserver(observer)
+                onDispose { owner?.lifecycle?.removeObserver(observer) }
+            }
             PolicySwitchRow(
                 icon = Icons.Rounded.Public,
                 accent = AccentOrange,
