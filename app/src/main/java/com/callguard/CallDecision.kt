@@ -16,14 +16,12 @@ internal object CallDecision {
         filteringNow: Boolean,
         hasNumber: Boolean,
         onAllowlist: Boolean,
-        contactsPermission: Boolean,
         inContacts: Boolean,
         recentlyCalled: Boolean,
         repeatedCaller: Boolean
     ): Boolean = when {
         mode == CallPolicy.AllowMode.NOBODY && filteringNow -> false
         !filteringNow -> true
-        mode == CallPolicy.AllowMode.CONTACTS && !contactsPermission -> true
         !hasNumber -> false
         onAllowlist -> true
         recentlyCalled -> true
