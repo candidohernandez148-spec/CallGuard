@@ -121,7 +121,7 @@ internal fun CallPolicyControls() {
                     Text("La segunda llamada del mismo número en 3 minutos pasa.",
                         style = MaterialTheme.typography.bodySmall)
                 }
-                Switch(checked = repeated, onCheckedChange = {
+                Switch(checked = repeated, enabled = mode != CallPolicy.AllowMode.NOBODY.ordinal, onCheckedChange = {
                     repeated = it; policy.setRepeatedAllowed(it)
                 })
             }
@@ -131,7 +131,7 @@ internal fun CallPolicyControls() {
                     Text("Si llamaste a un número en los últimos 7 días, podrá devolverte la llamada.",
                         style = MaterialTheme.typography.bodySmall)
                 }
-                Switch(checked = allowRecent, onCheckedChange = {
+                Switch(checked = allowRecent, enabled = mode != CallPolicy.AllowMode.NOBODY.ordinal, onCheckedChange = {
                     allowRecent = it; policy.setRecentCallbacksAllowed(it)
                 })
             }
