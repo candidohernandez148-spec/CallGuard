@@ -12,6 +12,17 @@ internal data class BlockedCallEntry(
     val silenced: Boolean
 )
 
+internal enum class CallHistoryDirection { INCOMING, OUTGOING }
+internal enum class CallHistoryOutcome { ALLOWED, BLOCKED, SILENCED, PLACED }
+
+internal data class CallHistoryEntry(
+    val timestamp: Long,
+    val displayName: String?,
+    val phoneNumber: String,
+    val direction: CallHistoryDirection,
+    val outcome: CallHistoryOutcome
+)
+
 /** Local call policy and minimal on-device history. */
 internal class CallPolicy(context: Context) {
     private val appContext = context.applicationContext
@@ -118,6 +129,43 @@ internal class CallPolicy(context: Context) {
         }
     }
 
+    /** Store a normal incoming or outgoing call without changing the screening decision. */
+    fun recordCall(
+        timestamp: Long,
+        number: String?,
+        displayName: String?,
+        direction: CallHistoryDirection,
+        outcome: CallHistoryOutcome
+    ) {
+        val value = number?.takeIf { it.isNotBlank() } ?: "Número privado"
+        val name = displayName?.trim()?.takeIf { it.isNotEmpty() && it != value }.orEmpty()
+        val entries = prefs.getStringSet(KEY_CALL_HISTORY, emptySet()).orEmpty().toMutableSet()
+        entries.add(listOf(
+            "v1", timestamp.coerceAtLeast(0L).toString(), direction.name, outcome.name,
+            encodeHistoryField(name), encodeHistoryField(value)
+        ).joinToString("|"))
+        while (entries.size > MAX_CALL_HISTORY) {
+            entries.minByOrNull { it.split('|').getOrNull(1)?.toLongOrNull() ?: Long.MAX_VALUE }
+                ?.let(entries::remove)
+        }
+        prefs.edit().putStringSet(KEY_CALL_HISTORY, entries).apply()
+    }
+
+    fun callHistory(): List<CallHistoryEntry> =
+        prefs.getStringSet(KEY_CALL_HISTORY, emptySet()).orEmpty().mapNotNull(::parseCallHistoryEntry)
+            .sortedByDescending { it.timestamp }
+
+    private fun parseCallHistoryEntry(entry: String): CallHistoryEntry? {
+        val parts = entry.split('|')
+        if (parts.size != 6 || parts[0] != "v1") return null
+        val timestamp = parts[1].toLongOrNull() ?: return null
+        val direction = runCatching { CallHistoryDirection.valueOf(parts[2]) }.getOrNull() ?: return null
+        val outcome = runCatching { CallHistoryOutcome.valueOf(parts[3]) }.getOrNull() ?: return null
+        val name = decodeHistoryField(parts[4]).takeIf(String::isNotBlank)
+        val number = decodeHistoryField(parts[5]).ifBlank { "Número privado" }
+        return CallHistoryEntry(timestamp, name, number, direction, outcome)
+    }
+
     fun addBlocked(number: String?, silenced: Boolean = false, displayName: String? = null) {
         val value = number?.takeIf { it.isNotBlank() } ?: "Número privado"
         val name = displayName?.trim()?.takeIf { it.isNotEmpty() && it != value }.orEmpty()
@@ -170,10 +218,12 @@ internal class CallPolicy(context: Context) {
         const val KEY_RECENT_BLOCKED = "recent_blocked"
         const val KEY_OUTGOING = "outgoing_numbers"
         const val KEY_BLOCKED_HISTORY = "blocked_history"
+        const val KEY_CALL_HISTORY = "call_history"
         const val REPEAT_WINDOW_MS = 180_000L
         const val CALLBACK_WINDOW_MS = 7L * 24 * 60 * 60 * 1000
         const val MAX_RECENT_BLOCKED = 100
         const val MAX_OUTGOING = 50
         const val MAX_HISTORY = 100
+        const val MAX_CALL_HISTORY = 200
     }
 }
