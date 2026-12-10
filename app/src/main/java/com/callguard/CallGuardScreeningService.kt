@@ -16,10 +16,23 @@ class CallGuardScreeningService : CallScreeningService() {
         val policy = CallPolicy(this)
         val number = phoneNumber(details)
 
-        // Android also reports outgoing calls. Record them for the seven-day callback exception.
+        // Android reports outgoing calls to the selected screening role. Keep the callback
+        // exception and the visible local call history as separate records.
         if (details.callDirection == Call.Details.DIRECTION_OUTGOING) {
-            if (number != null) runCatching { policy.rememberOutgoing(number) }
-                .onFailure { Log.w(TAG, "Unable to remember outgoing call", it) }
+            runCatching {
+                if (number != null) policy.rememberOutgoing(number)
+                val displayName = if (
+                    number != null &&
+                    checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+                ) ContactsRepository.lookupDisplayName(this, number) else null
+                policy.recordCall(
+                    timestamp = details.creationTimeMillis.takeIf { it > 0L } ?: System.currentTimeMillis(),
+                    number = number,
+                    displayName = displayName,
+                    direction = CallHistoryDirection.OUTGOING,
+                    outcome = CallHistoryOutcome.PLACED
+                )
+            }.onFailure { Log.w(TAG, "Unable to record outgoing call", it) }
             return
         }
         if (details.callDirection != Call.Details.DIRECTION_INCOMING) return
@@ -115,18 +128,29 @@ class CallGuardScreeningService : CallScreeningService() {
         // The system response is sent before optional persistence or notifications.
         respondToCall(details, response)
 
-        if (!allow) {
-            runCatching {
-                // Persist the system response first; this optional, single-number lookup
-                // must never influence the screening decision or request a permission.
-                val displayName = if (
-                    number != null &&
-                    checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
-                ) ContactsRepository.lookupDisplayName(this, number) else null
+        // The call-screening response has already been sent. Contact lookup and persistence
+        // are optional post-response work and cannot delay the incoming call.
+        runCatching {
+            val displayName = if (
+                number != null &&
+                checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+            ) ContactsRepository.lookupDisplayName(this, number) else null
+            policy.recordCall(
+                timestamp = details.creationTimeMillis.takeIf { it > 0L } ?: System.currentTimeMillis(),
+                number = number,
+                displayName = displayName,
+                direction = CallHistoryDirection.INCOMING,
+                outcome = when {
+                    !allow && silence -> CallHistoryOutcome.SILENCED
+                    !allow -> CallHistoryOutcome.BLOCKED
+                    else -> CallHistoryOutcome.ALLOWED
+                }
+            )
+            if (!allow) {
                 policy.addBlocked(number, silenced = silence, displayName = displayName)
                 if (!silence) BlockedCallNotifier.show(this, policy)
-            }.onFailure { Log.w(TAG, "Unable to record blocked call", it) }
-        }
+            }
+        }.onFailure { Log.w(TAG, "Unable to record incoming call", it) }
         Log.i(TAG, "Call decision: $reason")
     }
 
