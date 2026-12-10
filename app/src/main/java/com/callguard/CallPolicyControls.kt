@@ -91,13 +91,13 @@ internal fun CallPolicyControls(section: CallGuardSection) {
         mutableStateOf(permissionPrefs.getBoolean("notification_prompt_attempted", false))
     }
     var pausedUntil by remember { mutableStateOf(policy.pausedUntil()) }
-    var historyEntries by remember { mutableStateOf(policy.blockedHistory()) }
+    var historyEntries by remember { mutableStateOf(policy.callHistory()) }
 
     DisposableEffect(context, policy) {
         val preferences = context.getSharedPreferences("callguard_policy", android.content.Context.MODE_PRIVATE)
-        val refreshHistory = { historyEntries = policy.blockedHistory() }
+        val refreshHistory = { historyEntries = policy.callHistory() }
         val preferencesListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == "blocked_history") refreshHistory()
+            if (key == "call_history" || key == "blocked_history") refreshHistory()
         }
         val owner = context as? LifecycleOwner
         val lifecycleObserver = LifecycleEventObserver { _, event ->
@@ -342,12 +342,12 @@ PolicyGroup(title = "Actividad", modifier = Modifier.fillMaxWidth()) {
             }
             if (historyEntries.isEmpty()) {
                 Text(
-                    "Todavía no hay llamadas bloqueadas",
+                    "Todavía no hay llamadas registradas",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
-                historyEntries.take(4).forEach { entry ->
+                historyEntries.take(20).forEach { entry ->
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
@@ -368,14 +368,19 @@ PolicyGroup(title = "Actividad", modifier = Modifier.fillMaxWidth()) {
                         }
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(
-                                DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
+                                DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM)
                                     .format(Date(entry.timestamp)),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f)
                             )
                             Text(
-                                if (entry.silenced) "Silenciada" else "Bloqueada",
+                                when (entry.outcome) {
+                                    CallHistoryOutcome.BLOCKED -> "Bloqueada"
+                                    CallHistoryOutcome.SILENCED -> "Silenciada"
+                                    CallHistoryOutcome.PLACED -> "Llamada saliente"
+                                    CallHistoryOutcome.ALLOWED -> "Llamada entrante"
+                                },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.SemiBold
