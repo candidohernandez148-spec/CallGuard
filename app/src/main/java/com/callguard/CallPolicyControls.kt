@@ -357,11 +357,11 @@ PolicyGroup(title = "Horario", modifier = Modifier.fillMaxWidth()) {
         }
             }
             if (section == CallGuardSection.ACTIVITY) PolicyModule(title = "ACTIVIDAD", width = moduleWidth) {
-PolicyGroup(title = "Actividad", modifier = Modifier.fillMaxWidth()) {
+PolicyGroup(title = "Historial de llamadas", modifier = Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.size(8.dp))
-                Text("Historial", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                Text("Eventos registrados", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                 Text(historyEntries.size.toString(), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             }
             if (historyEntries.isEmpty()) {
