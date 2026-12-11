@@ -3,10 +3,15 @@ package com.callguard
 import android.content.Context
 
 internal enum class SpamCategory(val label: String) {
-    SCAM("Fraude / estafa"),
-    TELEMARKETING("Telemarketing"),
-    ROBOCALL("Llamada automática"),
-    OTHER("Otro")
+    SCAM("Posible estafa o fraude"),
+    IMPERSONATION("Suplantación de identidad"),
+    TELEMARKETING("Ventas y publicidad"),
+    ROBOCALL("Llamada automatizada"),
+    DEBT_COLLECTION("Cobranza"),
+    SURVEY("Encuestas y sondeos"),
+    SILENT_CALL("Llamada silenciosa o abandonada"),
+    HARASSMENT("Acoso o amenazas"),
+    OTHER("Otro motivo no deseado")
 }
 
 internal enum class SpamReportSource { MANUAL, HISTORY }
