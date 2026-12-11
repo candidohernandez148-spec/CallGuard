@@ -74,7 +74,7 @@ export function isAuthorizedAdmin(authorization: string | null, expectedToken: s
 
 export function renderAdminPage(nonce: string): string {
   const safeNonce = escapeHtml(nonce);
-  return \`<!doctype html>
+  return `<!doctype html>
 <html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#101827"><title>Administración · CallGuard</title>
@@ -97,7 +97,7 @@ th{color:#bdc9d8}td{overflow-wrap:anywhere}.muted{color:#9eacc0}.status{min-heig
 <table><thead><tr><th>Fecha (UTC)</th><th>Número</th><th>Categoría</th></tr></thead><tbody id="rows"><tr><td colspan="3" class="muted">Autentícate para consultar los reportes.</td></tr></tbody></table>
 <div class="controls" style="justify-content:space-between;margin-top:14px"><button id="prev" disabled>Anterior</button><span id="page" class="muted">Página 1</span><button id="next" disabled>Siguiente</button></div></section>
 <p class="muted">Los reportes son aportaciones comunitarias, no hechos verificados. Retención máxima: 180 días. No se proporciona exportación pública.</p>
-</main><script nonce="\${safeNonce}">
+</main><script nonce="${safeNonce}">
 const token=document.getElementById("token"),status=document.getElementById("status"),rows=document.getElementById("rows");
 const category=document.getElementById("category"),load=document.getElementById("load");
 let offset=0,hasMore=false;
@@ -123,7 +123,7 @@ category.addEventListener("change",()=>{offset=0;fetchReports();});
 document.getElementById("prev").addEventListener("click",()=>{offset=Math.max(0,offset-50);fetchReports();});
 document.getElementById("next").addEventListener("click",()=>{if(hasMore){offset+=50;fetchReports();}});
 token.addEventListener("keydown",event=>{if(event.key==="Enter"){offset=0;fetchReports();}});
-</script></body></html>\`;
+</script></body></html>`;
 }
 
 async function handleAdminReports(request: Request, url: URL, env: Env): Promise<Response> {
@@ -140,10 +140,10 @@ async function handleAdminReports(request: Request, url: URL, env: Env): Promise
     return json({ error: "Parámetros de consulta no válidos." }, 400);
   }
   const filter = category ? "WHERE category = ?" : "";
-  const countQuery = env.DB.prepare(\`SELECT COUNT(*) AS total FROM spam_reports \${filter}\`);
+  const countQuery = env.DB.prepare(`SELECT COUNT(*) AS total FROM spam_reports ${filter}`);
   const rowsQuery = env.DB.prepare(
-    \`SELECT id, phone_e164, category, created_at FROM spam_reports \${filter}
-     ORDER BY id DESC LIMIT ? OFFSET ?\`,
+    `SELECT id, phone_e164, category, created_at FROM spam_reports ${filter}
+     ORDER BY id DESC LIMIT ? OFFSET ?`,
   );
   const [countResult, rowsResult] = await Promise.all([
     category ? countQuery.bind(category).first<{ total: number }>() : countQuery.first<{ total: number }>(),
@@ -512,7 +512,7 @@ export default {
           "x-content-type-options": "nosniff",
           "referrer-policy": "no-referrer",
           "x-frame-options": "DENY",
-          "content-security-policy": \`default-src 'none'; script-src 'nonce-\${nonce}'; connect-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\`,
+          "content-security-policy": `default-src 'none'; script-src 'nonce-${nonce}'; connect-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
         },
       });
     }
