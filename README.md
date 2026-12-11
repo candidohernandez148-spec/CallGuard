@@ -292,6 +292,13 @@ The allowlist is managed in the app and stored locally. Only valid phone numbers
 - Temporary pause choices are **30, 60, or 120 minutes**.
 - When protection is disabled, paused, or outside its active schedule, screened calls are allowed.
 
+### Local spam reputation
+
+- Users can add a valid phone number to an on-device spam list and classify it as fraud/scam, telemarketing, automated call, or other.
+- During active protection, a number on this list is rejected (or silenced when that option is enabled). A saved contact or explicit allowlist entry remains trusted; recent-callback and repeat-caller exceptions do not override a spam report.
+- The list is user-maintained, stored in private app preferences, and is never uploaded or synchronized. CallGuard does not ship with an invented or unverified spam-number database, and it does not claim automatic community-wide spam identification.
+- The list is checked locally as part of the incoming-call screening decision. Unknown numbers are not automatically labeled as spam.
+
 ### Exceptions and advanced rules
 
 - **Llamadas repetidas:** optionally allow a repeat caller when the same number calls again within three minutes. This exception is unavailable in **Nadie** mode.
