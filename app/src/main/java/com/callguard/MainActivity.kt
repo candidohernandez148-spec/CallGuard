@@ -3,6 +3,7 @@ package com.callguard
 import android.Manifest
 import android.app.role.RoleManager
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -42,6 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -62,16 +64,36 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
+    private var openActivityRequests by mutableIntStateOf(0)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        consumeOpenActivityRequest(intent)
         // targetSdk 35 enforces edge-to-edge on Android 15; apply safe insets in Compose.
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        setContent { CallGuardScreen() }
+        setContent { CallGuardScreen(openActivityRequests) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        consumeOpenActivityRequest(intent)
+    }
+
+    private fun consumeOpenActivityRequest(intent: Intent?) {
+        if (intent?.getBooleanExtra(EXTRA_OPEN_ACTIVITY, false) == true) {
+            openActivityRequests++
+            intent.removeExtra(EXTRA_OPEN_ACTIVITY)
+        }
+    }
+
+    companion object {
+        const val EXTRA_OPEN_ACTIVITY = "open_blocked_history"
     }
 }
 
 @androidx.compose.runtime.Composable
-private fun CallGuardScreen() {
+private fun CallGuardScreen(openActivityRequests: Int) {
     val context = LocalContext.current
     val appVersionLabel = remember(context) {
         runCatching {
@@ -81,6 +103,9 @@ private fun CallGuardScreen() {
     }
     val policy = remember { CallPolicy(context) }
     var selectedSection by remember { mutableStateOf(CallGuardSection.PROTECTION) }
+    LaunchedEffect(openActivityRequests) {
+        if (openActivityRequests > 0) selectedSection = CallGuardSection.ACTIVITY
+    }
     var contactsPermissionGranted by remember {
         mutableStateOf(hasContactsPermission(context))
     }
