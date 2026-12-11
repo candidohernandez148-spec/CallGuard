@@ -13,17 +13,18 @@ internal class CallGuardPreferences(context: Context) {
             .sorted()
 
     fun addAllowedNumber(number: String): Boolean {
-        val cleaned = number.trim()
-        if (!PhoneNumbers.isValidPhoneNumber(cleaned, CountryCode.ownRegion(appContext))) return false
+        val region = CountryCode.ownRegion(appContext)
+        // Store E.164 so a saved national-format number keeps its meaning if the SIM changes.
+        // Older entries saved as typed still match through PhoneNumbers.matches().
+        val canonical = PhoneNumbers.toE164(number, region) ?: return false
 
         val current = preferences.getStringSet(KEY_ALLOWED_NUMBERS, emptySet())
             .orEmpty()
             .toMutableSet()
-        val region = CountryCode.ownRegion(appContext)
-        val alreadyExists = current.any { PhoneNumbers.matches(it, cleaned, region) }
+        val alreadyExists = current.any { PhoneNumbers.matches(it, canonical, region) }
         if (alreadyExists) return false
 
-        current.add(cleaned)
+        current.add(canonical)
         preferences.edit().putStringSet(KEY_ALLOWED_NUMBERS, current).apply()
         return true
     }
