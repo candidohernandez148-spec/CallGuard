@@ -156,10 +156,9 @@ internal class CallPolicy(context: Context) {
             }
     }
 
-    fun callHistory(): List<CallHistoryEntry> =
+    fun callHistory(): List<CallHistoryEntry> = synchronized(storageLock) {
         prefs.getStringSet(KEY_CALL_HISTORY, emptySet()).orEmpty().mapNotNull(::parseCallHistoryEntry)
-            .sortedByDescending {
-        synchronized(storageLock) { it.timestamp         }
+            .sortedByDescending { it.timestamp }
     }
 
     private fun parseCallHistoryEntry(entry: String): CallHistoryEntry? {
@@ -192,10 +191,9 @@ internal class CallPolicy(context: Context) {
             }
     }
 
-    fun blockedHistory(): List<BlockedCallEntry> =
+    fun blockedHistory(): List<BlockedCallEntry> = synchronized(storageLock) {
         prefs.getStringSet(KEY_BLOCKED_HISTORY, emptySet()).orEmpty().mapNotNull(::parseHistoryEntry)
-            .sortedByDescending {
-        synchronized(storageLock) { it.timestamp         }
+            .sortedByDescending { it.timestamp }
     }
 
     private fun parseHistoryEntry(entry: String): BlockedCallEntry? {
