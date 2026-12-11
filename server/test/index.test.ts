@@ -4,6 +4,8 @@ import {
   isE164,
   isSpamCategory,
   isTrustedTurnstileResult,
+  isValidTurnstileSitekey,
+  renderReportPage,
   type ReputationRow,
 } from "../src/index";
 
@@ -88,5 +90,28 @@ describe("community reputation thresholds", () => {
 
   it("does not call an unreported number safe", () => {
     expect(buildReputation("+14155552671", []).signal).toBe("unknown");
+  });
+});
+
+describe("Turnstile report page", () => {
+  it("accepts plausible public sitekeys and rejects unsafe values", () => {
+    expect(isValidTurnstileSitekey("0x4AAAAAAExamplePublicSitekey123")).toBe(true);
+    expect(isValidTurnstileSitekey("<script>alert(1)</script>")).toBe(false);
+    expect(isValidTurnstileSitekey("")).toBe(false);
+  });
+
+  it("renders an explicit-consent form bound to the community_report action", () => {
+    const html = renderReportPage("0x4AAAAAAExamplePublicSitekey123", "nonce123");
+    expect(html).toContain('data-action="community_report"');
+    expect(html).toContain('id="consent" type="checkbox" required');
+    expect(html).toContain('fetch("/v1/reports"');
+    expect(html).toContain("turnstileToken");
+    expect(html).not.toContain("TURNSTILE_SECRET");
+  });
+
+  it("escapes the public sitekey before inserting it into HTML", () => {
+    const html = renderReportPage("0x4AAAAAAExamplePublicSitekey123", "nonce123");
+    expect(html).toContain('data-sitekey="0x4AAAAAAExamplePublicSitekey123"');
+    expect(html).not.toContain("<script>alert");
   });
 });
