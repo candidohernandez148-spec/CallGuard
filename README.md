@@ -294,10 +294,13 @@ The allowlist is managed in the app and stored locally. Only valid phone numbers
 
 ### Local spam reputation
 
-- Users can add a valid phone number to an on-device spam list and classify it as fraud/scam, telemarketing, automated call, or other.
+- Users can add a valid phone number to an on-device spam list and classify it as fraud/scam, telemarketing, automated call, or other. Reports can be entered manually or created from an incoming call in the local activity history.
+- Each report stores its canonical E.164 number, category, report timestamp, and origin (manual or history). The versioned v2 record format migrates valid v1 entries on first access and ignores malformed records.
+- The canonical-number index is stored alongside the records and queried with exact E.164 membership during call screening. Formatting variants normalize to the same number; suffix-only matches are never used.
+- The Reglas screen can search the list, filter by category, change a report's category, and remove an entry. The report date and origin are displayed when available.
 - During active protection, a number on this list is rejected (or silenced when that option is enabled). A saved contact (when **Contactos** mode is active) or an explicit allowlist entry remains trusted; recent-callback and repeat-caller exceptions do not override a spam report.
 - The list is user-maintained, stored in private app preferences, and is never uploaded or synchronized. CallGuard does not ship with an invented or unverified spam-number database, and it does not claim automatic community-wide spam identification.
-- The list is checked locally as part of the incoming-call screening decision. Unknown numbers are not automatically labeled as spam.
+- Unknown numbers are not automatically labeled as spam. The repository currently does not contain a verified third-party/community reputation feed or automatic scoring based on other users' reports.
 
 ### Exceptions and advanced rules
 
