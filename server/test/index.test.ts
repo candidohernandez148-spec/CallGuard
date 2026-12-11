@@ -175,6 +175,18 @@ describe("community reputation thresholds", () => {
       .toBe("reported_spam");
   });
 
+  it("aggregates varying reasons under the same unique phone number", () => {
+    const result = buildReputation("+14155552671", rows(
+      ["SCAM", 2], ["TELEMARKETING", 1], ["ROBOCALL", 1],
+    ));
+    expect(result.number).toBe("+14155552671");
+    expect(result.reportCount).toBe(4);
+    expect(result.categories.SCAM).toBe(2);
+    expect(result.categories.TELEMARKETING).toBe(1);
+    expect(result.categories.ROBOCALL).toBe(1);
+    expect(result.signal).toBe("insufficient_consensus");
+  });
+
   it("does not call an unreported number safe", () => {
     expect(buildReputation("+14155552671", []).signal).toBe("unknown");
   });
@@ -223,6 +235,7 @@ describe("private admin access", () => {
     expect(html).toContain('name="robots" content="noindex,nofollow"');
     expect(html).toContain('/v1/admin/reports?');
     expect(html).toContain("Acoso o amenazas");
+    expect(html).toContain("Cada número aparece una sola vez");
     expect(html).toContain("Suplantación de identidad");
     expect(html).toContain('Authorization:"Bearer "+secret');
     expect(html).not.toContain(token);
