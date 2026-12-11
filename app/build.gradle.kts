@@ -9,8 +9,10 @@ val buildRust by tasks.registering(Exec::class) {
     description = "Builds the Rust call-filtering library for Android ABIs."
     workingDir(rootProject.projectDir.resolve("rust"))
     commandLine("bash", rootProject.file("scripts/build-rust.sh").absolutePath)
-    inputs.files(fileTree("rust"))
-    outputs.dir(layout.projectDirectory.dir("app/src/main/jniLibs"))
+    // Paths are relative to the root project; this script lives in :app, so be explicit.
+    inputs.files(rootProject.fileTree("rust") { exclude("target/**") })
+    inputs.file(rootProject.file("scripts/build-rust.sh"))
+    outputs.dir(layout.projectDirectory.dir("src/main/jniLibs"))
 }
 
 tasks.named("preBuild").configure {
