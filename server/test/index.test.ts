@@ -262,6 +262,7 @@ describe("private admin access", () => {
     expect(html).toContain('/v1/admin/reports?');
     expect(html).toContain("Acoso o amenazas");
     expect(html).toContain("Cada número aparece una sola vez");
+    expect(html).toContain("no personas únicas");
     expect(html).toContain("Suplantación de identidad");
     expect(html).toContain('Authorization:"Bearer "+secret');
     expect(html).not.toContain(token);
