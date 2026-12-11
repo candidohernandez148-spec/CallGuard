@@ -5,11 +5,14 @@ internal class NumberMatcher {
     private val nativeFilter by lazy { NativeFilter() }
 
     fun matches(incoming: String, candidates: List<String>, region: String? = null): Boolean {
-        if (incoming.isBlank() || candidates.isEmpty()) return false
+        if (!PhoneNumbers.isValidPhoneNumber(incoming, region) || candidates.isEmpty()) return false
+        val validCandidates = candidates.filter { PhoneNumbers.isValidPhoneNumber(it, region) }
+        if (validCandidates.isEmpty()) return false
+
         val nativeMatch = runCatching {
-            nativeFilter.nativeShouldAllow(incoming, candidates.toTypedArray())
+            nativeFilter.nativeShouldAllow(incoming, validCandidates.toTypedArray())
         }.getOrDefault(false)
         if (nativeMatch) return true
-        return candidates.any { PhoneNumbers.matches(incoming, it, region) }
+        return validCandidates.any { PhoneNumbers.matches(incoming, it, region) }
     }
 }
