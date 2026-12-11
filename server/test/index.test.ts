@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
+import worker, {
   buildReputation,
   isE164,
   normalizeCommunityPhoneNumber,
@@ -13,6 +13,7 @@ import {
   validateExternalImportPayload,
   verifyTurnstile,
   type ReputationRow,
+  type Env,
 } from "../src/index";
 
 describe("E.164 validation", () => {
@@ -287,5 +288,52 @@ describe("authorized external signal imports", () => {
     expect(validateExternalImportPayload({ ...base, sourceUrl: "http://example.gov.mx" })).toBe(null);
     expect(validateExternalImportPayload({ ...base, records: [{ ...base.records[0], category: "UNKNOWN" }] })).toBe(null);
     expect(validateExternalImportPayload({ ...base, records: Array(501).fill(base.records[0]) })).toBe(null);
+  });
+});
+
+describe("admin API rate limiting", () => {
+  it("blocks admin report and import requests when the dedicated limiter denies them", async () => {
+    const keys: string[] = [];
+    const env = {
+      ADMIN_RATE_LIMITER: {
+        limit: async ({ key }: { key: string }) => {
+          keys.push(key);
+          return { success: false };
+        },
+      },
+    } as unknown as Env;
+
+    const reports = await worker.fetch(
+      new Request("https://callguard.example/v1/admin/reports", {
+        headers: { "cf-connecting-ip": "203.0.113.10" },
+      }),
+      env,
+      {} as ExecutionContext,
+    );
+    const imports = await worker.fetch(
+      new Request("https://callguard.example/v1/admin/import", {
+        method: "POST",
+        headers: { "cf-connecting-ip": "203.0.113.10", "content-type": "application/json" },
+        body: JSON.stringify({}),
+      }),
+      env,
+      {} as ExecutionContext,
+    );
+
+    expect(reports.status).toBe(429);
+    expect(imports.status).toBe(429);
+    expect(keys).toEqual(["203.0.113.10", "203.0.113.10"]);
+  });
+
+  it("fails closed if Cloudflare does not provide a client IP", async () => {
+    const env = {
+      ADMIN_RATE_LIMITER: { limit: async () => ({ success: true }) },
+    } as unknown as Env;
+    const response = await worker.fetch(
+      new Request("https://callguard.example/v1/admin/reports"),
+      env,
+      {} as ExecutionContext,
+    );
+    expect(response.status).toBe(503);
   });
 });
