@@ -1,28 +1,108 @@
 # CallGuard
 
-CallGuard is an Android call-screening app built with **Kotlin + Jetpack Compose** and a small **Rust** filtering core.
+CallGuard is an Android-native call identification and screening app built with **Kotlin, Jetpack Compose, Android Telecom, and a small Rust number-matching library**. Its screening rules, allowlist, contact lookups, and histories are processed and stored locally on the device.
 
-## Project direction
+## Current project scope
 
-- Android-native call screening through `CallScreeningService`.
-- Contact-based allowlist: phone numbers saved in the device address book are allowed; numbers not found in contacts are rejected.
-- Contacts are read locally when an incoming call is screened. Changes to the address book apply to the next call without manual re-import.
-- Contacts are not uploaded, copied to a server, or synchronized with a backend.
-- No account, ads, backend, network access, or `INTERNET` permission.
-- Kotlin owns Android lifecycle, Telecom integration, contacts permission, and UI.
-- Rust provides an exact-digit fast path; Kotlin uses bundled Google libphonenumber for strict region-aware phone-number comparison.
-- Google libphonenumber supplies bundled, offline international-number metadata; it makes no runtime network requests.
+- Screen incoming telephone calls delivered by Android to the app's `CallScreeningService`.
+- Record incoming and outgoing call-screening events that Android Telecom delivers to that service.
+- Apply local allow modes, a saved-number allowlist, schedule and pause controls, repeat-caller and recent-callback exceptions, and optional international-number filtering.
+- Allow, reject, or silence screened incoming calls according to the active policy.
+- Display protection status, rules, and local activity in three sections: **Protección**, **Reglas**, and **Actividad**.
+- No account, advertising, backend, cloud synchronization, or runtime Internet access.
+- SMS handling and WhatsApp-specific/third-party VoIP integration are not implemented. CallGuard does not claim to identify every call made by other apps.
 
-## Requirements
+## Technology and architecture
 
-- Android Studio with Android SDK 35 and JDK 17.
-- Android NDK (the CI workflow installs NDK 27.2.12479018).
-- Rust stable and `cargo-ndk` (`cargo install cargo-ndk`).
-- Android 10 (API 29) or newer. The app sets minSdk 29 because the standard Android Call Screening role is required for its core function.
+| Layer | Implementation |
+| --- | --- |
+| Android app and UI | Kotlin, Jetpack Compose, Material 3 |
+| Call integration | Android `CallScreeningService` and `ROLE_CALL_SCREENING` |
+| Policy and persistence | Kotlin and on-device SharedPreferences |
+| Contacts | Android Contacts Provider, queried locally |
+| Phone-number parsing | Bundled Google libphonenumber metadata |
+| Native fast path | Rust library exposed to Kotlin through JNI |
+| Automated tests | Rust unit tests and Kotlin/JVM unit tests |
 
-## Build
+### Incoming-call flow
 
-The Gradle `preBuild` task compiles the Rust library for arm64-v8a, armeabi-v7a, and x86_64. Install the Android NDK and Rust tools first, then run:
+1. Android Telecom delivers an eligible incoming call to `CallGuardScreeningService`.
+2. CallGuard reads the current protection state, allow mode, schedule, pause state, exceptions, and saved allowlist.
+3. If contact access is granted and the selected rules need it, CallGuard looks up only the caller's number through Android's PhoneLookup provider. It does not need to import the full address book for each call.
+4. The number matcher first tries Rust's exact digit-normalization fast path, then uses Kotlin/libphonenumber for region-aware comparison.
+5. The policy decides whether to allow, reject, or silence the call. The Telecom response is sent before optional history persistence and notification work.
+6. The event is stored locally. If the call is rejected or silenced, it is also added to the filtered-call history.
+
+If policy evaluation or the native matcher fails unexpectedly, the incoming call is allowed (fail-open) rather than risking an accidental rejection. The screening path is kept short and does not run a permanent polling service.
+
+### Outgoing-call events
+
+When Android Telecom delivers an outgoing call event to the selected screening role, CallGuard records an **outgoing detected** activity entry. If the recent-callback exception is enabled and a number is supplied, it also remembers that number locally for up to seven days.
+
+These events only mean Android delivered call details to CallGuard. They do **not** establish that a call connected, was answered, was missed, or completed, and they do not provide call duration. The app does not read the system call log to infer final outcomes.
+
+## Call protection rules
+
+### Allow modes
+
+- **Contactos:** allow numbers found in the device contacts, plus saved allowlist entries and enabled exceptions.
+- **Mi lista:** allow numbers explicitly saved in CallGuard's allowlist, plus enabled exceptions. Contact membership alone does not grant access in this mode.
+- **Nadie:** reject numbered incoming calls while protection is active; the mode intentionally overrides repeat-caller and recent-callback exceptions.
+
+The allowlist is managed in the app and stored locally. Number comparison is strict: CallGuard does not match two numbers merely because their last seven digits are equal.
+
+### Master protection, schedule, and pause
+
+- The master protection switch is enabled by default.
+- The daily schedule is disabled by default. Its initial time range is **20:00–06:00**.
+- When enabled, the schedule supports intervals that cross midnight. Equal start and end times mean all day.
+- Temporary pause choices are **30, 60, or 120 minutes**.
+- When protection is disabled, paused, or outside its active schedule, screened calls are allowed.
+
+### Exceptions and advanced rules
+
+- **Llamadas repetidas:** optionally allow a repeat caller when the same number calls again within three minutes. This exception is unavailable in **Nadie** mode.
+- **Devoluciones:** optionally allow numbers the user dialed within the previous seven days. Android must deliver the outgoing call details to CallGuard for the number to be remembered.
+- **Números internacionales:** optionally reject valid numbers classified as belonging to another country. The device SIM country is preferred; network country is used only as a fallback. Unknown, invalid, or unclassifiable numbers are not guessed to be foreign. Known contacts, saved allowlist entries, and recent callbacks remain exceptions. On dual-SIM devices, the device region may not represent the SIM used for a particular call.
+- **Silenciar bloqueadas:** suppress the ringtone instead of rejecting the call. The call remains available in the phone app; silence is not a hard block.
+- **Avisos de bloqueo:** optionally show one quiet, updating local notification for rejected calls. Android 13 and later require notification permission for these alerts.
+
+## Activity and local history
+
+- **Actividad** stores up to 200 incoming and outgoing screening events, sorted newest first.
+- Entries show the available contact display name, phone number, direction, event label, and timestamp. If Android supplies no caller number, the entry uses **Número privado**.
+- The event labels describe detection or the screening action. They do not imply that an incoming or outgoing call was answered, connected, missed, or completed.
+- The filtered-call history stores up to 100 rejected or silenced calls and preserves older-format entries when reading history.
+- The notification opens the app's filtered-call history.
+- History and preferences are stored on-device; they are not uploaded.
+
+## Android permissions and platform limits
+
+The manifest declares only:
+
+- `READ_CONTACTS`: optional. Used for contact matching, contact count, and resolving a caller's saved display name.
+- `POST_NOTIFICATIONS`: optional. Used for local filtered-call notifications on Android versions that require it.
+
+CallGuard does **not** declare `INTERNET`, SMS permissions, `READ_CALL_LOG`, Accessibility, or notification-listener permissions. It does not become the default dialer or default SMS app.
+
+The user must grant CallGuard Android's **Call Screening** role for the core screening service to receive eligible calls. The app supports Android 10 (API 29) and later. Android may withhold restricted, unknown, unavailable, or payphone caller-ID calls from third-party screening services; CallGuard cannot guarantee handling calls the platform does not deliver.
+
+Without `READ_CONTACTS`, Android may withhold calls from saved contacts before they reach a third-party screening service. Contact lookup and the displayed contact count are also unavailable. In **Contactos** mode, this can limit protection because CallGuard cannot verify contact membership for calls it receives. If the contacts provider fails during policy evaluation, CallGuard fails open.
+
+## Build requirements
+
+- Android Studio / Android SDK with **API 35**.
+- **JDK 17**.
+- Android NDK (CI currently installs **27.2.12479018**).
+- Rust stable with targets `aarch64-linux-android`, `armv7-linux-androideabi`, and `x86_64-linux-android`.
+- `cargo-ndk` (`cargo install cargo-ndk`).
+- Gradle **8.9** for the current CI workflow.
+
+The Android app uses `minSdk 29`, `targetSdk 35`, `versionName 0.1.0`, and `versionCode 1`.
+
+The Gradle `preBuild` task invokes `scripts/build-rust.sh`, which builds the Rust library for **arm64-v8a**, **armeabi-v7a**, and **x86_64** and places the JNI libraries under `app/src/main/jniLibs`.
+
+Run from the repository root after installing the requirements:
 
 ```bash
 cargo test --manifest-path rust/Cargo.toml
@@ -31,65 +111,31 @@ gradle :app:testDebugUnitTest
 gradle :app:assembleRelease
 ```
 
-## Automated testing policy
+A local Release build requires the signing environment variables described below.
 
-CallGuard uses **simulated and automated tests only**. CI runs Rust unit tests and Kotlin/JVM unit tests against synthetic phone numbers, policy inputs, timestamps, and regional-number examples. The workflow builds Debug and unsigned Release APKs and does not provision an emulator, connect an Android device, place or receive a real call, use a SIM, or interact with a carrier. The Release artifact is unsigned and must be signed through a controlled release process before distribution. No real-call/device test is part of the acceptance criteria. A passing simulation verifies only the tested code paths; it does not certify behavior on a handset or mobile network.
+## Automated verification and device testing
 
-## How it works
+The GitHub Actions workflow `.github/workflows/android.yml` runs on pushes to `main`, pull requests targeting `main`, and manual dispatch.
 
-1. Grant CallGuard the Android Call Screening role.
-2. Optionally grant contacts access when using the Contacts allow mode.
-3. On incoming calls, CallGuard evaluates the selected mode, local allowlist, schedule, pause state and enabled exceptions.
-4. Contact matching and number normalization are performed locally; outgoing calls observed by Telecom can be remembered for the seven-day callback exception.
+- Rust unit tests run with synthetic inputs.
+- Android Debug APK is built.
+- Kotlin/JVM unit tests run with simulated policy inputs.
+- On non-pull-request runs, the workflow also prepares the configured signing keystore and builds a signed Release APK.
+- Debug and signed Release APKs are uploaded as workflow artifacts when their corresponding build steps run.
 
-The app reads contacts at call time, so additions and deletions apply to the next screened call. If contacts access or the call-screening role is denied, the home screen keeps a manual recovery path. Android normally withholds calls from saved contacts from the screening service unless READ_CONTACTS is granted. In Contacts mode, this system behavior lets saved contacts ring while CallGuard screens the unknown callers Android delivers; without the permission, contact lookup and contact counts are unavailable. In Saved List and Nobody modes, missing READ_CONTACTS limits protection because Android may omit calls from contacts before CallGuard can evaluate them. If the contacts provider or native matcher fails unexpectedly, CallGuard allows the call rather than risking a false block. Unknown numbers delivered by Android are evaluated only while the applicable protection rules are active. Calls whose caller-ID presentation is restricted, unknown, unavailable, or payphone may not be delivered to a third-party CallScreeningService at all; CallGuard cannot promise to block those calls through this API.
+These are automated build and unit-test checks. The tests do not provision an emulator, connect a physical Android device, use a SIM, place or receive a real call, or interact with a carrier. A passing workflow verifies only the covered code paths; it is not a real-device or mobile-network certification. Physical-device testing must be performed separately.
 
-## Privacy
+## Release signing in GitHub Actions
 
-CallGuard does not request the `INTERNET` permission. `READ_CONTACTS` is optional and used only for contact matching; `POST_NOTIFICATIONS` is optional and used only for user-requested local alerts. Contact data and call history stay on the device and are not transmitted to a server.
+For push and manual workflow runs, configure these repository Actions secrets under **Settings → Secrets and variables → Actions**:
 
-## Call protection features
-
-CallGuard keeps its Android-native Kotlin + Jetpack Compose app and Rust number matcher. The local policy layer adds:
-
-- Three allow modes: contacts plus your saved allowlist, saved allowlist only, or nobody.
-- A master protection switch and an optional daily schedule (disabled by default; when enabled, the initial interval is 20:00–06:00).
-- Temporary pauses of 30, 60, or 120 minutes.
-- Optional repeat-caller handling: a second call from the same number within three minutes is allowed. This exception does not override the strict “Nobody” mode.
-- A local blocked-call history capped at 100 entries.
-- A local activity history for incoming and outgoing call-screening events. These entries mean the call was detected by Android Telecom; they do not claim that the call was answered, connected, missed, or completed. The screening role does not provide final call outcomes or duration.
-- A local allowlist editor in the home screen.
-
-The schedule and pause are evaluated at call time. The screening service stays short and synchronous; it does not run a permanent background polling loop. If the contacts provider or native matcher fails unexpectedly, the service allows the call rather than accidentally rejecting a legitimate caller.
-
-## Advanced call controls
-
-CallGuard can also:
-
-- Allow callbacks from numbers the user dialed in the previous seven days. Android reports outgoing calls to the selected call-screening role; the app stores at most 50 recent numbers locally and expires them after seven days.
-- Optionally identify international numbers using bundled phone-number metadata and region-aware international dialing prefixes, with the device's default SIM region (network region only as a fallback). Shared calling-code regions are distinguished where metadata permits. On dual-SIM devices, Android's default telephony subscription may not identify the SIM associated with a specific incoming call, so international classification remains a conservative device-region estimate. Unknown or invalid numbers are never guessed to be foreign. Contacts, saved allowlist numbers and recent callbacks remain exceptions.
-- Silence a call instead of rejecting it. Android keeps the call available in the dialer, but suppresses its ringtone; it is not a hard block.
-- Show one quiet, updating notification for filtered calls. Android 13 and later require the user to grant notification permission.
-
-These features do not use an Internet connection or upload call history. The country-code lookup is offline and intentionally conservative; local-format numbers are never guessed to be international.
-
-## SMS
-
-SMS silencing has been removed. Android does not provide a reliable way for a non-default SMS app to selectively silence notifications generated by another messaging app. CallGuard does not request SMS permissions and does not become the default SMS application.
-
-## Reference and licensing
-
-BlockCall (GPL-3.0) was reviewed as a functional reference for call-screening features: https://github.com/blockcallcm/BlockCall. CallGuard retains its own Kotlin + Rust architecture and does not vendor BlockCall source files. Review BlockCall's license before copying or adapting any of its code in future changes.
-
-
-
-### Signed release APK (GitHub Actions)
-
-The workflow signs the Release APK using four repository Actions secrets. Configure these exact names under **Settings → Secrets and variables → Actions**:
-
-- `KEYSTORE_BASE64`: Base64 encoding of the release keystore file (`.jks` or `.keystore`).
+- `KEYSTORE_BASE64`: Base64-encoded release keystore file (`.jks` or `.keystore`).
 - `KEYSTORE_PASSWORD`: keystore password.
 - `KEY_ALIAS`: signing key alias.
 - `KEY_PASSWORD`: key password.
 
-The workflow decodes the keystore only into the runner's temporary directory, passes credentials through environment variables, and uploads `CallGuard-release-signed`. Never commit the keystore or print secret values in logs. A local `assembleRelease` also requires the same environment variables and a valid `KEYSTORE_PATH`.
+The workflow decodes the keystore into the runner's temporary directory and passes credentials through environment variables. It uploads the signed artifact as `CallGuard-release-signed`. Never commit the keystore or print secret values in logs. A local `assembleRelease` also requires `KEYSTORE_PATH` plus the same password and alias environment variables.
+
+## Reference and licensing
+
+[BlockCall](https://github.com/blockcallcm/BlockCall) (GPL-3.0) was reviewed as a functional reference for call-screening features. CallGuard retains its own Kotlin + Rust architecture and does not vendor BlockCall source files. Review BlockCall's license before copying or adapting any of its code in future changes.
