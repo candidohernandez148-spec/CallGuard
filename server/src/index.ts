@@ -1,4 +1,4 @@
-export type SpamCategory = "SCAM" | "TELEMARKETING" | "ROBOCALL" | "OTHER";
+export type SpamCategory = "SCAM" | "IMPERSONATION" | "TELEMARKETING" | "ROBOCALL" | "DEBT_COLLECTION" | "SURVEY" | "SILENT_CALL" | "HARASSMENT" | "OTHER";
 
 export interface Env {
   DB: D1Database;
@@ -10,7 +10,7 @@ export interface Env {
   ADMIN_API_TOKEN?: string;
 }
 
-const CATEGORIES = new Set<SpamCategory>(["SCAM", "TELEMARKETING", "ROBOCALL", "OTHER"]);
+const CATEGORIES = new Set<SpamCategory>(["SCAM", "IMPERSONATION", "TELEMARKETING", "ROBOCALL", "DEBT_COLLECTION", "SURVEY", "SILENT_CALL", "HARASSMENT", "OTHER"]);
 const MAX_BATCH_SIZE = 20;
 const MIN_REPORTS_DEFAULT = 3;
 const TURNSTILE_REPORT_ACTION = "community_report";
@@ -40,8 +40,13 @@ export function buildReputation(
 ) {
   const counts: Record<SpamCategory, number> = {
     SCAM: 0,
+    IMPERSONATION: 0,
     TELEMARKETING: 0,
     ROBOCALL: 0,
+    DEBT_COLLECTION: 0,
+    SURVEY: 0,
+    SILENT_CALL: 0,
+    HARASSMENT: 0,
     OTHER: 0,
   };
   for (const row of rows) {
@@ -268,9 +273,14 @@ export function renderReportPage(sitekey: string, nonce: string): string {
     <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+5215512345678" maxlength="16" required>
     <label for="category">Motivo del reporte</label>
     <select id="category" name="category" required>
-      <option value="SCAM">Posible estafa</option>
-      <option value="TELEMARKETING">Telemarketing</option>
+      <option value="SCAM">Posible estafa o fraude</option>
+      <option value="IMPERSONATION">Suplantación de identidad</option>
+      <option value="TELEMARKETING">Ventas y publicidad</option>
       <option value="ROBOCALL">Llamada automatizada</option>
+      <option value="DEBT_COLLECTION">Cobranza</option>
+      <option value="SURVEY">Encuestas y sondeos</option>
+      <option value="SILENT_CALL">Llamada silenciosa o abandonada</option>
+      <option value="HARASSMENT">Acoso o amenazas</option>
       <option value="OTHER">Otro motivo no deseado</option>
     </select>
     <div id="turnstile-widget" class="cf-turnstile" aria-label="Verificación antiabuso"></div>
