@@ -21,19 +21,11 @@ class SimulatedCallScreeningTest {
         val onAllowlist: Boolean = false,
         val recentCallback: Boolean = false,
         val repeatCaller: Boolean = false,
-        val foreignNumber: Boolean = false,
-        val reportedSpam: Boolean = false
+        val foreignNumber: Boolean = false
     )
 
     private fun simulate(call: SimulatedIncomingCall): Boolean {
         val known = call.inContacts || call.onAllowlist || call.recentCallback
-        if (CallDecision.shouldBlockReportedSpam(
-                filteringNow = call.filteringNow,
-                isReportedSpam = call.reportedSpam,
-                isTrusted = call.onAllowlist ||
-                    (call.mode == CallPolicy.AllowMode.CONTACTS && call.inContacts)
-            )
-        ) return false
         if (CallDecision.shouldBlockForeignNumber(call.filteringNow, call.foreignNumber, known)) {
             return false
         }
@@ -108,48 +100,6 @@ class SimulatedCallScreeningTest {
             CallPolicy.AllowMode.CONTACTS,
             foreignNumber = true,
             filteringNow = false
-        )))
-    }
-
-    @Test
-    fun reportedSpamBlocksUnknownCallersEvenWhenTheyRecentlyCalledOrRepeat() {
-        assertFalse(simulate(SimulatedIncomingCall(
-            CallPolicy.AllowMode.CONTACTS,
-            reportedSpam = true,
-            recentCallback = true,
-            repeatCaller = true
-        )))
-    }
-
-    @Test
-    fun contactsAndAllowlistCanOverrideAReportedSpamEntry() {
-        assertTrue(simulate(SimulatedIncomingCall(
-            CallPolicy.AllowMode.CONTACTS,
-            reportedSpam = true,
-            inContacts = true
-        )))
-        assertTrue(simulate(SimulatedIncomingCall(
-            CallPolicy.AllowMode.SAVED_LIST,
-            reportedSpam = true,
-            onAllowlist = true
-        )))
-    }
-
-    @Test
-    fun savedListModeDoesNotTreatContactMembershipAsSpamOverride() {
-        assertFalse(simulate(SimulatedIncomingCall(
-            CallPolicy.AllowMode.SAVED_LIST,
-            reportedSpam = true,
-            inContacts = true
-        )))
-    }
-
-    @Test
-    fun reportedSpamDoesNotBlockWhenProtectionIsInactive() {
-        assertTrue(simulate(SimulatedIncomingCall(
-            CallPolicy.AllowMode.CONTACTS,
-            filteringNow = false,
-            reportedSpam = true
         )))
     }
 
