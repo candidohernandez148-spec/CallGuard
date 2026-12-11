@@ -350,10 +350,11 @@ private fun CallGuardScreen(openActivityRequests: Int) {
                 CallPolicyControls(selectedSection)
 
                 // La recuperación de permisos permanece disponible en Protección.
-                val contactsPermissionRequired = CallDecision.requiresContactsPermission(
-                    policy.allowMode(),
-                    policy.blockForeignEnabled()
-                )
+                val contactsPermissionRequired = policy.isEnabled() &&
+                    CallDecision.requiresContactsPermission(
+                        policy.allowMode(),
+                        policy.blockForeignEnabled()
+                    )
                 val showPermissionSetup = selectedSection == CallGuardSection.PROTECTION &&
                     (!roleGranted || (!contactsPermissionGranted && contactsPermissionRequired))
 
