@@ -10,3 +10,6 @@ CREATE INDEX IF NOT EXISTS idx_spam_reports_phone_created
 
 CREATE INDEX IF NOT EXISTS idx_spam_reports_phone_category
     ON spam_reports (phone_e164, category);
+
+CREATE INDEX IF NOT EXISTS idx_spam_reports_created
+    ON spam_reports (created_at);
