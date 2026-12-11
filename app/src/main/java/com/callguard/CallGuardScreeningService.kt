@@ -193,7 +193,11 @@ class CallGuardScreeningService : CallScreeningService() {
             details.handlePresentation != TelecomManager.PRESENTATION_ALLOWED
         ) return null
         val handle = details.handle ?: return null
-        if (!PhoneAccount.SCHEME_TEL.equals(handle.scheme, ignoreCase = true)) return null
+        if (!PhoneAccount.SCHEME_TEL.equals(handle.scheme, ignoreCase = true)) {
+            // sip: and other schemes carry no phone number. That is not a withheld caller ID,
+            // so report it as unreadable and let the fail-open path allow the call.
+            throw IllegalStateException("Unsupported call handle scheme: ${handle.scheme}")
+        }
         return handle.schemeSpecificPart.takeIf { it.isNotBlank() }
     }
 
