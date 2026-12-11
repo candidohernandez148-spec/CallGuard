@@ -77,6 +77,7 @@ private val AccentPink = Color(0xFFE17BA5)
 
 internal enum class CallGuardSection { PROTECTION, RULES, ACTIVITY }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun CallPolicyControls(section: CallGuardSection) {
     val context = LocalContext.current
