@@ -148,7 +148,7 @@ token.addEventListener("keydown",event=>{if(event.key==="Enter"){offset=0;fetchR
 }
 
 export type ExternalSignalType = "reported_spam" | "do_not_call" | "official_warning";
-export interface ExternalImportRecord { number: string; country: string; category: SpamCategory; signalType: ExternalSignalType; }
+export interface ExternalImportRecord { number: string; category: SpamCategory; signalType: ExternalSignalType; }
 export interface ExternalImportPayload {
   sourceId: string; sourceName: string; sourceUrl: string; reuseBasis: string;
   records: ExternalImportRecord[];
@@ -169,7 +169,7 @@ export function validateExternalImportPayload(value: unknown): ExternalImportPay
     const number = normalizeCommunityPhoneNumber(row.number, row.country);
     if (!number || !isSpamCategory(row.category) ||
         !["reported_spam", "do_not_call", "official_warning"].includes(String(row.signalType))) return null;
-    records.push({ number, country: "ZZ", category: row.category, signalType: row.signalType as ExternalSignalType });
+    records.push({ number, category: row.category, signalType: row.signalType as ExternalSignalType });
   }
   return { sourceId: input.sourceId, sourceName: input.sourceName.trim(), sourceUrl: input.sourceUrl,
     reuseBasis: input.reuseBasis.trim(), records };
@@ -587,7 +587,7 @@ async function handleReputation(url: URL, env: Env): Promise<Response> {
   }
   const minimum = Math.max(3, Number.parseInt(env.MIN_REPORTS_FOR_SIGNAL ?? "3", 10) || 3);
   return json({
-    version: 2,
+    version: 1,
     generatedAt: new Date().toISOString(),
     reputation: numbers.map(number => ({
       ...buildReputation(number, grouped.get(number) ?? [], minimum),
