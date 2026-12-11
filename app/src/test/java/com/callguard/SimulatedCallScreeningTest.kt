@@ -30,7 +30,8 @@ class SimulatedCallScreeningTest {
         if (CallDecision.shouldBlockReportedSpam(
                 filteringNow = call.filteringNow,
                 isReportedSpam = call.reportedSpam,
-                isTrusted = call.inContacts || call.onAllowlist
+                isTrusted = call.onAllowlist ||
+                    (call.mode == CallPolicy.AllowMode.CONTACTS && call.inContacts)
             )
         ) return false
         if (CallDecision.shouldBlockForeignNumber(call.filteringNow, call.foreignNumber, known)) {
@@ -131,6 +132,15 @@ class SimulatedCallScreeningTest {
             CallPolicy.AllowMode.SAVED_LIST,
             reportedSpam = true,
             onAllowlist = true
+        )))
+    }
+
+    @Test
+    fun savedListModeDoesNotTreatContactMembershipAsSpamOverride() {
+        assertFalse(simulate(SimulatedIncomingCall(
+            CallPolicy.AllowMode.SAVED_LIST,
+            reportedSpam = true,
+            inContacts = true
         )))
     }
 
