@@ -3,6 +3,7 @@ export type SpamCategory = "SCAM" | "TELEMARKETING" | "ROBOCALL" | "OTHER";
 export interface Env {
   DB: D1Database;
   TURNSTILE_SECRET: string;
+  TURNSTILE_SITEKEY?: string;
   TURNSTILE_EXPECTED_HOSTNAME: string;
   REPORT_RATE_LIMITER: RateLimit;
   MIN_REPORTS_FOR_SIGNAL?: string;
@@ -14,11 +15,15 @@ const MIN_REPORTS_DEFAULT = 3;
 const TURNSTILE_REPORT_ACTION = "community_report";
 
 export function isE164(value: unknown): value is string {
-  return typeof value === "string" && /^\+[1-9]\d{7,14}$/.test(value);
+  return typeof value === "string" && /^\\+[1-9]\\d{7,14}$/.test(value);
 }
 
 export function isSpamCategory(value: unknown): value is SpamCategory {
   return typeof value === "string" && CATEGORIES.has(value as SpamCategory);
+}
+
+export function isValidTurnstileSitekey(value: unknown): value is string {
+  return typeof value === "string" && /^[A-Za-z0-9_-]{10,128}$/.test(value);
 }
 
 export interface ReputationRow {
@@ -63,6 +68,117 @@ export function isTrustedTurnstileResult(
     result.hostname === expectedHostname;
 }
 
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, character => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  })[character] ?? character);
+}
+
+export function renderReportPage(sitekey: string, nonce: string): string {
+  const safeSitekey = escapeHtml(sitekey);
+  const safeNonce = escapeHtml(nonce);
+  return `<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#101827">
+  <title>Reportar número · CallGuard</title>
+  <style>
+    :root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#101827;color:#edf2f7}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px}
+    main{width:min(100%,520px);padding:28px;border:1px solid #344256;border-radius:20px;background:#172235;box-shadow:0 18px 55px #0005}
+    h1{font-size:1.6rem;margin:0 0 8px}p{color:#bdc9d8;line-height:1.55}
+    label{display:block;margin:18px 0 7px;font-weight:600}
+    input,select{width:100%;padding:13px;border:1px solid #52627a;border-radius:10px;background:#0f1929;color:#fff;font:inherit}
+    .consent{display:flex;gap:10px;align-items:flex-start;font-weight:400;line-height:1.45}
+    .consent input{width:auto;margin-top:4px}.cf-turnstile{margin:20px 0}
+    button{width:100%;padding:14px;border:0;border-radius:11px;background:#d8e5f7;color:#142033;font:700 1rem system-ui;cursor:pointer}
+    button:disabled{opacity:.45;cursor:not-allowed}#status{min-height:1.5em;margin-top:16px}
+    .notice{padding:12px;border-radius:10px;background:#0f1929;font-size:.92rem}
+    a{color:#b9d5ff}
+  </style>
+  <script nonce="${safeNonce}" src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
+</head>
+<body>
+<main>
+  <h1>Reportar un número</h1>
+  <p>Ayuda a la comunidad a identificar posibles llamadas no deseadas. Comparte únicamente un número que hayas recibido y una categoría que describa tu experiencia.</p>
+  <p class="notice">El reporte es una señal comunitaria, no una verificación de fraude. No bloqueará llamadas automáticamente. No envíes nombres, contactos ni información personal adicional.</p>
+  <form id="report-form">
+    <label for="phone">Número internacional (formato E.164)</label>
+    <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+5215512345678" maxlength="16" required>
+    <label for="category">Motivo del reporte</label>
+    <select id="category" name="category" required>
+      <option value="SCAM">Posible estafa</option>
+      <option value="TELEMARKETING">Telemarketing</option>
+      <option value="ROBOCALL">Llamada automatizada</option>
+      <option value="OTHER">Otro motivo no deseado</option>
+    </select>
+    <div class="cf-turnstile" data-sitekey="${safeSitekey}" data-action="community_report" data-callback="onTurnstileSuccess" data-expired-callback="onTurnstileExpired" data-error-callback="onTurnstileExpired"></div>
+    <label class="consent" for="consent">
+      <input id="consent" type="checkbox" required>
+      <span>Autorizo enviar este número y la categoría seleccionada a CallGuard para generar estadísticas comunitarias. Entiendo que el reporte no demuestra por sí solo que el número sea fraudulento.</span>
+    </label>
+    <button id="submit" type="submit" disabled>Enviar reporte</button>
+    <p id="status" role="status" aria-live="polite"></p>
+  </form>
+  <p><small>Los reportes se conservan hasta 180 días. Consulta la <a href="/privacy">información de privacidad</a> antes de continuar.</small></p>
+</main>
+<script nonce="${safeNonce}">
+  let turnstileToken = "";
+  const form = document.getElementById("report-form");
+  const submit = document.getElementById("submit");
+  const status = document.getElementById("status");
+  const consent = document.getElementById("consent");
+  window.onTurnstileSuccess = token => { turnstileToken = token; updateSubmit(); };
+  window.onTurnstileExpired = () => { turnstileToken = ""; updateSubmit(); };
+  function updateSubmit() { submit.disabled = !(consent.checked && turnstileToken); }
+  consent.addEventListener("change", updateSubmit);
+  form.addEventListener("submit", async event => {
+    event.preventDefault();
+    const number = document.getElementById("phone").value.trim();
+    const category = document.getElementById("category").value;
+    if (!/^\\+[1-9]\\d{7,14}$/.test(number)) {
+      status.textContent = "Escribe el número completo en formato internacional, por ejemplo +5215512345678.";
+      return;
+    }
+    if (!consent.checked || !turnstileToken) {
+      status.textContent = "Acepta el envío y completa la verificación.";
+      return;
+    }
+    submit.disabled = true;
+    status.textContent = "Enviando reporte…";
+    try {
+      const response = await fetch("/v1/reports", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ number, category, turnstileToken })
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "No se pudo enviar el reporte.");
+      status.textContent = "Reporte recibido. Gracias por ayudar a la comunidad.";
+      form.reset();
+      turnstileToken = "";
+      if (window.turnstile) window.turnstile.reset();
+    } catch (error) {
+      status.textContent = error instanceof Error ? error.message : "Error temporal. Inténtalo más tarde.";
+      turnstileToken = "";
+      if (window.turnstile) window.turnstile.reset();
+    } finally {
+      updateSubmit();
+    }
+  });
+</script>
+</body>
+</html>`;
+}
+
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
@@ -75,12 +191,30 @@ function json(data: unknown, status = 200): Response {
   });
 }
 
+function reportPage(sitekey: unknown): Response {
+  if (!isValidTurnstileSitekey(sitekey)) {
+    return json({ error: "Community reporting is not configured. Add TURNSTILE_SITEKEY to the Worker variables." }, 503);
+  }
+  const nonce = crypto.randomUUID().replace(/-/g, "");
+  return new Response(renderReportPage(sitekey, nonce), {
+    headers: {
+      "content-type": "text/html; charset=utf-8",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "no-referrer",
+      "x-frame-options": "DENY",
+      "content-security-policy": `default-src 'none'; script-src 'nonce-${nonce}' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`,
+    },
+  });
+}
+
 async function verifyTurnstile(token: string, secret: string, expectedHostname: string): Promise<boolean> {
   const body = new URLSearchParams({ secret, response: token });
   const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
     method: "POST",
     headers: { "content-type": "application/x-www-form-urlencoded" },
     body,
+    signal: AbortSignal.timeout(5000),
   });
   if (!response.ok) return false;
   const result = await response.json() as { success?: boolean; action?: string; hostname?: string };
@@ -122,6 +256,10 @@ async function handleReputation(url: URL, env: Env): Promise<Response> {
 async function handleReport(request: Request, env: Env): Promise<Response> {
   if (!env.TURNSTILE_SECRET || !env.TURNSTILE_EXPECTED_HOSTNAME) {
     return json({ error: "Reporting is not configured yet." }, 503);
+  }
+  const origin = request.headers.get("origin");
+  if (origin && origin !== `https://${env.TURNSTILE_EXPECTED_HOSTNAME}`) {
+    return json({ error: "Cross-origin report submission is not allowed." }, 403);
   }
   if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
     return json({ error: "Content-Type must be application/json." }, 415);
@@ -170,6 +308,15 @@ export default {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/healthz") {
       return json({ status: "ok", service: "callguard-reputation-api", version: 1 });
+    }
+    if (request.method === "GET" && url.pathname === "/report") {
+      return reportPage(env.TURNSTILE_SITEKEY);
+    }
+    if (request.method === "GET" && url.pathname === "/privacy") {
+      return new Response(
+        "<!doctype html><html lang=\"es\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Privacidad · CallGuard</title><body style=\"font:16px system-ui;max-width:720px;margin:40px auto;padding:0 20px;line-height:1.6\"><h1>Privacidad de reportes comunitarios</h1><p>Al enviar un reporte, el número telefónico y la categoría seleccionada se transmiten a CallGuard y se almacenan en Cloudflare D1 para calcular estadísticas agregadas. Los reportes se conservan hasta 180 días.</p><p>CallGuard no solicita ni almacena tu agenda, historial de llamadas o identificadores del dispositivo en este flujo. Cloudflare puede procesar datos técnicos de la solicitud conforme a sus propias condiciones de servicio.</p><p>La verificación Turnstile se utiliza para reducir el abuso. Los reportes son afirmaciones comunitarias y no hechos verificados. Ninguna señal comunitaria bloquea automáticamente llamadas.</p><p><a href=\"/report\">Volver al formulario</a></p></body></html>",
+        { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-frame-options": "DENY", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'" } },
+      );
     }
     if (request.method === "GET" && url.pathname === "/v1/reputation") {
       try {
