@@ -65,7 +65,7 @@ The free plan is subject to Cloudflare's current quotas and terms; this reposito
 ## Local development
 
 ```sh
-npm install
+npm ci
 cp .dev.vars.example .dev.vars
 # Fill TURNSTILE_SECRET, TURNSTILE_SITEKEY, and TURNSTILE_EXPECTED_HOSTNAME only if testing report submission
 npm run db:local
