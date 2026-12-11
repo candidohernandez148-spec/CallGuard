@@ -252,22 +252,57 @@ function reportPage(sitekey: unknown): Response {
   });
 }
 
-async function verifyTurnstile(token: string, secret: string, expectedHostname: string): Promise<TurnstileFailureCode | null> {
-  const body = new URLSearchParams({ secret, response: token });
-  const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
-    method: "POST",
-    headers: { "content-type": "application/x-www-form-urlencoded" },
-    body,
-    signal: AbortSignal.timeout(5000),
-  });
-  if (!response.ok) return "turnstile_provider_error";
-  const result = await response.json() as {
-    success?: boolean;
-    action?: string;
-    hostname?: string;
-    "error-codes"?: string[];
-  };
-  return getTurnstileFailureCode(result, expectedHostname);
+export async function verifyTurnstile(
+  token: string,
+  secret: string,
+  expectedHostname: string,
+  fetcher: typeof fetch = fetch,
+): Promise<TurnstileFailureCode | null> {
+  // Siteverify supports idempotency_key so a retry is treated as the same
+  // validation attempt rather than consuming the single-use token twice.
+  const idempotencyKey = crypto.randomUUID();
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const body = new URLSearchParams({
+      secret,
+      response: token,
+      idempotency_key: idempotencyKey,
+    });
+    let response: Response;
+    try {
+      response = await fetcher("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
+        method: "POST",
+        headers: { "content-type": "application/x-www-form-urlencoded" },
+        body,
+        signal: AbortSignal.timeout(5000),
+      });
+    } catch {
+      if (attempt === 0) continue;
+      return "turnstile_provider_error";
+    }
+
+    if (!response.ok) {
+      if (attempt === 0 && (response.status === 429 || response.status >= 500)) continue;
+      return "turnstile_provider_error";
+    }
+
+    let result: {
+      success?: boolean;
+      action?: string;
+      hostname?: string;
+      "error-codes"?: string[];
+    };
+    try {
+      result = await response.json() as typeof result;
+    } catch {
+      if (attempt === 0) continue;
+      return "turnstile_provider_error";
+    }
+
+    const failure = getTurnstileFailureCode(result, expectedHostname);
+    if (failure === "turnstile_provider_error" && attempt === 0) continue;
+    return failure;
+  }
+  return "turnstile_provider_error";
 }
 
 async function handleReputation(url: URL, env: Env): Promise<Response> {
