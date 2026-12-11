@@ -243,7 +243,7 @@ flowchart LR
     Activity --> UIOutput
     Activity --> Alert
 
-    NoCloud["Android screening path: no backend · no account · no cloud sync · no INTERNET permission"]
+    NoCloud["Screening path stays local · optional reputation lookup only after opt-in"]
     NoCloud -. "No app data upload path" .- Processing
 ```
 
