@@ -18,6 +18,7 @@ simple = { limit = 5, period = 60 }
 
 [vars]
 MIN_REPORTS_FOR_SIGNAL = "3"
+TURNSTILE_EXPECTED_HOSTNAME = "callguard-reputation-api.hernandezcm165.workers.dev"
 
 [triggers]
 crons = ["17 3 * * *"]
