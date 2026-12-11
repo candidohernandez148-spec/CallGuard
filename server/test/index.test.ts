@@ -3,6 +3,7 @@ import {
   buildReputation,
   isE164,
   isSpamCategory,
+  getTurnstileFailureCode,
   isTrustedTurnstileResult,
   isValidTurnstileSitekey,
   renderReportPage,
@@ -40,6 +41,21 @@ describe("Turnstile report token validation", () => {
       action: "community_report",
       hostname,
     }, hostname)).toBe(true);
+  });
+
+  it("returns safe diagnostic codes for common Siteverify failures", () => {
+    expect(getTurnstileFailureCode({ success: false, "error-codes": ["invalid-input-secret"] }, hostname))
+      .toBe("turnstile_secret_invalid");
+    expect(getTurnstileFailureCode({ success: false, "error-codes": ["timeout-or-duplicate"] }, hostname))
+      .toBe("turnstile_token_expired");
+    expect(getTurnstileFailureCode({ success: false, "error-codes": ["invalid-input-response"] }, hostname))
+      .toBe("turnstile_token_invalid");
+    expect(getTurnstileFailureCode({ success: true, action: "community_report", hostname: "wrong.example" }, hostname))
+      .toBe("turnstile_hostname_mismatch");
+    expect(getTurnstileFailureCode({ success: true, action: "login", hostname }, hostname))
+      .toBe("turnstile_action_mismatch");
+    expect(getTurnstileFailureCode({ success: true, action: "community_report", hostname }, hostname))
+      .toBe(null);
   });
 
   it("rejects failed tokens, wrong actions, and unexpected hostnames", () => {
