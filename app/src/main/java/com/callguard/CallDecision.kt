@@ -8,7 +8,8 @@ internal object CallDecision {
     fun requiresContactsPermission(
         mode: CallPolicy.AllowMode,
         blockForeignNumbers: Boolean
-    ): Boolean = mode == CallPolicy.AllowMode.CONTACTS || blockForeignNumbers
+    ): Boolean = mode == CallPolicy.AllowMode.CONTACTS ||
+        (mode != CallPolicy.AllowMode.NOBODY && blockForeignNumbers)
 
     fun shouldBlockForeignNumber(
         filteringNow: Boolean,
