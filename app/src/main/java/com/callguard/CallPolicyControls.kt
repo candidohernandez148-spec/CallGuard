@@ -118,6 +118,7 @@ internal fun CallPolicyControls(section: CallGuardSection) {
     var endMinute by remember { mutableIntStateOf(policy.scheduleEnd()) }
     val allowlist = remember { CallGuardPreferences(context) }
     var numberInput by remember { mutableStateOf("") }
+    var numberInputError by remember { mutableStateOf<String?>(null) }
     var savedNumbers by remember { mutableStateOf(allowlist.getAllowedNumbers()) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -162,17 +163,27 @@ PolicyGroup(title = "Quién puede llamarte", modifier = Modifier.fillMaxWidth())
                 ) {
                     OutlinedTextField(
                         value = numberInput,
-                        onValueChange = { numberInput = it },
+                        onValueChange = {
+                            numberInput = it
+                            numberInputError = null
+                        },
                         label = { Text("Número") },
                         modifier = Modifier.weight(1f),
                         singleLine = true,
+                        isError = numberInputError != null,
+                        supportingText = numberInputError?.let { message -> { Text(message) } },
                         shape = RoundedCornerShape(15.dp)
                     )
                     Button(
                         onClick = {
-                            if (allowlist.addAllowedNumber(numberInput)) {
+                            if (!PhoneNumbers.isValidPhoneNumber(numberInput, CountryCode.ownRegion(context))) {
+                                numberInputError = "Introduce un número de teléfono válido"
+                            } else if (allowlist.addAllowedNumber(numberInput)) {
                                 savedNumbers = allowlist.getAllowedNumbers()
                                 numberInput = ""
+                                numberInputError = null
+                            } else {
+                                numberInputError = "Este número ya está en tu lista"
                             }
                         },
                         enabled = numberInput.any(Char::isDigit)
