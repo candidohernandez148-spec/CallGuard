@@ -17,7 +17,7 @@ Supported categories: `SCAM`, `TELEMARKETING`, `ROBOCALL`, `OTHER`.
 No computer, terminal, Node.js, or Wrangler installation is required. The repository includes a manual deployment workflow at `.github/workflows/deploy-reputation-api.yml`.
 
 1. In the Cloudflare dashboard, open **Workers & Pages → D1 SQL Database** and create a database named `callguard-reputation`. Copy its database ID.
-2. In Cloudflare, create a Turnstile widget for the eventual app reporting flow. Keep its secret key private; the site key is public.
+2. In Cloudflare, create a Turnstile widget for the eventual app reporting flow. Configure its hostname to the exact HTTPS origin that will host the widget, and set the widget action to `community_report`. The native Android app will need to host the widget in a WebView; Turnstile does not run natively in Android.
 3. Create a Cloudflare API token with only the permissions needed to deploy Workers and manage D1 for this account. Do not use the Global API Key.
 4. In the GitHub repository, open **Settings → Secrets and variables → Actions**.
 5. Under **Variables**, add:
@@ -26,8 +26,10 @@ No computer, terminal, Node.js, or Wrangler installation is required. The reposi
 6. Under **Secrets**, add:
    - `CLOUDFLARE_API_TOKEN` = the scoped API token from step 3.
 7. Open the repository's **Actions** tab, choose **Deploy CallGuard reputation API**, press **Run workflow**, and confirm.
-8. After deployment, open the Worker `callguard-reputation-api` in Cloudflare, add `TURNSTILE_SECRET` under **Settings → Variables and Secrets** as an encrypted secret, and configure rate limiting for `POST /v1/reports`.
+8. After deployment, open the Worker `callguard-reputation-api` in Cloudflare, add `TURNSTILE_SECRET` under **Settings → Variables and Secrets** as an encrypted secret and add `TURNSTILE_EXPECTED_HOSTNAME` as a plain-text variable containing only the exact hostname configured in the widget (without scheme or path).
 9. Check the deployed `/healthz` endpoint. Do not enable report submission in the app until Turnstile and rate limiting are configured and the app has an explicit consent flow.
+
+The Worker also has a built-in approximate rate limit of five report attempts per minute per source IP at each Cloudflare location. The IP is used only as the rate-limit key; it is not inserted into D1 or written by application code. Mobile carrier NATs, workplaces, and shared Wi-Fi can cause multiple legitimate users to share one IP and therefore share this limit. Cloudflare's Workers Rate Limiting API is approximate and location-local, not a strict global quota.
 
 The workflow applies the checked-in D1 migration and deploys the Worker. It does not create your Cloudflare account, D1 database, Turnstile widget, API token, or GitHub secrets/variables. Those steps require you to use your own authenticated dashboards. Never send passwords, API tokens, Turnstile secrets, or account credentials in chat or commit them to Git.
 
@@ -37,7 +39,8 @@ The free plan is subject to Cloudflare's current quotas and terms; this reposito
 
 - The Worker application does not write contacts, call history, device identifiers, or IP addresses to its D1 reports table. Cloudflare may process technical request data under its own service terms.
 - A report intentionally transmits the selected phone number and category to Cloudflare after the user explicitly chooses to submit it. Do not submit reports silently.
-- Turnstile is required for each report. Configure Cloudflare rate limiting on the report route as an additional abuse control.
+- Turnstile is required for each report. The server validates token success, exact hostname, and the `community_report` action.
+- The report endpoint is rate-limited before Turnstile verification. The IP is used transiently as the limiter key and is not persisted by this Worker.
 - Reports are community assertions, not verified facts. Keep the minimum consensus threshold and never auto-block solely from this API.
 - Provide a clear in-app explanation and consent before any number is transmitted.
 - The Android app is not connected to this API yet. No INTERNET permission or network dependency has been added to the Android app in this change.
@@ -47,7 +50,7 @@ The free plan is subject to Cloudflare's current quotas and terms; this reposito
 ```sh
 npm install
 cp .dev.vars.example .dev.vars
-# Fill TURNSTILE_SECRET only if testing report submission
+# Fill TURNSTILE_SECRET and TURNSTILE_EXPECTED_HOSTNAME only if testing report submission
 npm run db:local
 npm test
 npm run typecheck
