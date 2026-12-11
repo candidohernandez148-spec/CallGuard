@@ -11,6 +11,14 @@ internal object CallDecision {
     ): Boolean = mode == CallPolicy.AllowMode.CONTACTS ||
         (mode != CallPolicy.AllowMode.NOBODY && blockForeignNumbers)
 
+    fun isWithinSchedule(minuteOfDay: Int, startMinute: Int, endMinute: Int): Boolean {
+        val minute = minuteOfDay.coerceIn(0, 1439)
+        val start = startMinute.coerceIn(0, 1439)
+        val end = endMinute.coerceIn(0, 1439)
+        if (start == end) return true
+        return if (start < end) minute in start until end else minute >= start || minute < end
+    }
+
     fun shouldBlockForeignNumber(
         filteringNow: Boolean,
         isForeign: Boolean,
