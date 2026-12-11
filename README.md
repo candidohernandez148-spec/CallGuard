@@ -9,7 +9,7 @@ CallGuard is an Android-native call identification and screening app built with 
 - Apply local allow modes, a saved-number allowlist, schedule and pause controls, repeat-caller and recent-callback exceptions, and optional international-number filtering.
 - Allow, reject, or silence screened incoming calls according to the active policy.
 - Display protection status, rules, and local activity in three sections: **Protección**, **Reglas**, and **Actividad**.
-- No account or advertising. The Android screening engine has no runtime Internet access and works locally; an optional, separately deployed community-reputation API is scaffolded under `server/` but is not connected to the app.
+- No account or advertising. Call screening, contact matching, allowlists, and local spam rules remain on-device. Optional community reputation lookups are available only after the user enables an explicit opt-in; they run after Android has received the call decision and never block calls.
 - SMS handling and WhatsApp-specific/third-party VoIP integration are not implemented. CallGuard does not claim to identify every call made by other apps.
 
 ## Technology and architecture
@@ -326,7 +326,7 @@ The manifest declares only:
 - `READ_CONTACTS`: optional. Requested only when the active policy needs contact matching or contact exceptions; also used for the contact count and resolving a caller's saved display name.
 - `POST_NOTIFICATIONS`: optional. Used for local filtered-call notifications on Android versions that require it.
 
-CallGuard does **not** declare `INTERNET`, SMS permissions, `READ_CALL_LOG`, Accessibility, or notification-listener permissions. It does not become the default dialer or default SMS app.
+CallGuard does **not** declare SMS permissions, `READ_CALL_LOG`, Accessibility, or notification-listener permissions. It does not become the default dialer or default SMS app.
 
 The user must grant CallGuard Android's **Call Screening** role for the core screening service to receive eligible calls. The app supports Android 10 (API 29) and later. Android may withhold restricted, unknown, unavailable, or payphone caller-ID calls from third-party screening services; CallGuard cannot guarantee handling calls the platform does not deliver.
 
@@ -390,4 +390,4 @@ The repository now includes a separately deployable Cloudflare Workers + D1 API 
 
 The API supports batched E.164 reputation lookups and Turnstile-verified user-submitted reports. A community signal requires at least three reports and 60% category agreement; unknown numbers are never labeled safe, and community data must not automatically block calls. The Worker does not store contacts, call histories, device identifiers, or IP addresses.
 
-**Android network integration is intentionally not enabled yet.** No Internet permission, automatic caller-number lookup, report upload, account, or cloud sync has been added. Connecting the app requires a visible opt-in/privacy explanation and a deliberate decision about which caller numbers may be sent to the service. See [server/README.md](server/README.md) for setup, deployment, privacy, and abuse-control instructions. Cloudflare resources must be created in the developer's own account; this repository does not provision a live server.
+**Android reputation lookup is optional and disabled by default.** The Protección screen includes an explicit opt-in. When enabled, after Android has already received the call-screening response, CallGuard may send only that incoming caller's canonical E.164 number to the API for an aggregated advisory lookup. The lookup has short timeouts, a six-hour same-number cache, and never affects allow/reject/silence decisions. Network failure is ignored. No contacts, call history, device identifiers, or outgoing numbers are uploaded. In-app report submission remains on the hosted Turnstile-verified web form; the Android app opens that form rather than bypassing its anti-abuse checks. See [server/README.md](server/README.md) for setup, deployment, privacy, and abuse-control instructions. Cloudflare resources must be created in the developer's own account; this repository does not provision a live server.
