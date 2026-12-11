@@ -113,9 +113,14 @@ async function handleReport(request: Request, env: Env): Promise<Response> {
     return json({ error: "Content-Type must be application/json." }, 415);
   }
 
+  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  if (contentLength > 4096) return json({ error: "Request body is too large." }, 413);
+
   let payload: { number?: unknown; category?: unknown; turnstileToken?: unknown };
   try {
-    payload = await request.json() as typeof payload;
+    const rawBody = await request.text();
+    if (rawBody.length > 4096) return json({ error: "Request body is too large." }, 413);
+    payload = JSON.parse(rawBody) as typeof payload;
   } catch {
     return json({ error: "Invalid JSON body." }, 400);
   }
@@ -137,6 +142,12 @@ async function handleReport(request: Request, env: Env): Promise<Response> {
 }
 
 export default {
+  async scheduled(_controller: ScheduledController, env: Env, context: ExecutionContext): Promise<void> {
+    context.waitUntil(
+      env.DB.prepare("DELETE FROM spam_reports WHERE created_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-180 days')").run(),
+    );
+  },
+
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/healthz") {
