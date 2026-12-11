@@ -2,6 +2,12 @@ name: Deploy CallGuard reputation API
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'server/**'
+      - '.github/workflows/deploy-reputation-api.yml'
 
 permissions:
   contents: read
