@@ -64,14 +64,14 @@ internal object ContactsRepository {
         }.onFailure { Log.w(TAG, "Unable to resolve caller display name", it) }.getOrNull()
     }
 
-    /** Counts phone entries without materializing the entire address book. */
-    fun getPhoneNumberCount(context: Context): Int = runCatching {
-        val projection = arrayOf(ContactsContract.CommonDataKinds.Phone.NUMBER)
+    /** Counts unique contacts with at least one phone number, without loading their details. */
+    fun getContactCount(context: Context): Int = runCatching {
+        val projection = arrayOf(ContactsContract.Contacts._ID)
         val cursor = context.contentResolver.query(
-            ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+            ContactsContract.Contacts.CONTENT_URI,
             projection,
-            null,
-            null,
+            "${ContactsContract.Contacts.HAS_PHONE_NUMBER} = ?",
+            arrayOf("1"),
             null
         ) ?: throw IllegalStateException("Contacts provider returned no count cursor")
         cursor.use { it.count }
