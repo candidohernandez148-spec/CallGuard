@@ -28,8 +28,9 @@ describe("E.164 validation", () => {
 
 describe("report categories", () => {
   it("accepts only the supported categories", () => {
-    expect(isSpamCategory("SCAM")).toBe(true);
-    expect(isSpamCategory("OTHER")).toBe(true);
+    for (const category of ["SCAM", "IMPERSONATION", "TELEMARKETING", "ROBOCALL", "DEBT_COLLECTION", "SURVEY", "SILENT_CALL", "HARASSMENT", "OTHER"]) {
+      expect(isSpamCategory(category)).toBe(true);
+    }
     expect(isSpamCategory("spam")).toBe(false);
     expect(isSpamCategory("UNKNOWN")).toBe(false);
   });
@@ -147,6 +148,18 @@ describe("community reputation thresholds", () => {
       report_count,
     }));
 
+  it("counts every expanded category without dropping report totals", () => {
+    const result = buildReputation("+14155552671", rows(
+      ["SCAM", 1], ["IMPERSONATION", 1], ["TELEMARKETING", 1],
+      ["ROBOCALL", 1], ["DEBT_COLLECTION", 1], ["SURVEY", 1],
+      ["SILENT_CALL", 1], ["HARASSMENT", 1], ["OTHER", 1],
+    ));
+    expect(result.reportCount).toBe(9);
+    expect(result.categories.IMPERSONATION).toBe(1);
+    expect(result.categories.HARASSMENT).toBe(1);
+    expect(result.signal).toBe("insufficient_consensus");
+  });
+
   it("never labels a number with fewer than three reports", () => {
     expect(buildReputation("+14155552671", rows(["SCAM", 2])).signal)
       .toBe("insufficient_consensus");
@@ -180,6 +193,9 @@ describe("Turnstile report page", () => {
     expect(html).toContain('id="consent" type="checkbox" required');
     expect(html).toContain('fetch("/v1/reports"');
     expect(html).toContain("turnstileToken");
+    expect(html).toContain('value="IMPERSONATION"');
+    expect(html).toContain('value="DEBT_COLLECTION"');
+    expect(html).toContain('value="HARASSMENT"');
     expect(html).not.toContain("TURNSTILE_SECRET");
   });
 
@@ -206,6 +222,8 @@ describe("private admin access", () => {
     const html = renderAdminPage("adminnonce");
     expect(html).toContain('name="robots" content="noindex,nofollow"');
     expect(html).toContain('/v1/admin/reports?');
+    expect(html).toContain("Acoso o amenazas");
+    expect(html).toContain("Suplantación de identidad");
     expect(html).toContain('Authorization:"Bearer "+secret');
     expect(html).not.toContain(token);
   });
