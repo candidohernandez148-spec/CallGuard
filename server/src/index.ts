@@ -117,7 +117,7 @@ async function fetchReports(){
   const data=await response.json();if(!response.ok)throw new Error(data.error||"No se pudo cargar el panel.");
   rows.replaceChildren();for(const item of data.numbers){const tr=document.createElement("tr");cell(tr,item.number);cell(tr,String(item.totalReports));const motives=Object.entries(item.categories).filter(([,count])=>count>0).map(([code,count])=>(categoryLabels[code]||code)+": "+count).join(" · ");cell(tr,motives||"Sin motivos");cell(tr,new Date(item.lastReportedAt).toLocaleString("es-MX",{timeZone:"UTC"})+" UTC");rows.appendChild(tr);}
   if(!data.numbers.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=4;td.className="muted";td.textContent="No hay números para este filtro.";tr.appendChild(td);rows.appendChild(tr);}
-  document.getElementById("total").textContent="Reportes encontrados: "+data.total;
+  document.getElementById("total").textContent="Números únicos: "+data.total;
   hasMore=data.hasMore;document.getElementById("prev").disabled=offset===0;document.getElementById("next").disabled=!hasMore;
   document.getElementById("page").textContent="Página "+(Math.floor(offset/50)+1);status.textContent="Datos cargados correctamente.";
  }catch(error){status.textContent=error instanceof Error?error.message:"Error al consultar.";if(error instanceof Error&&error.message.includes("No autorizado"))token.value="";}
@@ -454,7 +454,11 @@ async function handleReputation(url: URL, env: Env): Promise<Response> {
   const placeholders = numbers.map(() => "?").join(",");
   const result = await env.DB.prepare(
     `SELECT * FROM community_numbers WHERE phone_e164 IN (${placeholders})`,
-  ).bind(...numbers).all<ReputationRow>();
+  ).bind(...numbers).all<{
+      phone_e164: string; scam_count: number; impersonation_count: number;
+      telemarketing_count: number; robocall_count: number; debt_collection_count: number;
+      survey_count: number; silent_call_count: number; harassment_count: number; other_count: number;
+    }>();
 
   const grouped = new Map<string, ReputationRow[]>();
   const categoryColumns: [SpamCategory, string][] = [
