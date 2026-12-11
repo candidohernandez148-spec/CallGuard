@@ -9,7 +9,7 @@ internal object PhoneNumbers {
 
     fun isValidPhoneNumber(number: String, region: String? = null): Boolean {
         val raw = number.trim()
-        if (raw.isEmpty()) return false
+        if (!isPhoneText(raw)) return false
         val defaultRegion = normalizedRegion(region)
         return runCatching {
             val parsed = util.parse(raw, defaultRegion)
@@ -20,7 +20,7 @@ internal object PhoneNumbers {
     fun matches(first: String, second: String, region: String? = null): Boolean {
         val a = first.trim()
         val b = second.trim()
-        if (a.isEmpty() || b.isEmpty()) return false
+        if (!isPhoneText(a) || !isPhoneText(b)) return false
         val defaultRegion = normalizedRegion(region)
         return runCatching {
             val left = util.parse(a, defaultRegion)
@@ -36,6 +36,10 @@ internal object PhoneNumbers {
             }
         }.getOrDefault(false)
     }
+
+    private fun isPhoneText(value: String): Boolean =
+        value.isNotEmpty() && value.any(Char::isDigit) &&
+            value.all { it.isDigit() || it.isWhitespace() || it in "+-()./" }
 
     private fun normalizedRegion(region: String?): String =
         region?.trim()?.uppercase(Locale.ROOT)
