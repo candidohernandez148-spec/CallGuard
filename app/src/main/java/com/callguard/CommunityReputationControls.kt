@@ -77,14 +77,32 @@ internal fun CommunityReputationControls() {
             if (latest != null) {
                 val result = latest!!
                 val summary = when (result.signal) {
-                    "reported_spam" -> "Hay consenso comunitario: posible llamada no deseada"
-                    "insufficient_consensus" -> "Hay reportes, pero sin consenso suficiente"
+                    "reported_spam" -> "Coincidencia comunitaria"
+                    "insufficient_consensus" -> "Reportes recibidos, sin consenso suficiente"
                     else -> "Sin reportes comunitarios"
                 }
                 Text("Última consulta: $summary", fontWeight = FontWeight.SemiBold)
+                if (result.leadingCategory != null) {
+                    Text(
+                        "MOTIVO PRINCIPAL · ${communityCategoryLabel(result.leadingCategory)}",
+                        style = MaterialTheme.typography.labelMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
                 Text(
-                    "${result.number} · ${result.reportCount} reportes · ${result.leadingCategory ?: "Sin categoría predominante"}",
+                    "${result.number} · ${result.reportCount} ${if (result.reportCount == 1) "reporte" else "reportes"}",
                     style = MaterialTheme.typography.bodySmall
+                )
+                val warning = when (result.signal) {
+                    "reported_spam" -> "Advertencia: varios usuarios coinciden en que podría ser una llamada no deseada. Es una señal comunitaria, no una verificación del hecho."
+                    "insufficient_consensus" -> "Advertencia: existen reportes, pero no alcanzan el consenso requerido. No se debe tratar este número como spam confirmado."
+                    else -> "Sin datos comunitarios. Esto no significa que el número sea seguro."
+                }
+                Text(
+                    warning,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
                 )
                 Text(
                     "Consultado: ${DateFormat.getDateTimeInstance().format(Date(result.checkedAtMillis))}",
@@ -112,4 +130,17 @@ internal fun CommunityReputationControls() {
             )
         }
     }
+}
+
+private fun communityCategoryLabel(category: String): String = when (category) {
+    "SCAM" -> "Posible estafa o fraude"
+    "IMPERSONATION" -> "Suplantación de identidad"
+    "TELEMARKETING" -> "Ventas y publicidad"
+    "ROBOCALL" -> "Llamada automatizada"
+    "DEBT_COLLECTION" -> "Cobranza"
+    "SURVEY" -> "Encuestas y sondeos"
+    "SILENT_CALL" -> "Llamada silenciosa o abandonada"
+    "HARASSMENT" -> "Acoso o amenazas"
+    "OTHER" -> "Otro motivo no deseado"
+    else -> "Motivo no identificado"
 }
