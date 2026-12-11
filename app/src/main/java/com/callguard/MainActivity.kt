@@ -325,7 +325,7 @@ private fun CallGuardScreen(openActivityRequests: Int) {
                         ) {
                             Column(Modifier.weight(1f)) {
                                 Text(
-                                    contactNumberCount.toString(),
+                                    if (contactsPermissionGranted) contactNumberCount.toString() else "—",
                                     color = Color.White,
                                     fontSize = 18.sp,
                                     fontWeight = FontWeight.Bold
@@ -350,8 +350,12 @@ private fun CallGuardScreen(openActivityRequests: Int) {
                 CallPolicyControls(selectedSection)
 
                 // La recuperación de permisos permanece disponible en Protección.
+                val contactsPermissionRequired = CallDecision.requiresContactsPermission(
+                    policy.allowMode(),
+                    policy.blockForeignEnabled()
+                )
                 val showPermissionSetup = selectedSection == CallGuardSection.PROTECTION &&
-                    (!contactsPermissionGranted || !roleGranted)
+                    (!roleGranted || (!contactsPermissionGranted && contactsPermissionRequired))
 
                 if (showPermissionSetup) {
                     Text(
@@ -365,7 +369,7 @@ private fun CallGuardScreen(openActivityRequests: Int) {
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        if (!contactsPermissionGranted) {
+                        if (!contactsPermissionGranted && contactsPermissionRequired) {
                             Card(
                                 modifier = Modifier.weight(1f),
                                 shape = RoundedCornerShape(22.dp),
