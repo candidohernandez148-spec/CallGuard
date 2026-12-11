@@ -48,7 +48,7 @@ internal class CallPolicy(context: Context) {
     }
 
     fun pausedUntil() = prefs.getLong("paused_until", 0L)
-    fun isPaused() = pausedUntil() > System.currentTimeMillis()
+    fun isPaused() = CallDecision.isPauseActive(pausedUntil(), System.currentTimeMillis(), MAX_PAUSE_MS)
     fun pauseForMinutes(minutes: Int) {
         require(minutes == 30 || minutes == 60 || minutes == 120)
         prefs.edit().putLong("paused_until", System.currentTimeMillis() + minutes * 60_000L).apply()
@@ -175,7 +175,7 @@ internal class CallPolicy(context: Context) {
             encodeHistoryField(value)
         ).joinToString("|"))
         while (old.size > MAX_HISTORY) {
-            old.minByOrNull { it.substringAfter('|').substringBefore('|').toLongOrNull() ?: Long.MAX_VALUE }?.let(old::remove)
+            old.minByOrNull { CallDecision.blockedEntryTimestamp(it) ?: Long.MIN_VALUE }?.let(old::remove)
         }
         prefs.edit().putStringSet(KEY_BLOCKED_HISTORY, old).apply()
     }
@@ -218,6 +218,7 @@ internal class CallPolicy(context: Context) {
         const val KEY_CALL_HISTORY = "call_history"
         const val REPEAT_WINDOW_MS = 180_000L
         const val CALLBACK_WINDOW_MS = 7L * 24 * 60 * 60 * 1000
+        const val MAX_PAUSE_MS = 120L * 60_000L
         const val MAX_RECENT_BLOCKED = 100
         const val MAX_OUTGOING = 50
         const val MAX_HISTORY = 100
