@@ -79,6 +79,7 @@ internal class CallPolicy(context: Context) {
 
     /** A repeat caller gets through on the second attempt within three minutes. */
     fun isRepeated(number: String): Boolean {
+        synchronized(storageLock) {
         if (!repeatedAllowed()) return false
         val now = System.currentTimeMillis()
         val entries = prefs.getStringSet(KEY_RECENT_BLOCKED, emptySet()).orEmpty()
@@ -98,10 +99,12 @@ internal class CallPolicy(context: Context) {
         }
         prefs.edit().putStringSet(KEY_RECENT_BLOCKED, updated).apply()
         return false
+            }
     }
 
     /** Remember numbers dialed by the user for seven days; outgoing call details are supplied by Telecom. */
     fun rememberOutgoing(number: String) {
+        synchronized(storageLock) {
         if (!recentCallbacksAllowed()) return
         val now = System.currentTimeMillis()
         val entries = prefs.getStringSet(KEY_OUTGOING, emptySet()).orEmpty()
@@ -115,15 +118,18 @@ internal class CallPolicy(context: Context) {
             updated.minByOrNull { it.substringAfterLast('|').toLongOrNull() ?: Long.MIN_VALUE }?.let(updated::remove)
         }
         prefs.edit().putStringSet(KEY_OUTGOING, updated).apply()
+            }
     }
 
     fun wasRecentlyCalled(number: String): Boolean {
+        synchronized(storageLock) {
         if (!recentCallbacksAllowed()) return false
         return prefs.getStringSet(KEY_OUTGOING, emptySet()).orEmpty().any { entry ->
             val split = entry.indexOf('|')
             split > 0 && entry.substringAfterLast('|').toLongOrNull()?.let { CallDecision.isTimestampWithinWindow(it, System.currentTimeMillis(), CALLBACK_WINDOW_MS) } == true &&
                 PhoneNumbers.matches(entry.substring(0, split), number, ownRegion)
         }
+            }
     }
 
     /** Store a normal incoming or outgoing call without changing the screening decision. */
@@ -134,6 +140,7 @@ internal class CallPolicy(context: Context) {
         direction: CallHistoryDirection,
         outcome: CallHistoryOutcome
     ) {
+        synchronized(storageLock) {
         val value = number?.takeIf { it.isNotBlank() } ?: "Número privado"
         val name = displayName?.trim()?.takeIf { it.isNotEmpty() && it != value }.orEmpty()
         val entries = prefs.getStringSet(KEY_CALL_HISTORY, emptySet()).orEmpty().toMutableSet()
@@ -146,11 +153,14 @@ internal class CallPolicy(context: Context) {
                 ?.let(entries::remove)
         }
         prefs.edit().putStringSet(KEY_CALL_HISTORY, entries).apply()
+            }
     }
 
     fun callHistory(): List<CallHistoryEntry> =
         prefs.getStringSet(KEY_CALL_HISTORY, emptySet()).orEmpty().mapNotNull(::parseCallHistoryEntry)
-            .sortedByDescending { it.timestamp }
+            .sortedByDescending {
+        synchronized(storageLock) { it.timestamp         }
+    }
 
     private fun parseCallHistoryEntry(entry: String): CallHistoryEntry? {
         val parts = entry.split('|')
@@ -164,6 +174,7 @@ internal class CallPolicy(context: Context) {
     }
 
     fun addBlocked(number: String?, silenced: Boolean = false, displayName: String? = null) {
+        synchronized(storageLock) {
         val value = number?.takeIf { it.isNotBlank() } ?: "Número privado"
         val name = displayName?.trim()?.takeIf { it.isNotEmpty() && it != value }.orEmpty()
         val old = prefs.getStringSet(KEY_BLOCKED_HISTORY, emptySet()).orEmpty().toMutableSet()
@@ -178,11 +189,14 @@ internal class CallPolicy(context: Context) {
             old.minByOrNull { CallDecision.blockedEntryTimestamp(it) ?: Long.MIN_VALUE }?.let(old::remove)
         }
         prefs.edit().putStringSet(KEY_BLOCKED_HISTORY, old).apply()
+            }
     }
 
     fun blockedHistory(): List<BlockedCallEntry> =
         prefs.getStringSet(KEY_BLOCKED_HISTORY, emptySet()).orEmpty().mapNotNull(::parseHistoryEntry)
-            .sortedByDescending { it.timestamp }
+            .sortedByDescending {
+        synchronized(storageLock) { it.timestamp         }
+    }
 
     private fun parseHistoryEntry(entry: String): BlockedCallEntry? {
         val parts = entry.split('|')
@@ -212,6 +226,7 @@ internal class CallPolicy(context: Context) {
     }.getOrDefault("")
 
     private companion object {
+        val storageLock = Any()
         const val KEY_RECENT_BLOCKED = "recent_blocked"
         const val KEY_OUTGOING = "outgoing_numbers"
         const val KEY_BLOCKED_HISTORY = "blocked_history"
