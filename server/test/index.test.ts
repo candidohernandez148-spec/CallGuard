@@ -10,6 +10,7 @@ import {
   renderReportPage,
   renderAdminPage,
   isAuthorizedAdmin,
+  validateExternalImportPayload,
   verifyTurnstile,
   type ReputationRow,
 } from "../src/index";
@@ -264,5 +265,26 @@ describe("private admin access", () => {
     expect(html).toContain("Suplantación de identidad");
     expect(html).toContain('Authorization:"Bearer "+secret');
     expect(html).not.toContain(token);
+  });
+});
+
+describe("authorized external signal imports", () => {
+  const base = {
+    sourceId: "mx-authorized-source",
+    sourceName: "Official source",
+    sourceUrl: "https://example.gov.mx/data",
+    reuseBasis: "Written permission to reuse this dataset",
+    records: [{ number: "55 9973 5011", country: "MX", category: "SCAM", signalType: "official_warning" }],
+  };
+  it("normalizes international phone numbers and requires source reuse basis", () => {
+    const result = validateExternalImportPayload(base);
+    expect(result?.records[0].number).toBe("+525599735011");
+    expect(result?.sourceId).toBe("mx-authorized-source");
+    expect(validateExternalImportPayload({ ...base, reuseBasis: "unknown" })).toBe(null);
+  });
+  it("rejects insecure source URLs, invalid categories, and oversized imports", () => {
+    expect(validateExternalImportPayload({ ...base, sourceUrl: "http://example.gov.mx" })).toBe(null);
+    expect(validateExternalImportPayload({ ...base, records: [{ ...base.records[0], category: "UNKNOWN" }] })).toBe(null);
+    expect(validateExternalImportPayload({ ...base, records: Array(501).fill(base.records[0]) })).toBe(null);
   });
 });
