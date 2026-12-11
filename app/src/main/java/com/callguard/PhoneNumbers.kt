@@ -22,7 +22,7 @@ internal object PhoneNumbers {
         val b = second.trim()
         if (!isPhoneText(a) || !isPhoneText(b)) return false
         val defaultRegion = normalizedRegion(region)
-        return runCatching {
+        return try {
             val left = util.parse(a, defaultRegion)
             val right = util.parse(b, defaultRegion)
             if (!util.isValidNumber(left) || !util.isValidNumber(right)) {
@@ -34,7 +34,12 @@ internal object PhoneNumbers {
                     else -> false
                 }
             }
-        }.getOrDefault(false)
+        } catch (_: Exception) {
+            // With no region, two identical complete national numbers can still be compared
+            // exactly. Never use suffix matching or accept alphabetic/malformed text.
+            val leftDigits = a.filter(Char::isDigit)
+            leftDigits.length >= 7 && leftDigits == b.filter(Char::isDigit)
+        }
     }
 
     private fun isPhoneText(value: String): Boolean =
