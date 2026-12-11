@@ -506,7 +506,7 @@ async function readLimitedTextBody(request: Request, maxBytes: number): Promise<
     offset += chunk.byteLength;
   }
   try {
-    return { ok: true, text: new TextDecoder("utf-8", { fatal: true }).decode(bytes) };
+    return { ok: true, text: new TextDecoder("utf-8", { fatal: true, ignoreBOM: false }).decode(bytes) };
   } catch {
     return { ok: false, reason: "invalid_encoding" };
   }
