@@ -110,13 +110,13 @@ table{width:100%;border-collapse:collapse;margin-top:14px}th,td{text-align:left;
 th{color:#bdc9d8}td{overflow-wrap:anywhere}.muted{color:#9eacc0}.status{min-height:1.5em;color:#bdc9d8}
 @media(max-width:650px){body{padding:12px}.panel{overflow-x:auto}table{min-width:570px}}
 </style></head><body><main>
-<header><h1>CallGuard · Reportes comunitarios</h1><p>Panel privado. Los números solo se muestran después de autenticarte. No compartas el token de administración.</p>
+<header><h1>CallGuard · Reportes comunitarios</h1><p>Panel privado. Los números solo se muestran después de autenticarte. No compartas el token de administración. Los conteos reflejan envíos, no personas únicas; pueden existir reportes repetidos o coordinados.</p>
 <div class="controls"><input id="token" type="password" autocomplete="off" placeholder="Token de administración" aria-label="Token de administración"><button id="load">Acceder y cargar</button></div>
 <p id="status" class="status" role="status" aria-live="polite"></p></header>
 <section class="panel"><div class="controls"><strong id="total">Reportes recientes</strong><select id="category" aria-label="Filtrar por categoría"><option value="">Todas las categorías</option><option value="SCAM">Posible estafa o fraude</option><option value="IMPERSONATION">Suplantación de identidad</option><option value="TELEMARKETING">Ventas y publicidad</option><option value="ROBOCALL">Llamada automatizada</option><option value="DEBT_COLLECTION">Cobranza</option><option value="SURVEY">Encuestas y sondeos</option><option value="SILENT_CALL">Llamada silenciosa o abandonada</option><option value="HARASSMENT">Acoso o amenazas</option><option value="OTHER">Otro motivo no deseado</option></select><button id="refresh">Actualizar</button></div>
 <table><thead><tr><th>Número</th><th>Total de reportes</th><th>Motivos y conteos</th><th>Último reporte (UTC)</th></tr></thead><tbody id="rows"><tr><td colspan="4" class="muted">Autentícate para consultar los números.</td></tr></tbody></table>
 <div class="controls" style="justify-content:space-between;margin-top:14px"><button id="prev" disabled>Anterior</button><span id="page" class="muted">Página 1</span><button id="next" disabled>Siguiente</button></div></section>
-<p class="muted">Cada número aparece una sola vez. Los conteos por motivo pueden variar y se conservan permanentemente. Los reportes son aportaciones comunitarias, no hechos verificados.</p>
+<p class="muted">Cada número aparece una sola vez. Los conteos por motivo pueden variar y se conservan permanentemente. Los reportes son aportaciones comunitarias, no hechos verificados. El conteo representa envíos recibidos, no personas únicas; no demuestra que cada reporte provenga de un usuario diferente.</p>
 </main><script nonce="${safeNonce}">
 const token=document.getElementById("token"),status=document.getElementById("status"),rows=document.getElementById("rows");
 const category=document.getElementById("category"),load=document.getElementById("load");
@@ -354,7 +354,7 @@ export function renderReportPage(sitekey: string, nonce: string): string {
 <main>
   <h1>Reportar un número</h1>
   <p>Ayuda a la comunidad a identificar posibles llamadas no deseadas. Comparte únicamente un número que hayas recibido y una categoría que describa tu experiencia.</p>
-  <p class="notice">El reporte es una señal comunitaria, no una verificación de fraude. No bloqueará llamadas automáticamente. No envíes nombres, contactos ni información personal adicional.</p>
+  <p class="notice">El reporte es una señal comunitaria, no una verificación de fraude. El conteo refleja envíos, no personas únicas, y puede incluir reportes repetidos. No bloqueará llamadas automáticamente. No envíes nombres, contactos ni información personal adicional.</p>
   <form id="report-form">
     <label for="phone">País y número telefónico</label>
     <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="55 9973 5011" required aria-describedby="phone-help">
