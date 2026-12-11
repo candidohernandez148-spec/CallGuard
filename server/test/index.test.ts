@@ -112,7 +112,7 @@ describe("Turnstile report page", () => {
   it("escapes the public sitekey before inserting it into HTML", () => {
     const html = renderReportPage("0x4AAAAAAExamplePublicSitekey123", "nonce123");
     expect(html).toContain('const sitekey = "0x4AAAAAAExamplePublicSitekey123"');
-    expect(html).toContain(String.raw`/^\\+[1-9]\\d{7,14}$/`);
+    expect(html).toContain(String.raw`/^\+[1-9]\d{7,14}$/`);
     expect(html).not.toContain("<script>alert");
   });
 });
