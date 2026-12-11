@@ -1,3 +1,5 @@
+import { parsePhoneNumberFromString } from "libphonenumber-js";
+
 export type SpamCategory = "SCAM" | "IMPERSONATION" | "TELEMARKETING" | "ROBOCALL" | "DEBT_COLLECTION" | "SURVEY" | "SILENT_CALL" | "HARASSMENT" | "OTHER";
 
 export interface Env {
@@ -17,6 +19,19 @@ const TURNSTILE_REPORT_ACTION = "community_report";
 
 export function isE164(value: unknown): value is string {
   return typeof value === "string" && /^\+[1-9]\d{7,14}$/.test(value);
+}
+
+export function normalizeCommunityPhoneNumber(value: unknown, country: unknown): string | null {
+  if (typeof value !== "string" || value.trim().length === 0 || value.length > 64) return null;
+  const region = typeof country === "string" && /^[A-Za-z]{2}$/.test(country)
+    ? country.toUpperCase()
+    : undefined;
+  try {
+    const parsed = parsePhoneNumberFromString(value.trim(), region);
+    return parsed?.isValid() ? parsed.number : null;
+  } catch {
+    return null;
+  }
 }
 
 export function isSpamCategory(value: unknown): value is SpamCategory {
@@ -263,6 +278,7 @@ export function renderReportPage(sitekey: string, nonce: string): string {
   <meta name="robots" content="noindex,nofollow">
   <meta name="theme-color" content="#101827">
   <title>Reportar número · CallGuard</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/intl-tel-input@29.5.12/dist/css/intlTelInput.min.css">
   <style>
     :root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#101827;color:#edf2f7}
     *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px}
@@ -270,6 +286,7 @@ export function renderReportPage(sitekey: string, nonce: string): string {
     h1{font-size:1.6rem;margin:0 0 8px}p{color:#bdc9d8;line-height:1.55}
     label{display:block;margin:18px 0 7px;font-weight:600}
     input,select{width:100%;padding:13px;border:1px solid #52627a;border-radius:10px;background:#0f1929;color:#fff;font:inherit}
+    .iti{width:100%;margin-bottom:4px}.iti input{width:100%;padding-top:13px;padding-bottom:13px}.iti__country-list{color:#172235}
     .consent{display:flex;gap:10px;align-items:flex-start;font-weight:400;line-height:1.45}
     .consent input{width:auto;margin-top:4px}.cf-turnstile{margin:20px 0}
     button{width:100%;padding:14px;border:0;border-radius:11px;background:#d8e5f7;color:#142033;font:700 1rem system-ui;cursor:pointer}
@@ -284,8 +301,9 @@ export function renderReportPage(sitekey: string, nonce: string): string {
   <p>Ayuda a la comunidad a identificar posibles llamadas no deseadas. Comparte únicamente un número que hayas recibido y una categoría que describa tu experiencia.</p>
   <p class="notice">El reporte es una señal comunitaria, no una verificación de fraude. No bloqueará llamadas automáticamente. No envíes nombres, contactos ni información personal adicional.</p>
   <form id="report-form">
-    <label for="phone">Número internacional (formato E.164)</label>
-    <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="+5215512345678" maxlength="16" required>
+    <label for="phone">País y número telefónico</label>
+    <input id="phone" name="phone" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="55 9973 5011" required aria-describedby="phone-help">
+    <small id="phone-help">Elige el país, escribe el número como lo conoces y CallGuard lo normalizará automáticamente.</small>
     <label for="category">Motivo del reporte</label>
     <select id="category" name="category" required>
       <option value="SCAM">Posible estafa o fraude</option>
@@ -310,12 +328,37 @@ export function renderReportPage(sitekey: string, nonce: string): string {
 </main>
 <script nonce="${safeNonce}">
   let turnstileToken = "";
+  let phoneInput = null;
+  let phoneReady = false;
   let turnstileWidgetId = null;
   const sitekey = "${safeSitekey}";
   const form = document.getElementById("report-form");
   const submit = document.getElementById("submit");
   const status = document.getElementById("status");
   const consent = document.getElementById("consent");
+  const phoneElement = document.getElementById("phone");
+  const phoneLibraryScript = document.createElement("script");
+  phoneLibraryScript.src = "https://cdn.jsdelivr.net/npm/intl-tel-input@29.5.12/dist/js/intlTelInput.min.js";
+  phoneLibraryScript.async = true;
+  phoneLibraryScript.onload = () => {
+    phoneInput = window.intlTelInput(phoneElement, {
+      initialCountry: "mx",
+      countryOrder: ["mx", "us", "ca"],
+      separateDialCode: true,
+      nationalMode: false,
+      formatAsYouType: true,
+      countrySelectorMode: "AUTO",
+      loadUtils: () => import("https://cdn.jsdelivr.net/npm/intl-tel-input@29.5.12/dist/js/utils.js")
+    });
+    phoneInput.promise.then(() => { phoneReady = true; }).catch(() => {
+      status.textContent = "No se pudo cargar la validación telefónica. Recarga el formulario e inténtalo de nuevo.";
+    });
+  };
+  phoneLibraryScript.onerror = () => {
+    status.textContent = "No se pudo cargar el selector internacional de países. Comprueba tu conexión y recarga.";
+  };
+  phoneLibraryScript.nonce = "\${safeNonce}";
+  document.head.appendChild(phoneLibraryScript);
   window.onTurnstileSuccess = token => { turnstileToken = token; updateSubmit(); };
   window.onTurnstileExpired = () => { turnstileToken = ""; updateSubmit(); };
   window.onTurnstileApiReady = () => {
@@ -334,20 +377,23 @@ export function renderReportPage(sitekey: string, nonce: string): string {
   consent.addEventListener("change", updateSubmit);
   form.addEventListener("submit", async event => {
     event.preventDefault();
-    const number = document.getElementById("phone").value.trim();
     const category = document.getElementById("category").value;
-    if (!/^\\+[1-9]\\d{7,14}$/.test(number)) {
-      status.textContent = "Escribe el número completo en formato internacional, por ejemplo +5215512345678.";
+    if (!phoneReady || !phoneInput) { status.textContent = "Espera a que termine de cargar la validación telefónica."; return; }
+    if (!phoneInput.isValidNumber()) {
+      status.textContent = "El número no parece válido para el país seleccionado. Revisa el prefijo y los dígitos.";
+      phoneElement.focus();
       return;
     }
+    const number = phoneInput.getNumber();
+    const country = phoneInput.getSelectedCountryData().iso2;
     if (!consent.checked || !turnstileToken) { status.textContent = "Acepta el envío y completa la verificación."; return; }
     submit.disabled = true; status.textContent = "Enviando reporte…";
     try {
-      const response = await fetch("/v1/reports", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ number, category, turnstileToken }) });
+      const response = await fetch("/v1/reports", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ number, country, category, turnstileToken }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "No se pudo enviar el reporte.");
       status.textContent = "Reporte recibido. Gracias por ayudar a la comunidad.";
-      form.reset(); turnstileToken = "";
+      form.reset(); phoneInput.setCountry("mx"); phoneInput.setNumber(""); turnstileToken = "";
       if (window.turnstile && turnstileWidgetId !== null) window.turnstile.reset(turnstileWidgetId);
     } catch (error) {
       status.textContent = error instanceof Error ? error.message : "Error temporal. Inténtalo más tarde.";
@@ -384,7 +430,7 @@ function reportPage(sitekey: unknown): Response {
       "x-content-type-options": "nosniff",
       "referrer-policy": "no-referrer",
       "x-frame-options": "DENY",
-      "content-security-policy": `default-src 'none'; script-src 'nonce-${nonce}' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com; style-src 'unsafe-inline'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`,
+      "content-security-policy": `default-src 'none'; script-src 'nonce-${nonce}' https://challenges.cloudflare.com https://cdn.jsdelivr.net; frame-src https://challenges.cloudflare.com; connect-src 'self' https://challenges.cloudflare.com https://cdn.jsdelivr.net; img-src data: blob: https://cdn.jsdelivr.net; font-src https://cdn.jsdelivr.net; style-src 'unsafe-inline' https://cdn.jsdelivr.net; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`,
     },
   });
 }
@@ -495,7 +541,7 @@ async function handleReport(request: Request, env: Env): Promise<Response> {
   const contentLength = Number(request.headers.get("content-length") ?? "0");
   if (contentLength > 4096) return json({ error: "Request body is too large." }, 413);
 
-  let payload: { number?: unknown; category?: unknown; turnstileToken?: unknown };
+  let payload: { number?: unknown; country?: unknown; category?: unknown; turnstileToken?: unknown };
   try {
     const rawBody = await request.text();
     if (rawBody.length > 4096) return json({ error: "Request body is too large." }, 413);
@@ -504,7 +550,8 @@ async function handleReport(request: Request, env: Env): Promise<Response> {
     return json({ error: "Invalid JSON body." }, 400);
   }
 
-  if (!isE164(payload.number) || !isSpamCategory(payload.category) ||
+  const normalizedNumber = normalizeCommunityPhoneNumber(payload.number, payload.country);
+  if (!normalizedNumber || !isSpamCategory(payload.category) ||
       typeof payload.turnstileToken !== "string" || payload.turnstileToken.length < 10 ||
       payload.turnstileToken.length > 2048) {
     return json({ error: "A valid E.164 number, category and verification token are required." }, 400);
@@ -538,7 +585,7 @@ async function handleReport(request: Request, env: Env): Promise<Response> {
        total_reports = total_reports + 1,
        ${categoryColumn} = ${categoryColumn} + 1,
        last_reported_at = excluded.last_reported_at`,
-  ).bind(payload.number, now, now).run();
+  ).bind(normalizedNumber, now, now).run();
 
   return json({ accepted: true, message: "Report received for community review." }, 202);
 }
