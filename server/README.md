@@ -61,3 +61,13 @@ npm run dev
 ```
 
 D1 schema is versioned in `migrations/`. Apply migration `0003_unique_permanent_numbers.sql` to consolidate existing submissions; it preserves total and category counts before removing the old per-submission table. The Worker no longer runs scheduled data cleanup. Never put secrets in `wrangler.toml`, source code, or Git.
+
+
+## Authorized external signal imports
+
+- `POST /v1/admin/import` is a private, administrator-authenticated JSON import endpoint. It accepts 1–500 records per request and requires `Authorization: Bearer <ADMIN_API_TOKEN>`.
+- Each import must declare a stable `sourceId`, human-readable `sourceName`, HTTPS `sourceUrl`, and a `reuseBasis` describing the explicit license, written authorization, or applicable public reuse terms. Each record contains `number`, `country`, `category`, and `signalType` (`reported_spam`, `do_not_call`, or `official_warning`).
+- Numbers are validated and normalized server-side to E.164. Duplicate imports from the same source for the same number and category update the existing signal instead of creating duplicates.
+- External signals are stored in `external_signals`, not `community_numbers`. They are returned separately as `externalSignals` in reputation lookups and never increase community report counts or satisfy the community consensus threshold.
+- Do not import Truecaller data, CONDUSEF records, REPEP lists, SESNSP records, or third-party directories unless CallGuard has documented permission and a technically authorized data-access method. REPEP is a do-not-call/marketing suppression list, not a spam/fraud list; represent it only as `do_not_call` when the data has been lawfully obtained for an appropriate purpose. Do not use it to label a number as fraudulent or automatically block it.
+- The endpoint is an ingestion mechanism, not a data source. No external phone records are bundled or imported by this change.
