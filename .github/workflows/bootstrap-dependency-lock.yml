@@ -38,9 +38,20 @@ jobs:
         working-directory: server
         run: |
           rm -rf node_modules package-lock.json
-          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm config get omit
+          npm install --include=dev --ignore-scripts --no-audit --no-fund
+          echo "Resolved dependency tree before clean install:"
+          npm ls @types/node undici-types --all || true
+          echo "Lockfile dependency entries:"
+          node --input-type=module -e '
+            import fs from "node:fs";
+            const lock = JSON.parse(fs.readFileSync("package-lock.json", "utf8"));
+            for (const name of ["node_modules/@types/node", "node_modules/undici-types"]) {
+              console.log(name, JSON.stringify(lock.packages?.[name] ?? null));
+            }
+          '
           npm audit
-          npm ci
+          npm ci --include=dev
           npm test
           npm run typecheck
 
