@@ -2,8 +2,12 @@ package com.callguard
 
 /** Pure allow/deny decision and policy predicates for local call screening. */
 internal object CallDecision {
-    fun isTimestampWithinWindow(timestamp: Long, now: Long, windowMs: Long): Boolean =
-        windowMs >= 0L && timestamp >= now - windowMs && timestamp <= now
+    fun isTimestampWithinWindow(timestamp: Long, now: Long, windowMs: Long): Boolean {
+        if (windowMs < 0L || timestamp > now) return false
+        // Avoid overflow when preferences contain corrupt/extreme timestamps.
+        val age = runCatching { Math.subtractExact(now, timestamp) }.getOrNull() ?: return false
+        return age in 0L..windowMs
+    }
 
     fun requiresContactsPermission(
         mode: CallPolicy.AllowMode,
