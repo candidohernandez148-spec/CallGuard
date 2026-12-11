@@ -1,6 +1,8 @@
 package com.callguard
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -35,6 +37,30 @@ class PhoneNumbersTest {
         assertFalse(PhoneNumbers.isValidPhoneNumber("private-1234567", "MX"))
         assertFalse(PhoneNumbers.isValidPhoneNumber("123", "MX"))
         assertTrue(PhoneNumbers.isValidPhoneNumber("+52 998 123 4567", "MX"))
+    }
+
+    @Test fun savedNumbersAreCanonicalizedToE164() {
+        assertEquals("+529981234567", PhoneNumbers.toE164("998 123 4567", "MX"))
+        assertEquals("+529981234567", PhoneNumbers.toE164("+52 (998) 123-4567", "MX"))
+        assertEquals("+529981234567", PhoneNumbers.toE164("+52 998 123 4567", null))
+    }
+
+    @Test fun toE164RejectsInvalidAndMalformedText() {
+        assertNull(PhoneNumbers.toE164("123", "MX"))
+        assertNull(PhoneNumbers.toE164("private-1234567", "MX"))
+        assertNull(PhoneNumbers.toE164("", "MX"))
+        assertNull(PhoneNumbers.toE164("998 123 4567", null)) // national format needs a region
+    }
+
+    @Test fun canonicalFormKeepsItsMeaningWhenTheRegionChanges() {
+        val stored = PhoneNumbers.toE164("998 123 4567", "MX")!!
+        assertTrue(PhoneNumbers.matches("+52 998 123 4567", stored, "US"))
+        assertTrue(PhoneNumbers.matches("+52 998 123 4567", stored, null))
+    }
+
+    @Test fun displayFormatFallsBackToStoredTextForLegacyEntries() {
+        assertEquals("+52 998 123 4567", PhoneNumbers.displayFormat("+529981234567"))
+        assertEquals("998 123 4567", PhoneNumbers.displayFormat("998 123 4567"))
     }
 
     @Test fun blankNumbersNeverMatch() {
