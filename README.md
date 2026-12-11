@@ -274,7 +274,7 @@ These events only mean Android delivered call details to CallGuard. They do **no
 - **Mi lista:** allow numbers explicitly saved in CallGuard's allowlist, plus enabled exceptions. Contact membership alone does not grant access in this mode.
 - **Nadie:** reject numbered incoming calls while protection is active; the mode intentionally overrides repeat-caller and recent-callback exceptions.
 
-The allowlist is managed in the app and stored locally. Number comparison is strict: CallGuard does not match two numbers merely because their last seven digits are equal.
+The allowlist is managed in the app and stored locally. Only valid phone numbers are accepted; malformed text is rejected. Number comparison is strict: CallGuard does not match two numbers merely because their last seven digits are equal. The Rust fast path accepts exact full-digit matches with ordinary phone formatting, while Kotlin/libphonenumber handles valid regional equivalents.
 
 ### Master protection, schedule, and pause
 
@@ -298,7 +298,7 @@ The allowlist is managed in the app and stored locally. Number comparison is str
 - Entries show the available contact display name, phone number, direction, event label, and timestamp. If Android supplies no caller number, the entry uses **Número privado**.
 - The event labels describe detection or the screening action. They do not imply that an incoming or outgoing call was answered, connected, missed, or completed.
 - The filtered-call history stores up to 100 rejected or silenced calls and preserves older-format entries when reading history.
-- The notification opens the app's filtered-call history.
+- Selecting the blocked-call notification opens the **Actividad** section, where blocked, silenced, and other detected call events appear together.
 - History and preferences are stored on-device; they are not uploaded.
 
 ## Android permissions and platform limits
