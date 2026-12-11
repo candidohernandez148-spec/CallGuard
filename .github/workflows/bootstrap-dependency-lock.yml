@@ -35,6 +35,7 @@ jobs:
           npm --version
 
       - name: Generate and verify dependency lock
+        # Explicit @types/node pin avoids invalid legacy 18.x peer resolution.
         working-directory: server
         run: |
           rm -rf node_modules package-lock.json
