@@ -1,8 +1,6 @@
 package com.callguard
 
 /** How a number entered the user's private spam list. */
-internal enum class SpamReportSource { MANUAL, HISTORY }
-
 /** Pure versioned storage codec so corrupt and legacy records can be tested without Android. */
 internal object SpamNumberRecordCodec {
     fun encode(entry: ReportedSpamNumber): String =
