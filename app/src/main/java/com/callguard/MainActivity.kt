@@ -430,7 +430,7 @@ private fun CallGuardScreen(openActivityRequests: Int) {
                 }
 
                 Text(
-                    "PRIVACIDAD  ·  Todo permanece en tu teléfono",
+                    "PRIVACIDAD  ·  Tus datos locales permanecen en tu teléfono",
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                     fontSize = 11.sp
                 )
