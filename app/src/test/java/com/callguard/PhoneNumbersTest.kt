@@ -26,6 +26,11 @@ class PhoneNumbersTest {
         assertFalse(PhoneNumbers.matches("abc1234567890", "1234567890", "MX"))
     }
 
+    @Test fun exactFullNationalDigitsCanMatchWhenRegionIsUnavailable() {
+        assertTrue(PhoneNumbers.matches("9981234567", "998-123-4567"))
+        assertFalse(PhoneNumbers.matches("123456", "123456"))
+    }
+
     @Test fun alphabeticAndShortValuesAreNotValidPhoneNumbers() {
         assertFalse(PhoneNumbers.isValidPhoneNumber("private-1234567", "MX"))
         assertFalse(PhoneNumbers.isValidPhoneNumber("123", "MX"))
