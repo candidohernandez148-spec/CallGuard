@@ -4,20 +4,35 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Silver shield silhouette -->
+
+    <!-- Metallic shield, centered in the adaptive-icon safe area. -->
     <path
-        android:fillColor="#EAF4FF"
-        android:pathData="M54,12 L88,25 L88,49 C88,70 75,87 54,99 C33,87 20,70 20,49 L20,25 Z" />
-    <!-- Deep navy inset -->
+        android:fillColor="#DDEBFF"
+        android:pathData="M54,15 L85,27 L85,48 C85,68 73,83 54,94 C35,83 23,68 23,48 L23,27 Z" />
     <path
         android:fillColor="#071A38"
-        android:pathData="M54,18 L82,29 L82,49 C82,67 71,81 54,92 C37,81 26,67 26,49 L26,29 Z" />
-    <!-- Protected call handset -->
+        android:pathData="M54,21 L79,31 L79,48 C79,64 69,77 54,86 C39,77 29,64 29,48 L29,31 Z" />
+
+    <!-- Subtle blue glass highlight on the shield's upper edge. -->
     <path
-        android:fillColor="#EAF4FF"
-        android:pathData="M39.2,38.1 C37.5,39.8 37.1,42.4 38.1,45.1 C42.4,56.8 51.2,65.6 62.9,69.9 C65.6,70.9 68.2,70.5 69.9,68.8 L75.1,63.6 C76.2,62.5 76.1,60.7 74.9,59.7 L67.7,53.9 C66.6,53 65,53.1 64,54.1 L60.8,57.3 C55.7,55.1 51.9,51.3 49.7,46.2 L52.9,43 C53.9,42 54,40.4 53.1,39.3 L47.3,32.1 C46.3,30.9 44.5,30.8 43.4,31.9 Z" />
-    <!-- Cyan verification tick -->
+        android:fillColor="#174A86"
+        android:pathData="M54,21 L79,31 L79,37 L54,27 L29,37 L29,31 Z" />
+
+    <!-- White handset: unmistakable call symbol. -->
     <path
-        android:fillColor="#19D8E8"
-        android:pathData="M57.2,42.9 L62.2,47.9 L73.5,36.6 L78.2,41.3 L62.2,57.3 L52.5,47.6 Z" />
+        android:fillColor="#F7FBFF"
+        android:pathData="M39.2,36.8 C37.4,38.6 37.1,41.3 38.2,44.1 C42.5,55.8 51.2,64.5 62.9,68.8 C65.7,69.9 68.4,69.6 70.2,67.8 L75.1,62.9 C76.2,61.8 76.1,60.1 74.9,59.1 L67.8,53.4 C66.7,52.5 65.1,52.6 64.1,53.6 L60.8,56.9 C55.7,54.7 51.9,50.9 49.7,45.8 L53,42.5 C54,41.5 54.1,39.9 53.2,38.8 L47.5,31.7 C46.5,30.5 44.8,30.4 43.7,31.5 Z" />
+
+    <!-- Turquoise verification mark. -->
+    <path
+        android:fillColor="#18D6E8"
+        android:pathData="M55.8,43.6 L61.4,49.2 L73.8,36.8 L79.2,42.2 L61.4,60 L50.4,49 Z" />
+
+    <!-- Blue protective sweep, kept inside the adaptive safe area. -->
+    <path
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#278DFF"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:pathData="M24,73 C34,84 47,89 61,87" />
 </vector>
