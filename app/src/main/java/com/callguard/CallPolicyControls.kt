@@ -378,8 +378,8 @@ PolicyGroup(title = "Actividad", modifier = Modifier.fillMaxWidth()) {
                                 when (entry.outcome) {
                                     CallHistoryOutcome.BLOCKED -> "Bloqueada"
                                     CallHistoryOutcome.SILENCED -> "Silenciada"
-                                    CallHistoryOutcome.PLACED -> "Llamada saliente"
-                                    CallHistoryOutcome.ALLOWED -> "Llamada entrante"
+                                    CallHistoryOutcome.OUTGOING_DETECTED, CallHistoryOutcome.PLACED -> "Saliente detectada"
+                                    CallHistoryOutcome.INCOMING_DETECTED, CallHistoryOutcome.ALLOWED -> "Entrante detectada"
                                 },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
