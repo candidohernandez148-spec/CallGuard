@@ -147,6 +147,61 @@ token.addEventListener("keydown",event=>{if(event.key==="Enter"){offset=0;fetchR
 </script></body></html>`;
 }
 
+export type ExternalSignalType = "reported_spam" | "do_not_call" | "official_warning";
+export interface ExternalImportRecord { number: string; country: string; category: SpamCategory; signalType: ExternalSignalType; }
+export interface ExternalImportPayload {
+  sourceId: string; sourceName: string; sourceUrl: string; reuseBasis: string;
+  records: ExternalImportRecord[];
+}
+export function validateExternalImportPayload(value: unknown): ExternalImportPayload | null {
+  if (!value || typeof value !== "object") return null;
+  const input = value as Record<string, unknown>;
+  if (typeof input.sourceId !== "string" || !/^[a-z0-9][a-z0-9_-]{1,63}$/.test(input.sourceId) ||
+      typeof input.sourceName !== "string" || input.sourceName.trim().length < 2 || input.sourceName.length > 120 ||
+      typeof input.sourceUrl !== "string" || input.sourceUrl.length > 500 ||
+      typeof input.reuseBasis !== "string" || input.reuseBasis.trim().length < 10 || input.reuseBasis.length > 500 ||
+      !Array.isArray(input.records) || input.records.length < 1 || input.records.length > 500) return null;
+  try { if (new URL(input.sourceUrl).protocol !== "https:") return null; } catch { return null; }
+  const records: ExternalImportRecord[] = [];
+  for (const raw of input.records) {
+    if (!raw || typeof raw !== "object") return null;
+    const row = raw as Record<string, unknown>;
+    const number = normalizeCommunityPhoneNumber(row.number, row.country);
+    if (!number || !isSpamCategory(row.category) ||
+        !["reported_spam", "do_not_call", "official_warning"].includes(String(row.signalType))) return null;
+    records.push({ number, country: "ZZ", category: row.category, signalType: row.signalType as ExternalSignalType });
+  }
+  return { sourceId: input.sourceId, sourceName: input.sourceName.trim(), sourceUrl: input.sourceUrl,
+    reuseBasis: input.reuseBasis.trim(), records };
+}
+
+async function handleExternalImport(request: Request, env: Env): Promise<Response> {
+  if (!env.ADMIN_API_TOKEN || env.ADMIN_API_TOKEN.length < 32) return json({ error: "Admin import is not configured." }, 503);
+  if (!isAuthorizedAdmin(request.headers.get("authorization"), env.ADMIN_API_TOKEN)) return json({ error: "No autorizado." }, 401);
+  const raw = await request.text();
+  if (raw.length > 128 * 1024) return json({ error: "Import too large; maximum 128 KB." }, 413);
+  let payload: unknown;
+  try { payload = JSON.parse(raw); } catch { return json({ error: "Invalid JSON." }, 400); }
+  const validated = validateExternalImportPayload(payload);
+  if (!validated) return json({ error: "Invalid import. Provide source metadata, documented reuse permission, and 1–500 valid records." }, 400);
+  const now = new Date().toISOString();
+  let imported = 0;
+  for (const record of validated.records) {
+    await env.DB.prepare(
+      `INSERT INTO external_signals (phone_e164, source_id, source_name, source_url, reuse_basis, signal_type, category, first_seen_at, last_seen_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(phone_e164, source_id, category) DO UPDATE SET
+         source_name = excluded.source_name, source_url = excluded.source_url,
+         reuse_basis = excluded.reuse_basis, signal_type = excluded.signal_type,
+         last_seen_at = excluded.last_seen_at`,
+    ).bind(record.number, validated.sourceId, validated.sourceName, validated.sourceUrl,
+      validated.reuseBasis, record.signalType, record.category, now, now).run();
+    imported += 1;
+  }
+  return json({ accepted: true, imported, sourceId: validated.sourceId,
+    note: "External signals remain separate from community report counts and consensus." }, 202);
+}
+
 async function handleAdminReports(request: Request, url: URL, env: Env): Promise<Response> {
   if (!env.ADMIN_API_TOKEN || env.ADMIN_API_TOKEN.length < 32) {
     return json({ error: "Panel administrativo sin configurar. Añade ADMIN_API_TOKEN como secreto del Worker." }, 503);
@@ -518,11 +573,26 @@ async function handleReputation(url: URL, env: Env): Promise<Response> {
     })).filter(item => item.report_count > 0);
     grouped.set(row.phone_e164 as string, entries);
   }
+  const externalResult = await env.DB.prepare(
+    `SELECT phone_e164, source_id, source_name, source_url, signal_type, category, first_seen_at, last_seen_at
+     FROM external_signals WHERE phone_e164 IN (${placeholders}) ORDER BY source_name`,
+  ).bind(...numbers).all<Record<string, string>>();
+  const externalByNumber = new Map<string, Array<Record<string, string>>>();
+  for (const signal of externalResult.results ?? []) {
+    const list = externalByNumber.get(signal.phone_e164) ?? [];
+    list.push({ sourceId: signal.source_id, sourceName: signal.source_name, sourceUrl: signal.source_url,
+      signalType: signal.signal_type, category: signal.category, firstSeenAt: signal.first_seen_at,
+      lastSeenAt: signal.last_seen_at });
+    externalByNumber.set(signal.phone_e164, list);
+  }
   const minimum = Math.max(3, Number.parseInt(env.MIN_REPORTS_FOR_SIGNAL ?? "3", 10) || 3);
   return json({
-    version: 1,
+    version: 2,
     generatedAt: new Date().toISOString(),
-    reputation: numbers.map(number => buildReputation(number, grouped.get(number) ?? [], minimum)),
+    reputation: numbers.map(number => ({
+      ...buildReputation(number, grouped.get(number) ?? [], minimum),
+      externalSignals: externalByNumber.get(number) ?? [],
+    })),
   });
 }
 
@@ -608,6 +678,10 @@ export default {
           "content-security-policy": `default-src 'none'; script-src 'nonce-${nonce}'; connect-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
         },
       });
+    }
+    if (request.method === "POST" && url.pathname === "/v1/admin/import") {
+      try { return await handleExternalImport(request, env); }
+      catch { return json({ error: "External import service temporarily unavailable." }, 503); }
     }
     if (request.method === "GET" && url.pathname === "/v1/admin/reports") {
       try {
