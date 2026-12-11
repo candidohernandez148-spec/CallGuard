@@ -1,0 +1,2 @@
+# Copy to .dev.vars for local development. Never commit real secrets.
+TURNSTILE_SECRET=replace-with-your-turnstile-secret
