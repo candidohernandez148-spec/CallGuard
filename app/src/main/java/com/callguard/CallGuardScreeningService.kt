@@ -38,6 +38,7 @@ class CallGuardScreeningService : CallScreeningService() {
         // exception and the visible local call history as separate records.
         if (details.callDirection == Call.Details.DIRECTION_OUTGOING) {
             runCatching {
+                if (numberReadFailed) return@runCatching
                 if (number != null) policy.rememberOutgoing(number)
                 val displayName = if (
                     number != null &&
@@ -158,6 +159,7 @@ class CallGuardScreeningService : CallScreeningService() {
         // The call-screening response has already been sent. Contact lookup and persistence
         // are optional post-response work and cannot delay the incoming call.
         runCatching {
+            if (numberReadFailed) return@runCatching
             val displayName = if (
                 number != null &&
                 checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
