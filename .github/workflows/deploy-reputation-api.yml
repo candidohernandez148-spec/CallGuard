@@ -67,3 +67,24 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: npm run deploy
+
+      - name: Smoke test deployed Worker
+        env:
+          WORKER_URL: https://callguard-reputation-api.hernandezcm165.workers.dev
+        run: |
+          set -euo pipefail
+          response="$(curl --silent --show-error --fail --retry 5 --retry-delay 3 --retry-all-errors "$WORKER_URL/healthz")"
+          echo "$response"
+          echo "$response" | node -e '
+            let input = "";
+            process.stdin.on("data", chunk => input += chunk);
+            process.stdin.on("end", () => {
+              const health = JSON.parse(input);
+              if (health.status !== "ok" ||
+                  health.service !== "callguard-reputation-api" ||
+                  health.version !== 1) {
+                console.error("Unexpected Worker health response");
+                process.exit(1);
+              }
+            });
+          '
