@@ -67,7 +67,8 @@ jobs:
           }
           NODE
           if [ "$audit_status" -ne 0 ]; then
-            echo "::warning::Dependency vulnerabilities were reported. Review the package-level audit output before changing versions."
+            echo "::error::Dependency audit found vulnerabilities or could not complete. Resolve the audit before deploying."
+            exit 1
           fi
 
       - name: Verify API
