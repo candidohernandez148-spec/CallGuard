@@ -3,28 +3,42 @@ package com.callguard
 import com.google.i18n.phonenumbers.PhoneNumberUtil
 import java.util.Locale
 
-/** Strict offline matching; never equates numbers merely because their last seven digits match. */
+/** Strict offline matching; malformed text never matches by coincidental digits. */
 internal object PhoneNumbers {
     private val util: PhoneNumberUtil by lazy { PhoneNumberUtil.getInstance() }
+
+    fun isValidPhoneNumber(number: String, region: String? = null): Boolean {
+        val raw = number.trim()
+        if (raw.isEmpty()) return false
+        val defaultRegion = normalizedRegion(region)
+        return runCatching {
+            val parsed = util.parse(raw, defaultRegion)
+            util.isValidNumber(parsed)
+        }.getOrDefault(false)
+    }
 
     fun matches(first: String, second: String, region: String? = null): Boolean {
         val a = first.trim()
         val b = second.trim()
         if (a.isEmpty() || b.isEmpty()) return false
-        val defaultRegion = region?.trim()?.uppercase(Locale.ROOT)
-            ?.takeIf { it.length == 2 && util.getCountryCodeForRegion(it) > 0 }
-            ?: "ZZ"
-        val parsed = runCatching {
+        val defaultRegion = normalizedRegion(region)
+        return runCatching {
             val left = util.parse(a, defaultRegion)
             val right = util.parse(b, defaultRegion)
-            when (util.isNumberMatch(left, right)) {
-                PhoneNumberUtil.MatchType.EXACT_MATCH,
-                PhoneNumberUtil.MatchType.NSN_MATCH -> true
-                else -> false
+            if (!util.isValidNumber(left) || !util.isValidNumber(right)) {
+                false
+            } else {
+                when (util.isNumberMatch(left, right)) {
+                    PhoneNumberUtil.MatchType.EXACT_MATCH,
+                    PhoneNumberUtil.MatchType.NSN_MATCH -> true
+                    else -> false
+                }
             }
-        }.getOrNull()
-        return parsed ?: (digits(a).isNotEmpty() && digits(a) == digits(b))
+        }.getOrDefault(false)
     }
 
-    private fun digits(value: String) = value.filter(Char::isDigit)
+    private fun normalizedRegion(region: String?): String =
+        region?.trim()?.uppercase(Locale.ROOT)
+            ?.takeIf { it.length == 2 && util.getCountryCodeForRegion(it) > 0 }
+            ?: "ZZ"
 }
