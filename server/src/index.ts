@@ -91,7 +91,7 @@ th{color:#bdc9d8}td{overflow-wrap:anywhere}.muted{color:#9eacc0}.status{min-heig
 @media(max-width:650px){body{padding:12px}.panel{overflow-x:auto}table{min-width:570px}}
 </style></head><body><main>
 <header><h1>CallGuard · Reportes comunitarios</h1><p>Panel privado. Los números solo se muestran después de autenticarte. No compartas el token de administración.</p>
-<div class="controls"><input id="token" type="password" autocomplete="current-password" placeholder="Token de administración" aria-label="Token de administración"><button id="load">Acceder y cargar</button></div>
+<div class="controls"><input id="token" type="password" autocomplete="off" placeholder="Token de administración" aria-label="Token de administración"><button id="load">Acceder y cargar</button></div>
 <p id="status" class="status" role="status" aria-live="polite"></p></header>
 <section class="panel"><div class="controls"><strong id="total">Reportes recientes</strong><select id="category" aria-label="Filtrar por categoría"><option value="">Todas las categorías</option><option value="SCAM">Posible estafa</option><option value="TELEMARKETING">Telemarketing</option><option value="ROBOCALL">Llamada automatizada</option><option value="OTHER">Otro</option></select><button id="refresh">Actualizar</button></div>
 <table><thead><tr><th>Fecha (UTC)</th><th>Número</th><th>Categoría</th></tr></thead><tbody id="rows"><tr><td colspan="3" class="muted">Autentícate para consultar los reportes.</td></tr></tbody></table>
