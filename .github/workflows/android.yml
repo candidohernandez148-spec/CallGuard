@@ -126,7 +126,7 @@ jobs:
         with:
           node-version: "22"
       - name: Install API dependencies
-        run: npm install --no-package-lock
+        run: npm ci
       - name: Run reputation API unit tests
         run: npm test
       - name: Type-check reputation API
