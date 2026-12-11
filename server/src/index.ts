@@ -14,7 +14,7 @@ const MIN_REPORTS_DEFAULT = 3;
 const TURNSTILE_REPORT_ACTION = "community_report";
 
 export function isE164(value: unknown): value is string {
-  return typeof value === "string" && /^\\+[1-9]\\d{7,14}$/.test(value);
+  return typeof value === "string" && /^\+[1-9]\d{7,14}$/.test(value);
 }
 
 export function isSpamCategory(value: unknown): value is SpamCategory {
