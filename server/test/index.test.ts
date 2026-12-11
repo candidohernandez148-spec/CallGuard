@@ -14,7 +14,7 @@ describe("E.164 validation", () => {
   });
 
   it("rejects malformed, local and overlong values", () => {
-    for (const value of ["5551234567", "++14155552671", "+0123456789", "+123", "+1234567890123456", " +14155552671"]) {
+    for (const value of ["5551234567", "++14155552671", "\\+14155552671", "+0123456789", "+123", "+1234567890123456", " +14155552671"]) {
       expect(isE164(value)).toBe(false);
     }
   });
