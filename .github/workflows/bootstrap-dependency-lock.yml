@@ -1,0 +1,71 @@
+name: Bootstrap reproducible API dependencies
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/bootstrap-dependency-lock.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: callguard-dependency-lock-bootstrap
+  cancel-in-progress: false
+
+jobs:
+  lock-and-migrate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Generate and verify dependency lock
+        working-directory: server
+        run: |
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm audit
+          npm ci
+          npm test
+          npm run typecheck
+
+      - name: Switch CI to deterministic npm ci
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+
+          deploy = Path(".github/workflows/deploy-reputation-api.yml")
+          text = deploy.read_text()
+          old = "      - name: Install dependencies\n        run: npm install\n"
+          new = "      - name: Install dependencies\n        run: npm ci\n"
+          if old not in text:
+              raise SystemExit("Expected deploy dependency install step was not found")
+          deploy.write_text(text.replace(old, new, 1))
+
+          android = Path(".github/workflows/android.yml")
+          text = android.read_text()
+          old = "        run: npm install --no-package-lock\n"
+          if old not in text:
+              raise SystemExit("Expected Android API dependency install step was not found")
+          android.write_text(text.replace(old, "        run: npm ci\n", 1))
+
+          readme = Path("server/README.md")
+          text = readme.read_text()
+          text = text.replace("`npm install`", "`npm ci`")
+          readme.write_text(text)
+          PY
+          git rm .github/workflows/bootstrap-dependency-lock.yml
+          git add server/package-lock.json .github/workflows/deploy-reputation-api.yml .github/workflows/android.yml server/README.md
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "build: lock API dependencies for reproducible CI"
+          git push origin HEAD:main
