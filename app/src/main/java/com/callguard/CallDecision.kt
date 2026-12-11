@@ -36,6 +36,21 @@ internal object CallDecision {
         !onAllowlist && !recentlyCalled &&
         !(mode == CallPolicy.AllowMode.CONTACTS && inContacts)
 
+    /**
+     * A pause is active while its end is in the future, but never for longer than the longest
+     * pause the app offers. If the clock was set back, a stale end time would otherwise keep
+     * protection off for days.
+     */
+    fun isPauseActive(pausedUntil: Long, now: Long, maxPauseMs: Long): Boolean =
+        pausedUntil > now && pausedUntil - now <= maxPauseMs
+
+    /** Timestamp of a stored blocked-call entry, in either the v2 or the legacy format. */
+    fun blockedEntryTimestamp(entry: String): Long? {
+        val parts = entry.split('|')
+        return if (parts.firstOrNull() == "v2") parts.getOrNull(1)?.toLongOrNull()
+        else parts.firstOrNull()?.toLongOrNull()
+    }
+
     fun shouldBlockForeignNumber(
         filteringNow: Boolean,
         isForeign: Boolean,
