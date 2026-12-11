@@ -45,7 +45,7 @@ The free plan is subject to Cloudflare's current quotas and terms; this reposito
 - The report endpoint is rate-limited before Turnstile verification. The IP is used transiently as the limiter key and is not persisted by this Worker.
 - Reports are community assertions, not verified facts. Keep the minimum consensus threshold and never auto-block solely from this API.
 - Provide a clear in-app explanation and consent before any number is transmitted.
-- The Android app is not connected to this API yet. No INTERNET permission or network dependency has been added to the Android app in this change. The hosted `/report` page is the only report-submission client at this stage; do not claim that reporting is integrated into Android until a separate privacy-reviewed consent flow and network permission change are approved.
+- Android can perform optional, advisory-only reputation lookups after the user enables the in-app opt-in. Only the incoming caller's canonical E.164 number is sent for a lookup; no contacts, call history, device identifiers, or outgoing numbers are sent. The lookup runs after the Telecom decision, and its result must never block or silence a call. The hosted `/report` page remains the only report-submission client; Android opens it so Turnstile and explicit report consent remain in place.
 
 ## Local development
 
