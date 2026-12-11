@@ -11,7 +11,12 @@ database_name = "callguard-reputation"
 database_id = "REPLACE_WITH_DATABASE_ID"
 migrations_dir = "migrations"
 
-[ vars ]
+[[ratelimits]]
+name = "REPORT_RATE_LIMITER"
+namespace_id = "731204"
+simple = { limit = 5, period = 60 }
+
+[vars]
 MIN_REPORTS_FOR_SIGNAL = "3"
 
 [triggers]
