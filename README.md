@@ -249,6 +249,14 @@ flowchart LR
 
 **Platform boundaries:** Android only delivers eligible calls to third-party screening services. The service does not receive every restricted/private/unknown caller-ID event. CallGuard does not implement SMS screening, WhatsApp-specific or other third-party VoIP integration, system call-log access, default-dialer operation, or final call-outcome tracking.
 
+### VoIP and messaging-app boundary
+
+CallGuard's `CallScreeningService` handles telephone calls whose Telecom handle uses the `tel` scheme. It is not a general observer for WhatsApp, Telegram, or other messenger audio/video calls. A messenger's call history appearing in the phone app does not mean that Android delivers those calls to CallGuard's screening service.
+
+Android's newer unified VoIP call-history integration (Android 16.1 / API 36.1 and later) is designed for each VoIP calling app to register its own calls through Jetpack Telecom's `CallsManager`. The system dialer can then display those registered records. It is not a passive API that lets CallGuard subscribe to another app's private call events. This project therefore does not claim WhatsApp call detection or blocking.
+
+References: [Android CallScreeningService API](https://developer.android.com/reference/android/telecom/CallScreeningService) · [Android unified call history](https://developer.android.com/develop/connectivity/telecom/call-log-integration)
+
 ### Incoming-call flow
 
 1. Android Telecom delivers an eligible incoming call to `CallGuardScreeningService`.
