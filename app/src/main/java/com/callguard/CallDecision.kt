@@ -58,13 +58,6 @@ internal object CallDecision {
         else parts.firstOrNull()?.toLongOrNull()
     }
 
-    /** A user-reported spam number is blocked unless the caller is explicitly trusted. */
-    fun shouldBlockReportedSpam(
-        filteringNow: Boolean,
-        isReportedSpam: Boolean,
-        isTrusted: Boolean
-    ): Boolean = filteringNow && isReportedSpam && !isTrusted
-
     fun shouldBlockForeignNumber(
         filteringNow: Boolean,
         isForeign: Boolean,
