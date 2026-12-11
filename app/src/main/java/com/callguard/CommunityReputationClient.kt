@@ -105,7 +105,7 @@ internal class CommunityReputationClient(context: Context) {
         private const val CACHE_TTL_MS = 6 * 60 * 60 * 1000L
         private const val MAX_RESPONSE_CHARS = 16_384
         private val ALLOWED_SIGNALS = setOf("reported_spam", "insufficient_consensus", "unknown")
-        private val CATEGORIES = listOf("SCAM", "TELEMARKETING", "ROBOCALL", "OTHER")
+        private val CATEGORIES = listOf("SCAM", "IMPERSONATION", "TELEMARKETING", "ROBOCALL", "DEBT_COLLECTION", "SURVEY", "SILENT_CALL", "HARASSMENT", "OTHER")
     }
 }
 
