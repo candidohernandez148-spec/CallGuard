@@ -357,7 +357,7 @@ export function renderReportPage(sitekey: string, nonce: string): string {
   phoneLibraryScript.onerror = () => {
     status.textContent = "No se pudo cargar el selector internacional de países. Comprueba tu conexión y recarga.";
   };
-  phoneLibraryScript.nonce = "\${safeNonce}";
+  phoneLibraryScript.nonce = "${safeNonce}";
   document.head.appendChild(phoneLibraryScript);
   window.onTurnstileSuccess = token => { turnstileToken = token; updateSubmit(); };
   window.onTurnstileExpired = () => { turnstileToken = ""; updateSubmit(); };
