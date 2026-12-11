@@ -59,6 +59,34 @@ export function buildReputation(
   } as const;
 }
 
+export type TurnstileFailureCode =
+  | "turnstile_secret_invalid"
+  | "turnstile_token_missing"
+  | "turnstile_token_invalid"
+  | "turnstile_token_expired"
+  | "turnstile_action_mismatch"
+  | "turnstile_hostname_mismatch"
+  | "turnstile_provider_error"
+  | "turnstile_rejected";
+
+export function getTurnstileFailureCode(
+  result: { success?: boolean; action?: string; hostname?: string; "error-codes"?: string[] },
+  expectedHostname: string,
+): TurnstileFailureCode | null {
+  if (result.success === true) {
+    if (result.action !== TURNSTILE_REPORT_ACTION) return "turnstile_action_mismatch";
+    if (result.hostname !== expectedHostname) return "turnstile_hostname_mismatch";
+    return null;
+  }
+  const codes = result["error-codes"] ?? [];
+  if (codes.includes("missing-input-secret") || codes.includes("invalid-input-secret")) return "turnstile_secret_invalid";
+  if (codes.includes("missing-input-response")) return "turnstile_token_missing";
+  if (codes.includes("invalid-input-response")) return "turnstile_token_invalid";
+  if (codes.includes("timeout-or-duplicate")) return "turnstile_token_expired";
+  if (codes.includes("internal-error")) return "turnstile_provider_error";
+  return "turnstile_rejected";
+}
+
 export function isTrustedTurnstileResult(
   result: { success?: boolean; action?: string; hostname?: string },
   expectedHostname: string,
@@ -66,6 +94,20 @@ export function isTrustedTurnstileResult(
   return result.success === true &&
     result.action === TURNSTILE_REPORT_ACTION &&
     result.hostname === expectedHostname;
+}
+
+function turnstileFailureMessage(code: TurnstileFailureCode): string {
+  const messages: Record<TurnstileFailureCode, string> = {
+    turnstile_secret_invalid: "La clave secreta de Turnstile no es válida. Comprueba que pertenece al mismo widget que la clave pública del formulario.",
+    turnstile_token_missing: "Turnstile no recibió el token de verificación. Recarga el formulario y vuelve a intentarlo.",
+    turnstile_token_invalid: "Turnstile rechazó el token. Recarga el formulario y completa una nueva verificación.",
+    turnstile_token_expired: "La verificación expiró o ya se utilizó. Completa Turnstile otra vez y envía inmediatamente.",
+    turnstile_action_mismatch: "La acción configurada en Turnstile no coincide con la acción esperada por CallGuard.",
+    turnstile_hostname_mismatch: "El dominio del formulario no coincide con el dominio autorizado en la configuración de Turnstile.",
+    turnstile_provider_error: "Turnstile tuvo un error temporal. Inténtalo más tarde.",
+    turnstile_rejected: "Turnstile rechazó la verificación. Recarga el formulario y vuelve a intentarlo.",
+  };
+  return messages[code];
 }
 
 function escapeHtml(value: string): string {
@@ -210,7 +252,7 @@ function reportPage(sitekey: unknown): Response {
   });
 }
 
-async function verifyTurnstile(token: string, secret: string, expectedHostname: string): Promise<boolean> {
+async function verifyTurnstile(token: string, secret: string, expectedHostname: string): Promise<TurnstileFailureCode | null> {
   const body = new URLSearchParams({ secret, response: token });
   const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
     method: "POST",
@@ -218,9 +260,14 @@ async function verifyTurnstile(token: string, secret: string, expectedHostname: 
     body,
     signal: AbortSignal.timeout(5000),
   });
-  if (!response.ok) return false;
-  const result = await response.json() as { success?: boolean; action?: string; hostname?: string };
-  return isTrustedTurnstileResult(result, expectedHostname);
+  if (!response.ok) return "turnstile_provider_error";
+  const result = await response.json() as {
+    success?: boolean;
+    action?: string;
+    hostname?: string;
+    "error-codes"?: string[];
+  };
+  return getTurnstileFailureCode(result, expectedHostname);
 }
 
 async function handleReputation(url: URL, env: Env): Promise<Response> {
@@ -285,12 +332,17 @@ async function handleReport(request: Request, env: Env): Promise<Response> {
     return json({ error: "A valid E.164 number, category and verification token are required." }, 400);
   }
 
-  const verified = await verifyTurnstile(
+  const verificationFailure = await verifyTurnstile(
     payload.turnstileToken,
     env.TURNSTILE_SECRET,
     env.TURNSTILE_EXPECTED_HOSTNAME,
   );
-  if (!verified) return json({ error: "Report verification failed." }, 403);
+  if (verificationFailure) {
+    return json({
+      error: turnstileFailureMessage(verificationFailure),
+      code: verificationFailure,
+    }, verificationFailure === "turnstile_provider_error" ? 503 : 403);
+  }
 
   await env.DB.prepare(
     "INSERT INTO spam_reports (phone_e164, category) VALUES (?, ?)",
