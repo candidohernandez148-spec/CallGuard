@@ -348,7 +348,7 @@ private fun CallGuardScreen(openActivityRequests: Int) {
                 }
 
                 CallPolicyControls(selectedSection)
-                if (selectedSection == CallGuardSection.PROTECTION) {
+                if (selectedSection == CallGuardSection.RULES) {
                     CommunityReputationControls()
                 }
 
