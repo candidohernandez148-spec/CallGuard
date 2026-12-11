@@ -411,7 +411,10 @@ private fun protectionStatusText(
     !policy.isEnabled() -> "Protección desactivada"
     policy.isPaused() -> "Protección pausada"
     policy.isScheduleEnabled() && !policy.isFilteringNow() -> "Fuera de horario"
-    !contactsPermissionGranted && policy.allowMode() != CallPolicy.AllowMode.CONTACTS -> "Protección limitada"
+    !contactsPermissionGranted && CallDecision.requiresContactsPermission(
+        policy.allowMode(),
+        policy.blockForeignEnabled()
+    ) -> "Protección limitada"
     policy.isFilteringNow() -> "Protección activa"
     else -> "Protección pausada"
 }
