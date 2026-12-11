@@ -7,6 +7,8 @@ import {
   isTrustedTurnstileResult,
   isValidTurnstileSitekey,
   renderReportPage,
+  renderAdminPage,
+  isAuthorizedAdmin,
   verifyTurnstile,
   type ReputationRow,
 } from "../src/index";
@@ -186,5 +188,25 @@ describe("Turnstile report page", () => {
     expect(html).toContain('const sitekey = "0x4AAAAAAExamplePublicSitekey123"');
     expect(html).toContain(String.raw`/^\+[1-9]\d{7,14}$/`);
     expect(html).not.toContain("<script>alert");
+  });
+});
+
+describe("private admin access", () => {
+  const token = "a-long-random-admin-token-with-at-least-32-characters";
+
+  it("requires a configured long token and exact bearer authorization", () => {
+    expect(isAuthorizedAdmin("Bearer " + token, token)).toBe(true);
+    expect(isAuthorizedAdmin("Bearer wrong-token", token)).toBe(false);
+    expect(isAuthorizedAdmin(null, token)).toBe(false);
+    expect(isAuthorizedAdmin("Bearer " + token, undefined)).toBe(false);
+    expect(isAuthorizedAdmin("Bearer short", "short")).toBe(false);
+  });
+
+  it("renders a private no-index panel without embedding the admin token", () => {
+    const html = renderAdminPage("adminnonce");
+    expect(html).toContain('name="robots" content="noindex,nofollow"');
+    expect(html).toContain('/v1/admin/reports?');
+    expect(html).toContain('Authorization:"Bearer "+secret');
+    expect(html).not.toContain(token);
   });
 });
