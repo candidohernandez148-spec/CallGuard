@@ -28,8 +28,8 @@ No computer, terminal, Node.js, or Wrangler installation is required. The reposi
 6. Under **Secrets**, add:
    - `CLOUDFLARE_API_TOKEN` = the scoped API token from step 3.
 7. Open the repository's **Actions** tab, choose **Deploy CallGuard reputation API**, press **Run workflow**, and confirm.
-8. In **Workers & Pages → callguard-reputation-api → Settings → Variables and Secrets**, save `TURNSTILE_SECRET` as an encrypted secret. Set `TURNSTILE_SITEKEY` as a plain-text variable to the widget's public Sitekey, and `TURNSTILE_EXPECTED_HOSTNAME` as a plain-text variable to `callguard-reputation-api.hernandezcm165.workers.dev` (hostname only, no scheme or path). Never put the Secret key in a variable, source file, or Git.
-9. Open `https://callguard-reputation-api.hernandezcm165.workers.dev/report`, complete a real test submission with a number you control, and confirm the API responds with success. `/report` remains unavailable until the public `TURNSTILE_SITEKEY` variable is set. Also check `/healthz`.
+8. `TURNSTILE_SITEKEY` is already configured as a public Worker variable in `server/wrangler.toml` and is deployed automatically. In **Workers & Pages → callguard-reputation-api → Settings → Variables and Secrets**, save `TURNSTILE_SECRET` as an encrypted secret. Set `TURNSTILE_EXPECTED_HOSTNAME` to `callguard-reputation-api.hernandezcm165.workers.dev` (hostname only, no scheme or path) if it is not already present. Never put the Secret key in a variable, source file, or Git.
+9. Open `https://callguard-reputation-api.hernandezcm165.workers.dev/report`, complete a real test submission with a number you control, and confirm the API responds with success. Also check `/healthz`.
 
 The Worker also has a built-in approximate rate limit of five report attempts per minute per source IP at each Cloudflare location. The IP is used only as the rate-limit key; it is not inserted into D1 or written by application code. Mobile carrier NATs, workplaces, and shared Wi-Fi can cause multiple legitimate users to share one IP and therefore share this limit. Cloudflare's Workers Rate Limiting API is approximate and location-local, not a strict global quota.
 
