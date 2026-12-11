@@ -56,34 +56,11 @@ jobs:
           npm test
           npm run typecheck
 
-      - name: Switch CI to deterministic npm ci
+      - name: Commit verified lockfile
+        working-directory: server
         run: |
-          python3 - <<'PY'
-          from pathlib import Path
-
-          deploy = Path(".github/workflows/deploy-reputation-api.yml")
-          text = deploy.read_text()
-          old = "      - name: Install dependencies\n        run: npm install\n"
-          new = "      - name: Install dependencies\n        run: npm ci\n"
-          if old not in text:
-              raise SystemExit("Expected deploy dependency install step was not found")
-          deploy.write_text(text.replace(old, new, 1))
-
-          android = Path(".github/workflows/android.yml")
-          text = android.read_text()
-          old = "        run: npm install --no-package-lock\n"
-          if old not in text:
-              raise SystemExit("Expected Android API dependency install step was not found")
-          android.write_text(text.replace(old, "        run: npm ci\n", 1))
-
-          readme = Path("server/README.md")
-          text = readme.read_text()
-          text = text.replace("`npm install`", "`npm ci`")
-          readme.write_text(text)
-          PY
-          git rm .github/workflows/bootstrap-dependency-lock.yml
-          git add server/package-lock.json .github/workflows/deploy-reputation-api.yml .github/workflows/android.yml server/README.md
+          git add package-lock.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "build: lock API dependencies for reproducible CI"
+          git commit -m "build: add verified API dependency lockfile"
           git push origin HEAD:main
