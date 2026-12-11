@@ -76,7 +76,7 @@ private fun CallGuardScreen() {
     val appVersionLabel = remember(context) {
         runCatching {
             val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
-            "Versión ${packageInfo.versionName ?: "desconocida"} (${packageInfo.longVersionCode})"
+            "Versión ${packageInfo.versionName ?: "desconocida"}"
         }.getOrDefault("Versión no disponible")
     }
     val policy = remember { CallPolicy(context) }
