@@ -7,6 +7,7 @@ import {
   isTrustedTurnstileResult,
   isValidTurnstileSitekey,
   renderReportPage,
+  verifyTurnstile,
   type ReputationRow,
 } from "../src/index";
 
@@ -56,6 +57,61 @@ describe("Turnstile report token validation", () => {
       .toBe("turnstile_action_mismatch");
     expect(getTurnstileFailureCode({ success: true, action: "community_report", hostname }, hostname))
       .toBe(null);
+  });
+
+  it("retries a transient provider response once with the same idempotency key", async () => {
+    const requests: RequestInit[] = [];
+    let calls = 0;
+    const fetcher = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      calls += 1;
+      requests.push(init ?? {});
+      if (calls === 1) {
+        return new Response(JSON.stringify({ success: false, "error-codes": ["internal-error"] }), { status: 200 });
+      }
+      return new Response(JSON.stringify({
+        success: true, action: "community_report", hostname,
+      }), { status: 200 });
+    }) as typeof fetch;
+
+    expect(await verifyTurnstile("fresh-token-value", "secret-not-returned", hostname, fetcher)).toBe(null);
+    expect(calls).toBe(2);
+    const firstKey = new URLSearchParams(String(requests[0].body)).get("idempotency_key");
+    const secondKey = new URLSearchParams(String(requests[1].body)).get("idempotency_key");
+    expect(firstKey).toBeTruthy();
+    expect(secondKey).toBe(firstKey);
+  });
+
+  it("retries one HTTP 5xx response using the same validation idempotency key", async () => {
+    const requests: RequestInit[] = [];
+    let calls = 0;
+    const fetcher = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+      calls += 1;
+      requests.push(init ?? {});
+      return calls === 1
+        ? new Response("temporarily unavailable", { status: 503 })
+        : new Response(JSON.stringify({
+            success: true, action: "community_report", hostname,
+          }), { status: 200 });
+    }) as typeof fetch;
+
+    expect(await verifyTurnstile("fresh-token-value", "secret", hostname, fetcher)).toBe(null);
+    expect(calls).toBe(2);
+    expect(new URLSearchParams(String(requests[0].body)).get("idempotency_key"))
+      .toBe(new URLSearchParams(String(requests[1].body)).get("idempotency_key"));
+  });
+
+  it("does not retry permanent token rejection", async () => {
+    let calls = 0;
+    const fetcher = (async () => {
+      calls += 1;
+      return new Response(JSON.stringify({
+        success: false, "error-codes": ["invalid-input-response"],
+      }), { status: 200 });
+    }) as typeof fetch;
+
+    expect(await verifyTurnstile("invalid-token-value", "secret", hostname, fetcher))
+      .toBe("turnstile_token_invalid");
+    expect(calls).toBe(1);
   });
 
   it("rejects failed tokens, wrong actions, and unexpected hostnames", () => {
