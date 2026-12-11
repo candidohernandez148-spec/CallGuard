@@ -35,8 +35,6 @@ import androidx.compose.material.icons.rounded.VolumeOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -133,14 +131,6 @@ internal fun CallPolicyControls(section: CallGuardSection) {
     var numberInput by remember { mutableStateOf("") }
     var numberInputError by remember { mutableStateOf<String?>(null) }
     var savedNumbers by remember { mutableStateOf(allowlist.getAllowedNumbers()) }
-    val spamRepository = remember { SpamNumberRepository(context) }
-    var spamNumbers by remember { mutableStateOf(spamRepository.getReportedNumbers()) }
-    var spamNumberInput by remember { mutableStateOf("") }
-    var spamCategory by remember { mutableStateOf(SpamCategory.SCAM) }
-    var spamInputError by remember { mutableStateOf<String?>(null) }
-    var spamSearch by remember { mutableStateOf("") }
-    var spamCategoryFilter by remember { mutableStateOf<SpamCategory?>(null) }
-    var editingSpamNumber by remember { mutableStateOf<String?>(null) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -331,154 +321,6 @@ PolicyGroup(title = "Protección avanzada", modifier = Modifier.fillMaxWidth()) 
                 }
             )
         }
-PolicyGroup(title = "Lista local de spam", modifier = Modifier.fillMaxWidth()) {
-            Text(
-                "Añade números que hayas identificado como fraude o llamadas no deseadas. " +
-                    "La lista solo se guarda en este teléfono.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            OutlinedTextField(
-                value = spamNumberInput,
-                onValueChange = {
-                    spamNumberInput = it
-                    spamInputError = null
-                },
-                label = { Text("Número denunciado") },
-                modifier = Modifier.fillMaxWidth(),
-                singleLine = true,
-                isError = spamInputError != null,
-                supportingText = { spamInputError?.let { Text(it) } },
-                shape = RoundedCornerShape(15.dp)
-            )
-            SpamCategory.values().toList().chunked(2).forEach { rowCategories ->
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    rowCategories.forEach { category ->
-                        FilterChip(
-                            selected = spamCategory == category,
-                            onClick = { spamCategory = category },
-                            label = { Text(category.label, maxLines = 1) },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-                }
-            }
-            Button(
-                onClick = {
-                    val region = CountryCode.ownRegion(context)
-                    when {
-                        !PhoneNumbers.isValidPhoneNumber(spamNumberInput, region) ->
-                            spamInputError = "Introduce un número válido"
-                        spamRepository.addReportedNumber(spamNumberInput, spamCategory, region) -> {
-                            spamNumbers = spamRepository.getReportedNumbers()
-                            spamNumberInput = ""
-                            spamInputError = null
-                        }
-                        else -> spamInputError = "Ese número ya está en la lista"
-                    }
-                },
-                enabled = spamNumberInput.any(Char::isDigit),
-                modifier = Modifier.fillMaxWidth()
-            ) { Text("Añadir a lista de spam") }
-            if (spamNumbers.isEmpty()) {
-                Text(
-                    "Todavía no has marcado números como spam.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            } else {
-                Text(
-                    "${spamNumbers.size} número(s) identificados por ti",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary
-                )
-                OutlinedTextField(
-                    value = spamSearch,
-                    onValueChange = { spamSearch = it },
-                    label = { Text("Buscar en la lista") },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = RoundedCornerShape(15.dp)
-                )
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(
-                        selected = spamCategoryFilter == null,
-                        onClick = { spamCategoryFilter = null },
-                        label = { Text("Todas") }
-                    )
-                    SpamCategory.values().forEach { category ->
-                        FilterChip(
-                            selected = spamCategoryFilter == category,
-                            onClick = {
-                                spamCategoryFilter = if (spamCategoryFilter == category) null else category
-                            },
-                            label = { Text(category.label) }
-                        )
-                    }
-                }
-                val visibleSpamNumbers = spamNumbers.filter { entry ->
-                    (spamCategoryFilter == null || entry.category == spamCategoryFilter) &&
-                        (spamSearch.isBlank() ||
-                            entry.number.contains(spamSearch.trim(), ignoreCase = true) ||
-                            PhoneNumbers.displayFormat(entry.number).contains(spamSearch.trim(), ignoreCase = true))
-                }
-                if (visibleSpamNumbers.isEmpty()) {
-                    Text(
-                        "No hay resultados para ese filtro.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                visibleSpamNumbers.forEach { entry ->
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                PhoneNumbers.displayFormat(entry.number),
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                            Text(
-                                "${entry.category.label} · " +
-                                    (if (entry.reportedAtMillis > 0L)
-                                        DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT)
-                                            .format(Date(entry.reportedAtMillis))
-                                    else "fecha no disponible") +
-                                    (if (entry.source == SpamReportSource.HISTORY) " · Desde historial" else " · Manual"),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            BoxWithConstraints {
-                                OutlinedButton(onClick = { editingSpamNumber = entry.number }) {
-                                    Text("Cambiar categoría")
-                                }
-                                DropdownMenu(
-                                    expanded = editingSpamNumber == entry.number,
-                                    onDismissRequest = { editingSpamNumber = null }
-                                ) {
-                                    SpamCategory.values().forEach { category ->
-                                        DropdownMenuItem(
-                                            text = { Text(category.label) },
-                                            onClick = {
-                                                spamRepository.updateCategory(entry, category)
-                                                spamNumbers = spamRepository.getReportedNumbers()
-                                                editingSpamNumber = null
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                        OutlinedButton(onClick = {
-                            spamRepository.removeReportedNumber(entry)
-                            spamNumbers = spamRepository.getReportedNumbers()
-                        }) { Text("Quitar") }
-                    }
-                }
-            }
-        }
 PolicyGroup(title = "Horario", modifier = Modifier.fillMaxWidth()) {
             PolicySwitchRow(
                 icon = Icons.Rounded.Schedule,
@@ -569,32 +411,7 @@ PolicyGroup(title = "Historial de llamadas", modifier = Modifier.fillMaxWidth())
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
-                        val spamRegion = CountryCode.ownRegion(context)
-                        val canReportAsSpam = entry.direction == CallHistoryDirection.INCOMING &&
-                            entry.phoneNumber != "Número privado" &&
-                            PhoneNumbers.isValidPhoneNumber(entry.phoneNumber, spamRegion)
-                        if (canReportAsSpam) {
-                            val alreadyReported = spamNumbers.any {
-                                it.number == PhoneNumbers.toE164(entry.phoneNumber, spamRegion)
-                            }
-                            if (alreadyReported) {
-                                Text(
-                                    "En lista local de spam",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.error
-                                )
-                            } else {
-                                OutlinedButton(onClick = {
-                                    spamRepository.addReportedNumber(
-                                        entry.phoneNumber,
-                                        SpamCategory.OTHER,
-                                        spamRegion,
-                                        SpamReportSource.HISTORY
-                                    )
-                                    spamNumbers = spamRepository.getReportedNumbers()
-                                }) { Text("Marcar como spam") }
-                            }
-                        }
+
                     }
                 }
             }
