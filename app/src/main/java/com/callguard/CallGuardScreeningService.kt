@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.telecom.Call
 import android.telecom.CallScreeningService
+import android.telecom.PhoneAccount
 import android.telecom.TelecomManager
 import android.util.Log
 
@@ -48,7 +49,7 @@ class CallGuardScreeningService : CallScreeningService() {
                 val contactsPermission =
                     checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
                 val needsContacts = contactsPermission &&
-                    (mode == CallPolicy.AllowMode.CONTACTS || policy.blockForeignEnabled())
+                    CallDecision.requiresContactsPermission(mode, policy.blockForeignEnabled())
 
                 // Query only this caller, rather than scanning every contact on every call.
                 // Provider errors reach the outer fail-open handler.
@@ -158,7 +159,9 @@ class CallGuardScreeningService : CallScreeningService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
             details.handlePresentation != TelecomManager.PRESENTATION_ALLOWED
         ) return null
-        return details.handle?.schemeSpecificPart?.takeIf { it.isNotBlank() }
+        val handle = details.handle ?: return null
+        if (!PhoneAccount.SCHEME_TEL.equals(handle.scheme, ignoreCase = true)) return null
+        return handle.schemeSpecificPart.takeIf { it.isNotBlank() }
     }
 
     private fun CallPolicy.allowRepeatedFor(number: String, mode: CallPolicy.AllowMode): Boolean {
