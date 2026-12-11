@@ -157,7 +157,7 @@ export function renderReportPage(sitekey: string, nonce: string): string {
     event.preventDefault();
     const number = document.getElementById("phone").value.trim();
     const category = document.getElementById("category").value;
-    if (!/^\+[1-9]\d{7,14}$/.test(number)) {
+    if (!/^\\+[1-9]\\d{7,14}$/.test(number)) {
       status.textContent = "Escribe el número completo en formato internacional, por ejemplo +5215512345678.";
       return;
     }
