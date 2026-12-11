@@ -13,7 +13,7 @@ internal data class BlockedCallEntry(
 )
 
 internal enum class CallHistoryDirection { INCOMING, OUTGOING }
-internal enum class CallHistoryOutcome { ALLOWED, BLOCKED, SILENCED, PLACED }
+internal enum class CallHistoryOutcome { INCOMING_DETECTED, OUTGOING_DETECTED, ALLOWED, BLOCKED, SILENCED, PLACED }
 
 internal data class CallHistoryEntry(
     val timestamp: Long,
