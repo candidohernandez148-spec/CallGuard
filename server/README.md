@@ -5,7 +5,7 @@ This is an **optional reputation service**, not part of the call-screening criti
 ## Endpoints
 
 - `GET /healthz` — service health.
-- `GET /report` — Spanish-language community report form with Turnstile and explicit consent.
+- `GET /report` — Spanish-language community report form with Turnstile and explicit consent.\n- `GET /admin` — private report review panel; requires the `ADMIN_API_TOKEN` Worker secret to use its API.\n- `GET /v1/admin/reports` — authenticated, paginated report listing; requires `Authorization: Bearer <ADMIN_API_TOKEN>`.
 - `GET /privacy` — privacy notice for report submission.
 - `GET /v1/reputation?numbers=%2B14155552671,%2B442071838750` — batch lookup; 1–20 canonical E.164 numbers.
 - `POST /v1/reports` — submit a community report. Requires a valid Cloudflare Turnstile token.
@@ -28,8 +28,8 @@ No computer, terminal, Node.js, or Wrangler installation is required. The reposi
 6. Under **Secrets**, add:
    - `CLOUDFLARE_API_TOKEN` = the scoped API token from step 3.
 7. Open the repository's **Actions** tab, choose **Deploy CallGuard reputation API**, press **Run workflow**, and confirm.
-8. `TURNSTILE_SITEKEY` is already configured as a public Worker variable in `server/wrangler.toml` and is deployed automatically. In **Workers & Pages → callguard-reputation-api → Settings → Variables and Secrets**, save `TURNSTILE_SECRET` as an encrypted secret. Set `TURNSTILE_EXPECTED_HOSTNAME` to `callguard-reputation-api.hernandezcm165.workers.dev` (hostname only, no scheme or path) if it is not already present. Never put the Secret key in a variable, source file, or Git.
-9. Open `https://callguard-reputation-api.hernandezcm165.workers.dev/report`, complete a real test submission with a number you control, and confirm the API responds with success. Also check `/healthz`.
+8. In **Workers & Pages → callguard-reputation-api → Settings → Variables and Secrets**, add `ADMIN_API_TOKEN` as an encrypted secret. Generate a unique random token of at least 32 characters and keep it private. Open `https://callguard-reputation-api.hernandezcm165.workers.dev/admin` and enter that token to review individual reports. The panel keeps the token only in the page memory and sends it in the Authorization header; it is not stored in the browser.\n9. `TURNSTILE_SITEKEY` is already configured as a public Worker variable in `server/wrangler.toml` and is deployed automatically. In **Workers & Pages → callguard-reputation-api → Settings → Variables and Secrets**, save `TURNSTILE_SECRET` as an encrypted secret. Set `TURNSTILE_EXPECTED_HOSTNAME` to `callguard-reputation-api.hernandezcm165.workers.dev` (hostname only, no scheme or path) if it is not already present. Never put the Secret key in a variable, source file, or Git.
+10. Open `https://callguard-reputation-api.hernandezcm165.workers.dev/report`, complete a real test submission with a number you control, and confirm the API responds with success. Also check `/healthz`.
 
 The Worker also has a built-in approximate rate limit of five report attempts per minute per source IP at each Cloudflare location. The IP is used only as the rate-limit key; it is not inserted into D1 or written by application code. Mobile carrier NATs, workplaces, and shared Wi-Fi can cause multiple legitimate users to share one IP and therefore share this limit. Cloudflare's Workers Rate Limiting API is approximate and location-local, not a strict global quota.
 
@@ -40,7 +40,7 @@ The free plan is subject to Cloudflare's current quotas and terms; this reposito
 ## Privacy and abuse controls
 
 - The Worker application does not write contacts, call history, device identifiers, or IP addresses to its D1 reports table. Cloudflare may process technical request data under its own service terms.
-- A report intentionally transmits the selected phone number and category to Cloudflare after the user explicitly chooses to submit it. Do not submit reports silently.
+- The administrative report endpoint requires a separate `ADMIN_API_TOKEN` encrypted Worker secret. Never commit or share this token. The admin page is not indexed, uses no browser storage for the token, and returns individual numbers only after authentication.\n- A report intentionally transmits the selected phone number and category to Cloudflare after the user explicitly chooses to submit it. Do not submit reports silently.
 - Turnstile is required for each report. The server validates token success, exact hostname, and the `community_report` action.
 - The report endpoint is rate-limited before Turnstile verification. The IP is used transiently as the limiter key and is not persisted by this Worker.
 - Reports are community assertions, not verified facts. Keep the minimum consensus threshold and never auto-block solely from this API.
