@@ -130,6 +130,11 @@ internal fun CallPolicyControls(section: CallGuardSection) {
     var numberInput by remember { mutableStateOf("") }
     var numberInputError by remember { mutableStateOf<String?>(null) }
     var savedNumbers by remember { mutableStateOf(allowlist.getAllowedNumbers()) }
+    val spamRepository = remember { SpamNumberRepository(context) }
+    var spamNumbers by remember { mutableStateOf(spamRepository.getReportedNumbers()) }
+    var spamNumberInput by remember { mutableStateOf("") }
+    var spamCategory by remember { mutableStateOf(SpamCategory.SCAM) }
+    var spamInputError by remember { mutableStateOf<String?>(null) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -319,6 +324,92 @@ PolicyGroup(title = "Protección avanzada", modifier = Modifier.fillMaxWidth()) 
                     }
                 }
             )
+        }
+PolicyGroup(title = "Lista local de spam", modifier = Modifier.fillMaxWidth()) {
+            Text(
+                "Añade números que hayas identificado como fraude o llamadas no deseadas. " +
+                    "La lista solo se guarda en este teléfono.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            OutlinedTextField(
+                value = spamNumberInput,
+                onValueChange = {
+                    spamNumberInput = it
+                    spamInputError = null
+                },
+                label = { Text("Número denunciado") },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                isError = spamInputError != null,
+                supportingText = { spamInputError?.let { Text(it) } },
+                shape = RoundedCornerShape(15.dp)
+            )
+            SpamCategory.values().toList().chunked(2).forEach { rowCategories ->
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    rowCategories.forEach { category ->
+                        FilterChip(
+                            selected = spamCategory == category,
+                            onClick = { spamCategory = category },
+                            label = { Text(category.label, maxLines = 1) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
+            }
+            Button(
+                onClick = {
+                    val region = CountryCode.ownRegion(context)
+                    when {
+                        !PhoneNumbers.isValidPhoneNumber(spamNumberInput, region) ->
+                            spamInputError = "Introduce un número válido"
+                        spamRepository.addReportedNumber(spamNumberInput, spamCategory, region) -> {
+                            spamNumbers = spamRepository.getReportedNumbers()
+                            spamNumberInput = ""
+                            spamInputError = null
+                        }
+                        else -> spamInputError = "Ese número ya está en la lista"
+                    }
+                },
+                enabled = spamNumberInput.any(Char::isDigit),
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Añadir a lista de spam") }
+            if (spamNumbers.isEmpty()) {
+                Text(
+                    "Todavía no has marcado números como spam.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                Text(
+                    "${spamNumbers.size} número(s) identificados por ti",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary
+                )
+                spamNumbers.forEach { entry ->
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                PhoneNumbers.displayFormat(entry.number),
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                entry.category.label,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        OutlinedButton(onClick = {
+                            spamRepository.removeReportedNumber(entry)
+                            spamNumbers = spamRepository.getReportedNumbers()
+                        }) { Text("Quitar") }
+                    }
+                }
+            }
         }
 PolicyGroup(title = "Horario", modifier = Modifier.fillMaxWidth()) {
             PolicySwitchRow(
