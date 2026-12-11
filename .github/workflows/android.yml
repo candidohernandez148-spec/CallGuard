@@ -72,13 +72,15 @@ jobs:
           set -euo pipefail
           for secret_name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
             if [ -z "${!secret_name}" ]; then
-              echo "::error::Missing required GitHub Actions secret: $secret_name"
-              exit 1
+              echo "::warning::Signing secret $secret_name is not set; skipping the signed release build"
+              echo "RELEASE_SIGNING=false" >> "$GITHUB_ENV"
+              exit 0
             fi
           done
           printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/callguard-release.jks"
           test -s "$RUNNER_TEMP/callguard-release.jks"
           echo "KEYSTORE_PATH=$RUNNER_TEMP/callguard-release.jks" >> "$GITHUB_ENV"
+          echo "RELEASE_SIGNING=true" >> "$GITHUB_ENV"
 
       - name: Build Android and run Kotlin unit tests (no emulator or device)
         env:
@@ -89,7 +91,7 @@ jobs:
         run: |
           gradle :app:assembleDebug
           gradle :app:testDebugUnitTest
-          if [ "${GITHUB_EVENT_NAME}" != "pull_request" ]; then
+          if [ "${GITHUB_EVENT_NAME}" != "pull_request" ] && [ "${RELEASE_SIGNING:-false}" = "true" ]; then
             gradle :app:assembleRelease
           fi
 
@@ -102,7 +104,7 @@ jobs:
           retention-days: 14
 
       - name: Upload signed release APK
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && env.RELEASE_SIGNING == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: CallGuard-release-signed
