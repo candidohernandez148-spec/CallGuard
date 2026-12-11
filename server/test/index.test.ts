@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { buildReputation, isE164, isSpamCategory, type ReputationRow } from "../src/index";
+import {
+  buildReputation,
+  isE164,
+  isSpamCategory,
+  isTrustedTurnstileResult,
+  type ReputationRow,
+} from "../src/index";
 
 describe("E.164 validation", () => {
   it("accepts canonical international numbers", () => {
@@ -20,6 +26,40 @@ describe("report categories", () => {
     expect(isSpamCategory("OTHER")).toBe(true);
     expect(isSpamCategory("spam")).toBe(false);
     expect(isSpamCategory("UNKNOWN")).toBe(false);
+  });
+});
+
+describe("Turnstile report token validation", () => {
+  const hostname = "reports.example.com";
+
+  it("accepts only successful tokens with the expected action and hostname", () => {
+    expect(isTrustedTurnstileResult({
+      success: true,
+      action: "community_report",
+      hostname,
+    }, hostname)).toBe(true);
+  });
+
+  it("rejects failed tokens, wrong actions, and unexpected hostnames", () => {
+    expect(isTrustedTurnstileResult({
+      success: false,
+      action: "community_report",
+      hostname,
+    }, hostname)).toBe(false);
+    expect(isTrustedTurnstileResult({
+      success: true,
+      action: "login",
+      hostname,
+    }, hostname)).toBe(false);
+    expect(isTrustedTurnstileResult({
+      success: true,
+      action: "community_report",
+      hostname: "attacker.example",
+    }, hostname)).toBe(false);
+    expect(isTrustedTurnstileResult({
+      success: true,
+      hostname,
+    }, hostname)).toBe(false);
   });
 });
 
