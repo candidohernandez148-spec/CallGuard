@@ -294,7 +294,7 @@ The allowlist is managed in the app and stored locally. Only valid phone numbers
 
 ### Local spam reputation
 
-- Users can add a valid phone number to an on-device spam list and classify it as fraud/scam, telemarketing, automated call, or other. Reports can be entered manually or created from an incoming call in the local activity history.
+- Users can add a valid phone number to an on-device spam list and classify it as possible fraud, identity impersonation, sales and advertising, automated calls, debt collection, surveys, silent or abandoned calls, harassment or threats, or another unwanted call. Reports can be entered manually or created from an incoming call in the local activity history.
 - Each report stores its canonical E.164 number, category, report timestamp, and origin (manual or history). The versioned v2 record format migrates valid v1 entries on first access and ignores malformed records.
 - The canonical-number index is stored alongside the records and queried with exact E.164 membership during call screening. Formatting variants normalize to the same number; suffix-only matches are never used.
 - The Reglas screen can search the list, filter by category, change a report's category, and remove an entry. The report date and origin are displayed when available.
