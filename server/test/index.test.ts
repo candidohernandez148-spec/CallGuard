@@ -37,12 +37,12 @@ describe("community reputation thresholds", () => {
   });
 
   it("requires at least 60 percent agreement", () => {
-    expect(buildReputation("+14155552671", rows(["SCAM", 2], ["ROBOCALL", 2))).signal)
+    expect(buildReputation("+14155552671", rows(["SCAM", 2], ["ROBOCALL", 2])).signal)
       .toBe("insufficient_consensus");
   });
 
   it("returns a community signal when threshold and agreement are met", () => {
-    expect(buildReputation("+14155552671", rows(["SCAM", 3], ["ROBOCALL", 1))).signal)
+    expect(buildReputation("+14155552671", rows(["SCAM", 3], ["ROBOCALL", 1])).signal)
       .toBe("reported_spam");
   });
 
