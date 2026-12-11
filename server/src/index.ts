@@ -127,6 +127,9 @@ token.addEventListener("keydown",event=>{if(event.key==="Enter"){offset=0;fetchR
 }
 
 async function handleAdminReports(request: Request, url: URL, env: Env): Promise<Response> {
+  if (!env.ADMIN_API_TOKEN || env.ADMIN_API_TOKEN.length < 32) {
+    return json({ error: "Panel administrativo sin configurar. Añade ADMIN_API_TOKEN como secreto del Worker." }, 503);
+  }
   if (!isAuthorizedAdmin(request.headers.get("authorization"), env.ADMIN_API_TOKEN)) {
     return json({ error: "No autorizado." }, 401);
   }
@@ -139,10 +142,14 @@ async function handleAdminReports(request: Request, url: URL, env: Env): Promise
       !allowedCategories) {
     return json({ error: "Parámetros de consulta no válidos." }, 400);
   }
-  const filter = category ? "WHERE category = ?" : "";
-  const countQuery = env.DB.prepare(`SELECT COUNT(*) AS total FROM spam_reports ${filter}`);
+  const filter = category ? "AND category = ?" : "";
+  const countQuery = env.DB.prepare(
+    `SELECT COUNT(*) AS total FROM spam_reports
+     WHERE created_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-180 days') ${filter}`,
+  );
   const rowsQuery = env.DB.prepare(
-    `SELECT id, phone_e164, category, created_at FROM spam_reports ${filter}
+    `SELECT id, phone_e164, category, created_at FROM spam_reports
+     WHERE created_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-180 days') ${filter}
      ORDER BY id DESC LIMIT ? OFFSET ?`,
   );
   const [countResult, rowsResult] = await Promise.all([
