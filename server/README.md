@@ -12,7 +12,7 @@ This is an **optional reputation service**, not part of the call-screening criti
 
 The API returns only aggregated category counts from the last 180 days. A `reported_spam` signal requires at least three reports and at least 60% agreement in one category. Otherwise the result is `insufficient_consensus` or `unknown`. **Unknown does not mean safe. A community signal is advisory and must never automatically block a call.**
 
-Supported categories: `SCAM`, `TELEMARKETING`, `ROBOCALL`, `OTHER`.
+Supported categories: `SCAM` (possible fraud), `IMPERSONATION` (identity impersonation), `TELEMARKETING` (sales and advertising), `ROBOCALL` (automated calls), `DEBT_COLLECTION` (debt collection), `SURVEY` (surveys), `SILENT_CALL` (silent or abandoned calls), `HARASSMENT` (harassment or threats), and `OTHER` (other unwanted calls). Existing reports retain their original category codes when migration `0002_expand_report_categories.sql` is applied; no historical report is silently reclassified.
 
 ## Deploy from a phone with GitHub Actions
 
