@@ -5,12 +5,12 @@ This is an **optional reputation service**, not part of the call-screening criti
 ## Endpoints
 
 - `GET /healthz` — service health.
-- `GET /report` — Spanish-language community report form with Turnstile and explicit consent.\n- `GET /admin` — private report review panel; requires the `ADMIN_API_TOKEN` Worker secret to use its API.\n- `GET /v1/admin/reports` — authenticated, paginated report listing; requires `Authorization: Bearer <ADMIN_API_TOKEN>`.
+- `GET /report` — Spanish-language community report form with Turnstile and explicit consent.\n- `GET /admin` — private report review panel; requires the `ADMIN_API_TOKEN` Worker secret to use its API.\n- `GET /v1/admin/reports` — authenticated, paginated list of unique numbers with total and per-category counts; requires `Authorization: Bearer <ADMIN_API_TOKEN>`.
 - `GET /privacy` — privacy notice for report submission.
 - `GET /v1/reputation?numbers=%2B14155552671,%2B442071838750` — batch lookup; 1–20 canonical E.164 numbers.
 - `POST /v1/reports` — submit a community report. Requires a valid Cloudflare Turnstile token.
 
-The API returns only aggregated category counts from the last 180 days. A `reported_spam` signal requires at least three reports and at least 60% agreement in one category. Otherwise the result is `insufficient_consensus` or `unknown`. **Unknown does not mean safe. A community signal is advisory and must never automatically block a call.**
+The API stores one permanent record per canonical phone number. Every accepted report increments that number's total and the counter for the selected category; different reports may select different categories. Existing per-submission data is consolidated by migration `0003_unique_permanent_numbers.sql`, preserving total and category counts. There is no scheduled expiry or 180-day retention limit. A `reported_spam` signal requires at least three reports and at least 60% agreement in one category across the number's full report history. Otherwise the result is `insufficient_consensus` or `unknown`. **Unknown does not mean safe. A community signal is advisory and must never automatically block a call.**
 
 Supported categories: `SCAM` (possible fraud), `IMPERSONATION` (identity impersonation), `TELEMARKETING` (sales and advertising), `ROBOCALL` (automated calls), `DEBT_COLLECTION` (debt collection), `SURVEY` (surveys), `SILENT_CALL` (silent or abandoned calls), `HARASSMENT` (harassment or threats), and `OTHER` (other unwanted calls). Existing reports retain their original category codes when migration `0002_expand_report_categories.sql` is applied; no historical report is silently reclassified.
 
@@ -40,7 +40,7 @@ The free plan is subject to Cloudflare's current quotas and terms; this reposito
 ## Privacy and abuse controls
 
 - The Worker application does not write contacts, call history, device identifiers, or IP addresses to its D1 reports table. Cloudflare may process technical request data under its own service terms.
-- The administrative report endpoint requires a separate `ADMIN_API_TOKEN` encrypted Worker secret. Never commit or share this token. The admin page is not indexed, uses no browser storage for the token, and returns individual numbers only after authentication.\n- A report intentionally transmits the selected phone number and category to Cloudflare after the user explicitly chooses to submit it. Do not submit reports silently.
+- The administrative endpoint requires a separate `ADMIN_API_TOKEN` encrypted Worker secret. Never commit or share this token. The admin page is not indexed, uses no browser storage for the token, and returns unique numbers with aggregated counts only after authentication.\n- A report intentionally transmits the selected phone number and category to Cloudflare after the user explicitly chooses to submit it. Repeated reports for the same number update its existing aggregate record instead of creating duplicate number entries. Do not submit reports silently.
 - Turnstile is required for each report. The server validates token success, exact hostname, and the `community_report` action.
 - The report endpoint is rate-limited before Turnstile verification. The IP is used transiently as the limiter key and is not persisted by this Worker.
 - Reports are community assertions, not verified facts. Keep the minimum consensus threshold and never auto-block solely from this API.
@@ -59,4 +59,4 @@ npm run typecheck
 npm run dev
 ```
 
-D1 schema is versioned in `migrations/`. Never put secrets in `wrangler.toml`, source code, or Git.
+D1 schema is versioned in `migrations/`. Apply migration `0003_unique_permanent_numbers.sql` to consolidate existing submissions; it preserves total and category counts before removing the old per-submission table. The Worker no longer runs scheduled data cleanup. Never put secrets in `wrangler.toml`, source code, or Git.
