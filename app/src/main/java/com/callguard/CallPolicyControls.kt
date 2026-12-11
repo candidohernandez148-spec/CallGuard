@@ -138,7 +138,7 @@ internal fun CallPolicyControls(section: CallGuardSection) {
     var spamNumberInput by remember { mutableStateOf("") }
     var spamCategory by remember { mutableStateOf(SpamCategory.SCAM) }
     var spamInputError by remember { mutableStateOf<String?>(null) }
-    var spamSearch by remember { mutableStateOf(\"\") }
+    var spamSearch by remember { mutableStateOf("") }
     var spamCategoryFilter by remember { mutableStateOf<SpamCategory?>(null) }
     var editingSpamNumber by remember { mutableStateOf<String?>(null) }
 
