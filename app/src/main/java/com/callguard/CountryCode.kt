@@ -21,6 +21,23 @@ internal object CountryCode {
             }
     }.getOrNull()
 
+    /**
+     * Regions that share one national numbering plan and are dialed as domestic calls
+     * (e.g. Puerto Rico is region PR in libphonenumber but is part of the US plan).
+     * Regions that merely share a calling code, such as US and CA, are NOT grouped.
+     */
+    private val domesticGroups: List<Set<String>> = listOf(
+        setOf("US", "PR", "GU", "VI", "AS", "MP"),
+        setOf("GB", "JE", "GG", "IM"),
+        setOf("FI", "AX"),
+        setOf("NO", "SJ"),
+        setOf("IT", "VA"),
+        setOf("AU", "CX", "CC")
+    )
+
+    fun isSameDomesticArea(first: String, second: String): Boolean =
+        first == second || domesticGroups.any { first in it && second in it }
+
     fun ownCallingCode(context: Context): String? =
         ownRegion(context)?.let(phoneUtil::getCountryCodeForRegion)?.takeIf { it > 0 }?.toString()
 
@@ -37,7 +54,7 @@ internal object CountryCode {
             val parsed = phoneUtil.parse(raw, region)
             val parsedRegion = phoneUtil.getRegionCodeForNumber(parsed)
             phoneUtil.isValidNumber(parsed) && parsedRegion != null &&
-                parsedRegion != "ZZ" && parsedRegion != region
+                parsedRegion != "ZZ" && !isSameDomesticArea(parsedRegion, region)
         }.getOrDefault(false)
     }
 }
