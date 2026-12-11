@@ -454,11 +454,7 @@ async function handleReputation(url: URL, env: Env): Promise<Response> {
   const placeholders = numbers.map(() => "?").join(",");
   const result = await env.DB.prepare(
     `SELECT * FROM community_numbers WHERE phone_e164 IN (${placeholders})`,
-  ).bind(...numbers).all<{
-      phone_e164: string; scam_count: number; impersonation_count: number;
-      telemarketing_count: number; robocall_count: number; debt_collection_count: number;
-      survey_count: number; silent_call_count: number; harassment_count: number; other_count: number;
-    }>();
+  ).bind(...numbers).all<Record<string, string | number>>();
 
   const grouped = new Map<string, ReputationRow[]>();
   const categoryColumns: [SpamCategory, string][] = [
