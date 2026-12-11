@@ -1,0 +1,15 @@
+name = "callguard-reputation-api"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[ observability ]
+enabled = true
+
+[[ d1_databases ]]
+binding = "DB"
+database_name = "callguard-reputation"
+database_id = "REPLACE_WITH_DATABASE_ID"
+migrations_dir = "migrations"
+
+[ vars ]
+MIN_REPORTS_FOR_SIGNAL = "3"
