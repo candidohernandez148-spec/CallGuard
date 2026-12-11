@@ -4,7 +4,7 @@ import android.content.Context
 
 internal class CallGuardPreferences(context: Context) {
     private val appContext = context.applicationContext
-    private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+    private val preferences = appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
 
     fun getAllowedNumbers(): List<String> =
         preferences.getStringSet(KEY_ALLOWED_NUMBERS, emptySet())
@@ -14,12 +14,11 @@ internal class CallGuardPreferences(context: Context) {
 
     fun addAllowedNumber(number: String): Boolean {
         val cleaned = number.trim()
-        if (cleaned.isEmpty()) return false
+        if (!PhoneNumbers.isValidPhoneNumber(cleaned, CountryCode.ownRegion(appContext))) return false
 
         val current = preferences.getStringSet(KEY_ALLOWED_NUMBERS, emptySet())
             .orEmpty()
             .toMutableSet()
-        if (cleaned.none(Char::isDigit)) return false
         val region = CountryCode.ownRegion(appContext)
         val alreadyExists = current.any { PhoneNumbers.matches(it, cleaned, region) }
         if (alreadyExists) return false
