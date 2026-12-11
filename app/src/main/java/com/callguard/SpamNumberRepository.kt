@@ -87,12 +87,14 @@ internal class SpamNumberRepository(context: Context) {
     fun isReportedSpam(number: String, region: String?): Boolean = synchronized(storageLock) {
         ensureCurrentSchema()
         val canonical = PhoneNumbers.toE164(number, region) ?: return@synchronized false
-        canonical in readSet(KEY_NUMBER_INDEX)
+        runCatching {
+            preferences.getStringSet(KEY_NUMBER_INDEX, emptySet()).orEmpty().contains(canonical)
+        }.getOrDefault(false)
     }
 
     /** Upgrade v1 records once, retaining every valid report and ignoring malformed entries. */
     private fun ensureCurrentSchema() {
-        if (preferences.getInt(KEY_SCHEMA_VERSION, 0) >= CURRENT_SCHEMA_VERSION) return
+        if (runCatching { preferences.getInt(KEY_SCHEMA_VERSION, 0) }.getOrDefault(0) >= CURRENT_SCHEMA_VERSION) return
         val decoded = readEntries().mapNotNull(SpamNumberRecordCodec::decode)
             .distinctBy { it.number }
         val records = decoded.mapTo(mutableSetOf(), SpamNumberRecordCodec::encode)
