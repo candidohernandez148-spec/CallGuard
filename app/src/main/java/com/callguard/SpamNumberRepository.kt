@@ -52,8 +52,18 @@ internal class SpamNumberRepository(context: Context) {
     }
 
     fun isReportedSpam(number: String, region: String?): Boolean {
-        if (!PhoneNumbers.isValidPhoneNumber(number, region)) return false
-        return getReportedNumbers().any { PhoneNumbers.matches(it.number, number, region) }
+        val canonical = PhoneNumbers.toE164(number, region) ?: return false
+        // The stored list is already canonical E.164, so compare exact values on the
+        // screening path instead of reparsing every entry during an incoming call.
+        return preferences.getStringSet(KEY_REPORTED_NUMBERS, emptySet())
+            .orEmpty()
+            .any { value ->
+                val parts = value.split('|', limit = 3)
+                parts.size == 3 &&
+                    parts[0] == "v1" &&
+                    runCatching { SpamCategory.valueOf(parts[1]) }.isSuccess &&
+                    parts[2] == canonical
+            }
     }
 
     private fun parse(value: String): ReportedSpamNumber? {
