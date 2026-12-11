@@ -40,7 +40,7 @@ internal object BlockedCallNotifier {
         )
 
         val intent = Intent(context, MainActivity::class.java)
-            .putExtra("open_blocked_history", true)
+            .putExtra(MainActivity.EXTRA_OPEN_ACTIVITY, true)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val pending = PendingIntent.getActivity(
             context, 4102, intent,
