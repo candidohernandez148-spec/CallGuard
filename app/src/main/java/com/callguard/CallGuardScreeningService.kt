@@ -30,7 +30,7 @@ class CallGuardScreeningService : CallScreeningService() {
                     number = number,
                     displayName = displayName,
                     direction = CallHistoryDirection.OUTGOING,
-                    outcome = CallHistoryOutcome.PLACED
+                    outcome = CallHistoryOutcome.OUTGOING_DETECTED
                 )
             }.onFailure { Log.w(TAG, "Unable to record outgoing call", it) }
             return
@@ -143,7 +143,7 @@ class CallGuardScreeningService : CallScreeningService() {
                 outcome = when {
                     !allow && silence -> CallHistoryOutcome.SILENCED
                     !allow -> CallHistoryOutcome.BLOCKED
-                    else -> CallHistoryOutcome.ALLOWED
+                    else -> CallHistoryOutcome.INCOMING_DETECTED
                 }
             )
             if (!allow) {
