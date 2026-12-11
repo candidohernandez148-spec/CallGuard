@@ -44,6 +44,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -61,6 +62,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 class MainActivity : ComponentActivity() {
@@ -119,6 +121,7 @@ private fun CallGuardScreen(openActivityRequests: Int) {
         mutableStateOf(permissionPrefs.getBoolean("contacts_prompt_attempted", false))
     }
     var protectionEnabled by remember { mutableStateOf(policy.isEnabled()) }
+    var pauseExpiry by remember { mutableLongStateOf(policy.pausedUntil()) }
     var blockedCount by remember { mutableStateOf(policy.blockedHistory().size) }
     var protectionStatus by remember {
         mutableStateOf(protectionStatusText(policy, roleGranted, contactsPermissionGranted))
@@ -131,6 +134,7 @@ private fun CallGuardScreen(openActivityRequests: Int) {
                 roleGranted = isCallScreeningRoleGranted(context)
                 contactsPromptAttempted = permissionPrefs.getBoolean("contacts_prompt_attempted", false)
                 protectionEnabled = policy.isEnabled()
+                pauseExpiry = policy.pausedUntil()
                 contactsPermissionGranted = hasContactsPermission(context)
                 contactCountRefreshKey++
                 blockedCount = policy.blockedHistory().size
@@ -141,6 +145,7 @@ private fun CallGuardScreen(openActivityRequests: Int) {
         val policyPreferences = context.getSharedPreferences("callguard_policy", Context.MODE_PRIVATE)
         val policyListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
             protectionEnabled = policy.isEnabled()
+            pauseExpiry = policy.pausedUntil()
             protectionStatus = protectionStatusText(policy, roleGranted, contactsPermissionGranted)
         }
         policyPreferences.registerOnSharedPreferenceChangeListener(policyListener)
@@ -170,6 +175,12 @@ private fun CallGuardScreen(openActivityRequests: Int) {
         contactNumberCount = if (contactsPermissionGranted) {
             withContext(Dispatchers.IO) { ContactsRepository.getContactCount(context) }
         } else 0
+    }
+
+    LaunchedEffect(pauseExpiry) {
+        val remaining = pauseExpiry - System.currentTimeMillis()
+        if (remaining > 0L) delay(remaining)
+        protectionStatus = protectionStatusText(policy, roleGranted, contactsPermissionGranted)
     }
 
     MaterialTheme(
