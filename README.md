@@ -57,6 +57,7 @@ CallGuard keeps its Android-native Kotlin + Jetpack Compose app and Rust number 
 - Temporary pauses of 30, 60, or 120 minutes.
 - Optional repeat-caller handling: a second call from the same number within three minutes is allowed. This exception does not override the strict “Nobody” mode.
 - A local blocked-call history capped at 100 entries.
+- A local activity history for incoming and outgoing call-screening events. These entries mean the call was detected by Android Telecom; they do not claim that the call was answered, connected, missed, or completed. The screening role does not provide final call outcomes or duration.
 - A local allowlist editor in the home screen.
 
 The schedule and pause are evaluated at call time. The screening service stays short and synchronous; it does not run a permanent background polling loop. If the contacts provider or native matcher fails unexpectedly, the service allows the call rather than accidentally rejecting a legitimate caller.
