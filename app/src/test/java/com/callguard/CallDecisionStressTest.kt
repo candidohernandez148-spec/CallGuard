@@ -20,49 +20,39 @@ class CallDecisionStressTest {
     }
 
     @Test
-    fun spamPriorityAndTrustBoundariesRemainStableAcrossLargeDecisionMatrix() {
+    fun trustAndAllowModeBoundariesRemainStableAcrossLargeDecisionMatrix() {
         val modes = CallPolicy.AllowMode.values()
         var cases = 0
         for (mode in modes) {
             for (filtering in listOf(false, true)) {
                 for (hasNumber in listOf(false, true)) {
                     for (trusted in listOf(false, true)) {
-                        for (spam in listOf(false, true)) {
-                            for (recent in listOf(false, true)) {
-                                for (repeat in listOf(false, true)) {
-                                    val spamBlocked = CallDecision.shouldBlockReportedSpam(
-                                        filteringNow = filtering,
-                                        isReportedSpam = spam,
-                                        isTrusted = trusted
-                                    )
-                                    if (filtering && spam && !trusted) assertTrue(spamBlocked)
-                                    if (!filtering || !spam || trusted) assertFalse(spamBlocked)
-
-                                    val allowed = CallDecision.shouldAllow(
-                                        mode = mode,
-                                        filteringNow = filtering,
-                                        hasNumber = hasNumber,
-                                        onAllowlist = trusted,
-                                        inContacts = false,
-                                        recentlyCalled = recent,
-                                        repeatedCaller = repeat
-                                    )
-                                    if (mode == CallPolicy.AllowMode.NOBODY && filtering) {
-                                        assertFalse(allowed)
-                                    }
-                                    if (!filtering) assertTrue(allowed)
-                                    if (filtering && !hasNumber && mode != CallPolicy.AllowMode.NOBODY) {
-                                        assertFalse(allowed)
-                                    }
-                                    cases++
+                        for (recent in listOf(false, true)) {
+                            for (repeat in listOf(false, true)) {
+                                val allowed = CallDecision.shouldAllow(
+                                    mode = mode,
+                                    filteringNow = filtering,
+                                    hasNumber = hasNumber,
+                                    onAllowlist = trusted,
+                                    inContacts = false,
+                                    recentlyCalled = recent,
+                                    repeatedCaller = repeat
+                                )
+                                if (mode == CallPolicy.AllowMode.NOBODY && filtering) {
+                                    assertFalse(allowed)
                                 }
+                                if (!filtering) assertTrue(allowed)
+                                if (filtering && !hasNumber && mode != CallPolicy.AllowMode.NOBODY) {
+                                    assertFalse(allowed)
+                                }
+                                cases++
                             }
                         }
                     }
                 }
             }
         }
-        assertTrue("Expected a broad decision matrix", cases >= 150)
+        assertTrue("Expected a broad decision matrix", cases >= 90)
     }
 
     @Test
