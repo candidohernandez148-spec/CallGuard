@@ -103,7 +103,6 @@ export function renderReportPage(sitekey: string, nonce: string): string {
     .notice{padding:12px;border-radius:10px;background:#0f1929;font-size:.92rem}
     a{color:#b9d5ff}
   </style>
-  <script nonce="${safeNonce}" src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>
 </head>
 <body>
 <main>
@@ -120,7 +119,7 @@ export function renderReportPage(sitekey: string, nonce: string): string {
       <option value="ROBOCALL">Llamada automatizada</option>
       <option value="OTHER">Otro motivo no deseado</option>
     </select>
-    <div class="cf-turnstile" data-sitekey="${safeSitekey}" data-action="community_report" data-callback="onTurnstileSuccess" data-expired-callback="onTurnstileExpired" data-error-callback="onTurnstileExpired"></div>
+    <div id="turnstile-widget" class="cf-turnstile" aria-label="Verificación antiabuso"></div>
     <label class="consent" for="consent">
       <input id="consent" type="checkbox" required>
       <span>Autorizo enviar este número y la categoría seleccionada a CallGuard para generar estadísticas comunitarias. Entiendo que el reporte no demuestra por sí solo que el número sea fraudulento.</span>
@@ -132,12 +131,26 @@ export function renderReportPage(sitekey: string, nonce: string): string {
 </main>
 <script nonce="${safeNonce}">
   let turnstileToken = "";
+  let turnstileWidgetId = null;
+  const sitekey = "${safeSitekey}";
   const form = document.getElementById("report-form");
   const submit = document.getElementById("submit");
   const status = document.getElementById("status");
   const consent = document.getElementById("consent");
   window.onTurnstileSuccess = token => { turnstileToken = token; updateSubmit(); };
   window.onTurnstileExpired = () => { turnstileToken = ""; updateSubmit(); };
+  window.onTurnstileApiReady = () => {
+    turnstileWidgetId = window.turnstile.render("#turnstile-widget", {
+      sitekey, action: "community_report",
+      callback: window.onTurnstileSuccess,
+      "expired-callback": window.onTurnstileExpired,
+      "error-callback": window.onTurnstileExpired
+    });
+  };
+  const turnstileScript = document.createElement("script");
+  turnstileScript.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=onTurnstileApiReady";
+  turnstileScript.async = true; turnstileScript.defer = true; turnstileScript.nonce = "${safeNonce}";
+  document.head.appendChild(turnstileScript);
   function updateSubmit() { submit.disabled = !(consent.checked && turnstileToken); }
   consent.addEventListener("change", updateSubmit);
   form.addEventListener("submit", async event => {
@@ -148,31 +161,20 @@ export function renderReportPage(sitekey: string, nonce: string): string {
       status.textContent = "Escribe el número completo en formato internacional, por ejemplo +5215512345678.";
       return;
     }
-    if (!consent.checked || !turnstileToken) {
-      status.textContent = "Acepta el envío y completa la verificación.";
-      return;
-    }
-    submit.disabled = true;
-    status.textContent = "Enviando reporte…";
+    if (!consent.checked || !turnstileToken) { status.textContent = "Acepta el envío y completa la verificación."; return; }
+    submit.disabled = true; status.textContent = "Enviando reporte…";
     try {
-      const response = await fetch("/v1/reports", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ number, category, turnstileToken })
-      });
+      const response = await fetch("/v1/reports", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ number, category, turnstileToken }) });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "No se pudo enviar el reporte.");
       status.textContent = "Reporte recibido. Gracias por ayudar a la comunidad.";
-      form.reset();
-      turnstileToken = "";
-      if (window.turnstile) window.turnstile.reset();
+      form.reset(); turnstileToken = "";
+      if (window.turnstile && turnstileWidgetId !== null) window.turnstile.reset(turnstileWidgetId);
     } catch (error) {
       status.textContent = error instanceof Error ? error.message : "Error temporal. Inténtalo más tarde.";
       turnstileToken = "";
-      if (window.turnstile) window.turnstile.reset();
-    } finally {
-      updateSubmit();
-    }
+      if (window.turnstile && turnstileWidgetId !== null) window.turnstile.reset(turnstileWidgetId);
+    } finally { updateSubmit(); }
   });
 </script>
 </body>
