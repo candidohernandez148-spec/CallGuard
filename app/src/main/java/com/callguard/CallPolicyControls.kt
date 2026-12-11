@@ -45,6 +45,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -64,6 +65,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.coroutines.delay
 
 private val AccentGreen = Color(0xFF67C99A)
 private val AccentBlue = Color(0xFF5798F2)
@@ -92,6 +94,14 @@ internal fun CallPolicyControls(section: CallGuardSection) {
     }
     var pausedUntil by remember { mutableStateOf(policy.pausedUntil()) }
     var historyEntries by remember { mutableStateOf(policy.callHistory()) }
+
+    LaunchedEffect(pausedUntil) {
+        val remaining = pausedUntil - System.currentTimeMillis()
+        if (remaining > 0L) delay(remaining)
+        if (pausedUntil > 0L && policy.pausedUntil() <= System.currentTimeMillis()) {
+            pausedUntil = 0L
+        }
+    }
 
     DisposableEffect(context, policy) {
         val preferences = context.getSharedPreferences("callguard_policy", android.content.Context.MODE_PRIVATE)
