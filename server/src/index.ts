@@ -15,7 +15,7 @@ const MIN_REPORTS_DEFAULT = 3;
 const TURNSTILE_REPORT_ACTION = "community_report";
 
 export function isE164(value: unknown): value is string {
-  return typeof value === "string" && /^\\+[1-9]\\d{7,14}$/.test(value);
+  return typeof value === "string" && /^\+[1-9]\d{7,14}$/.test(value);
 }
 
 export function isSpamCategory(value: unknown): value is SpamCategory {
@@ -144,7 +144,7 @@ export function renderReportPage(sitekey: string, nonce: string): string {
     event.preventDefault();
     const number = document.getElementById("phone").value.trim();
     const category = document.getElementById("category").value;
-    if (!/^\\+[1-9]\\d{7,14}$/.test(number)) {
+    if (!/^\+[1-9]\d{7,14}$/.test(number)) {
       status.textContent = "Escribe el número completo en formato internacional, por ejemplo +5215512345678.";
       return;
     }
