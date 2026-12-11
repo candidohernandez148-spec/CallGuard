@@ -272,7 +272,7 @@ These events only mean Android delivered call details to CallGuard. They do **no
 
 - **Contactos:** allow numbers found in the device contacts, plus saved allowlist entries and enabled exceptions.
 - **Mi lista:** allow numbers explicitly saved in CallGuard's allowlist, plus enabled exceptions. Contact membership alone does not grant access in this mode.
-- **Nadie:** reject numbered incoming calls while protection is active; the mode intentionally overrides repeat-caller and recent-callback exceptions.
+- **Nadie:** reject every incoming call delivered to the screening service while protection is active, including private numbers. This mode overrides contacts, the saved allowlist, repeat callers, and recent-callback exceptions.
 
 The allowlist is managed in the app and stored locally. Only valid phone numbers are accepted; malformed text is rejected. Number comparison is strict: CallGuard does not match two numbers merely because their last seven digits are equal. The Rust fast path accepts exact full-digit matches with ordinary phone formatting, while Kotlin/libphonenumber handles valid regional equivalents.
 
@@ -344,7 +344,7 @@ The GitHub Actions workflow `.github/workflows/android.yml` runs on pushes to `m
 
 - Rust unit tests run with synthetic inputs.
 - Android Debug APK is built.
-- Kotlin/JVM unit tests run with simulated policy inputs.
+- Kotlin/JVM unit tests run with simulated policy inputs, including strict phone-number validation, permission requirements, and daytime/overnight schedule boundaries.
 - On non-pull-request runs, the workflow also prepares the configured signing keystore and builds a signed Release APK.
 - Debug and signed Release APKs are uploaded as workflow artifacts when their corresponding build steps run.
 
