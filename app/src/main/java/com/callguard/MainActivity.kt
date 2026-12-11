@@ -73,6 +73,12 @@ class MainActivity : ComponentActivity() {
 @androidx.compose.runtime.Composable
 private fun CallGuardScreen() {
     val context = LocalContext.current
+    val appVersionLabel = remember(context) {
+        runCatching {
+            val packageInfo = context.packageManager.getPackageInfo(context.packageName, 0)
+            "Versión ${packageInfo.versionName ?: "desconocida"} (${packageInfo.longVersionCode})"
+        }.getOrDefault("Versión no disponible")
+    }
     val policy = remember { CallPolicy(context) }
     var selectedSection by remember { mutableStateOf(CallGuardSection.PROTECTION) }
     var contactsPermissionGranted by remember {
@@ -382,7 +388,12 @@ private fun CallGuardScreen() {
                 Text(
                     "PRIVACIDAD  ·  Todo permanece en tu teléfono",
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f),
-                    fontSize = 11.sp,
+                    fontSize = 11.sp
+                )
+                Text(
+                    appVersionLabel,
+                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.42f),
+                    fontSize = 10.sp,
                     modifier = Modifier.padding(bottom = 12.dp)
                 )
             }
