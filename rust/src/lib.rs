@@ -107,6 +107,18 @@ mod tests {
     }
 
     #[test]
+    fn large_allowlist_stress_keeps_exact_matching() {
+        let mut allowlist: Vec<String> = (0..10_000)
+            .map(|index| format!("+1 202 555 {:04}", index % 10_000))
+            .collect();
+        allowlist.push("+52 (998) 123-4567".to_string());
+
+        assert!(is_allowed(Some("+52 998 123 4567"), &allowlist));
+        assert!(!is_allowed(Some("+52 999 123 4567"), &allowlist));
+        assert!(!is_allowed(Some("unknown-1234567"), &allowlist));
+    }
+
+    #[test]
     fn normalization_keeps_only_supported_phone_formatting() {
         assert_eq!(phone_digits("+52 (998)-123.4567").as_deref(), Some("529981234567"));
         assert_eq!(phone_digits("private-1234567"), None);
