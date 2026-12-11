@@ -25,10 +25,12 @@ class CallGuardScreeningService : CallScreeningService() {
             }
             return
         }
+        var numberReadFailed = false
         val number = try {
             phoneNumber(details)
         } catch (error: Exception) {
-            Log.w(TAG, "Unable to read call number; treating it as unavailable", error)
+            numberReadFailed = true
+            Log.w(TAG, "Unable to read call number; allowing the call", error)
             null
         }
 
@@ -58,8 +60,12 @@ class CallGuardScreeningService : CallScreeningService() {
         var silence = false
 
         try {
-            reason = if (policy.isEnabled() && !policy.isPaused()) "outside schedule" else "protection inactive"
-            if (policy.isFilteringNow()) {
+            if (numberReadFailed) {
+                reason = "call details unavailable"
+            } else {
+                reason = if (policy.isEnabled() && !policy.isPaused()) "outside schedule" else "protection inactive"
+            }
+            if (!numberReadFailed && policy.isFilteringNow()) {
                 val mode = policy.allowMode()
                 val filteringNow = true
                 val contactsPermission =
