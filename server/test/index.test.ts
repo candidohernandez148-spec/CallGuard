@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   buildReputation,
   isE164,
+  normalizeCommunityPhoneNumber,
   isSpamCategory,
   getTurnstileFailureCode,
   isTrustedTurnstileResult,
@@ -23,6 +24,25 @@ describe("E.164 validation", () => {
     for (const value of ["5551234567", "++14155552671", "\\+14155552671", "+0123456789", "+123", "+1234567890123456", " +14155552671"]) {
       expect(isE164(value)).toBe(false);
     }
+  });
+});
+
+
+describe("international community phone normalization", () => {
+  it("normalizes national Mexican formatting to one E.164 value", () => {
+    expect(normalizeCommunityPhoneNumber("55 9973 5011", "MX")).toBe("+525599735011");
+    expect(normalizeCommunityPhoneNumber("(55) 9973-5011", "mx")).toBe("+525599735011");
+  });
+
+  it("accepts international input even when a different country is selected", () => {
+    expect(normalizeCommunityPhoneNumber("+52 55 9973 5011", "US")).toBe("+525599735011");
+  });
+
+  it("rejects invalid numbers and invalid region codes", () => {
+    expect(normalizeCommunityPhoneNumber("123", "MX")).toBe(null);
+    expect(normalizeCommunityPhoneNumber("55 9973 5011", "MEX")).toBe(null);
+    expect(normalizeCommunityPhoneNumber("", "MX")).toBe(null);
+    expect(normalizeCommunityPhoneNumber(5599735011, "MX")).toBe(null);
   });
 });
 
@@ -205,6 +225,11 @@ describe("Turnstile report page", () => {
     expect(html).toContain('id="consent" type="checkbox" required');
     expect(html).toContain('fetch("/v1/reports"');
     expect(html).toContain("turnstileToken");
+    expect(html).toContain('initialCountry: "mx"');
+    expect(html).toContain("formatAsYouType: true");
+    expect(html).toContain("phoneInput.getNumber()");
+    expect(html).toContain("phoneInput.getSelectedCountryData().iso2");
+    expect(html).toContain("intl-tel-input@29.5.12");
     expect(html).toContain('value="IMPERSONATION"');
     expect(html).toContain('value="DEBT_COLLECTION"');
     expect(html).toContain('value="HARASSMENT"');
