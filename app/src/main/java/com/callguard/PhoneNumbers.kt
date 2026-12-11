@@ -17,6 +17,29 @@ internal object PhoneNumbers {
         }.getOrDefault(false)
     }
 
+    /**
+     * Canonical E.164 form (for example +529981234567), or null when the text is not a valid
+     * number. Stored numbers use this form so they keep their meaning if the SIM region changes.
+     */
+    fun toE164(number: String, region: String? = null): String? {
+        val raw = number.trim()
+        if (!isPhoneText(raw)) return null
+        return runCatching {
+            val parsed = util.parse(raw, normalizedRegion(region))
+            if (util.isValidNumber(parsed)) {
+                util.format(parsed, PhoneNumberUtil.PhoneNumberFormat.E164)
+            } else null
+        }.getOrNull()
+    }
+
+    /** Readable form for lists; legacy national-format entries are shown as stored. */
+    fun displayFormat(stored: String): String = runCatching {
+        val parsed = util.parse(stored.trim(), "ZZ")
+        if (util.isValidNumber(parsed)) {
+            util.format(parsed, PhoneNumberUtil.PhoneNumberFormat.INTERNATIONAL)
+        } else stored
+    }.getOrDefault(stored)
+
     fun matches(first: String, second: String, region: String? = null): Boolean {
         val a = first.trim()
         val b = second.trim()
