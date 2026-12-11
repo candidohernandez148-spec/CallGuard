@@ -58,11 +58,8 @@ internal class CallPolicy(context: Context) {
     fun isFilteringNow(now: Calendar = Calendar.getInstance()): Boolean {
         if (!isEnabled() || isPaused()) return false
         if (!isScheduleEnabled()) return true
-        val start = scheduleStart()
-        val end = scheduleEnd()
-        if (start == end) return true
         val minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
-        return if (start < end) minute in start until end else minute >= start || minute < end
+        return CallDecision.isWithinSchedule(minute, scheduleStart(), scheduleEnd())
     }
 
     fun repeatedAllowed() = prefs.getBoolean("allow_repeated", true)
