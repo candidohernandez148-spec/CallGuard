@@ -5,6 +5,8 @@ This is an **optional reputation service**, not part of the call-screening criti
 ## Endpoints
 
 - `GET /healthz` — service health.
+- `GET /report` — Spanish-language community report form with Turnstile and explicit consent.
+- `GET /privacy` — privacy notice for report submission.
 - `GET /v1/reputation?numbers=%2B14155552671,%2B442071838750` — batch lookup; 1–20 canonical E.164 numbers.
 - `POST /v1/reports` — submit a community report. Requires a valid Cloudflare Turnstile token.
 
@@ -17,7 +19,7 @@ Supported categories: `SCAM`, `TELEMARKETING`, `ROBOCALL`, `OTHER`.
 No computer, terminal, Node.js, or Wrangler installation is required. The repository includes a manual deployment workflow at `.github/workflows/deploy-reputation-api.yml`.
 
 1. In the Cloudflare dashboard, open **Workers & Pages → D1 SQL Database** and create a database named `callguard-reputation`. Copy its database ID.
-2. In Cloudflare, create a Turnstile widget for the eventual app reporting flow. Configure its hostname to the exact HTTPS origin that will host the widget. The `community_report` action is supplied by the client-side widget render configuration (for example, the `data-action` attribute or render options), not by the hostname setting. The native Android app will need to host the widget in a WebView; Turnstile does not run natively in Android.
+2. Create a Turnstile widget in Managed mode and allow the exact hostname `callguard-reputation-api.hernandezcm165.workers.dev`. The hosted form at `/report` supplies the `community_report` action in the widget markup. Turnstile does not run natively in Android; a future native-app flow would need a carefully reviewed WebView integration.
 3. Create a Cloudflare API token with only the permissions needed to deploy Workers and manage D1 for this account. Do not use the Global API Key.
 4. In the GitHub repository, open **Settings → Secrets and variables → Actions**.
 5. Under **Variables**, add:
@@ -26,8 +28,8 @@ No computer, terminal, Node.js, or Wrangler installation is required. The reposi
 6. Under **Secrets**, add:
    - `CLOUDFLARE_API_TOKEN` = the scoped API token from step 3.
 7. Open the repository's **Actions** tab, choose **Deploy CallGuard reputation API**, press **Run workflow**, and confirm.
-8. After deployment, open the Worker `callguard-reputation-api` in Cloudflare, add `TURNSTILE_SECRET` under **Settings → Variables and Secrets** as an encrypted secret and add `TURNSTILE_EXPECTED_HOSTNAME` as a plain-text variable containing only the exact hostname configured in the widget (without scheme or path).
-9. Check the deployed `/healthz` endpoint. Do not enable report submission in the app until Turnstile and rate limiting are configured and the app has an explicit consent flow.
+8. In **Workers & Pages → callguard-reputation-api → Settings → Variables and Secrets**, save `TURNSTILE_SECRET` as an encrypted secret. Set `TURNSTILE_SITEKEY` as a plain-text variable to the widget's public Sitekey, and `TURNSTILE_EXPECTED_HOSTNAME` as a plain-text variable to `callguard-reputation-api.hernandezcm165.workers.dev` (hostname only, no scheme or path). Never put the Secret key in a variable, source file, or Git.
+9. Open `https://callguard-reputation-api.hernandezcm165.workers.dev/report`, complete a real test submission with a number you control, and confirm the API responds with success. `/report` remains unavailable until the public `TURNSTILE_SITEKEY` variable is set. Also check `/healthz`.
 
 The Worker also has a built-in approximate rate limit of five report attempts per minute per source IP at each Cloudflare location. The IP is used only as the rate-limit key; it is not inserted into D1 or written by application code. Mobile carrier NATs, workplaces, and shared Wi-Fi can cause multiple legitimate users to share one IP and therefore share this limit. Cloudflare's Workers Rate Limiting API is approximate and location-local, not a strict global quota.
 
@@ -43,14 +45,14 @@ The free plan is subject to Cloudflare's current quotas and terms; this reposito
 - The report endpoint is rate-limited before Turnstile verification. The IP is used transiently as the limiter key and is not persisted by this Worker.
 - Reports are community assertions, not verified facts. Keep the minimum consensus threshold and never auto-block solely from this API.
 - Provide a clear in-app explanation and consent before any number is transmitted.
-- The Android app is not connected to this API yet. No INTERNET permission or network dependency has been added to the Android app in this change.
+- The Android app is not connected to this API yet. No INTERNET permission or network dependency has been added to the Android app in this change. The hosted `/report` page is the only report-submission client at this stage; do not claim that reporting is integrated into Android until a separate privacy-reviewed consent flow and network permission change are approved.
 
 ## Local development
 
 ```sh
 npm install
 cp .dev.vars.example .dev.vars
-# Fill TURNSTILE_SECRET and TURNSTILE_EXPECTED_HOSTNAME only if testing report submission
+# Fill TURNSTILE_SECRET, TURNSTILE_SITEKEY, and TURNSTILE_EXPECTED_HOSTNAME only if testing report submission
 npm run db:local
 npm test
 npm run typecheck
