@@ -2,23 +2,28 @@ use jni::objects::{JObject, JObjectArray, JString};
 use jni::sys::{jboolean, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
 
-fn digits_only(value: &str) -> String {
-    value.chars().filter(char::is_ascii_digit).collect()
+fn phone_digits(value: &str) -> Option<String> {
+    let mut digits = String::new();
+    for character in value.chars() {
+        if character.is_ascii_digit() {
+            digits.push(character);
+        } else if !matches!(character, '+' | ' ' | '-' | '(' | ')' | '.') {
+            return None;
+        }
+    }
+    if digits.len() < 7 {
+        return None;
+    }
+    Some(digits)
 }
 
 fn is_allowed(incoming: Option<&str>, allowed: &[String]) -> bool {
-    let Some(incoming) = incoming else {
+    let Some(incoming) = incoming.and_then(phone_digits) else {
         return false;
     };
 
-    let candidate = digits_only(incoming);
-    if candidate.is_empty() {
-        return false;
-    }
-
     allowed.iter().any(|entry| {
-        let normalized = digits_only(entry);
-        !normalized.is_empty() && normalized == candidate
+        phone_digits(entry).is_some_and(|normalized| normalized == incoming)
     })
 }
 
@@ -64,10 +69,10 @@ pub extern "system" fn Java_com_callguard_NativeFilter_nativeShouldAllow(
 
 #[cfg(test)]
 mod tests {
-    use super::{digits_only, is_allowed};
+    use super::{is_allowed, phone_digits};
 
     #[test]
-    fn matches_numbers_after_removing_formatting() {
+    fn matches_numbers_after_removing_phone_formatting() {
         assert!(is_allowed(
             Some("+52 (998) 123-4567"),
             &["+52 998 123 4567".to_string()]
@@ -83,7 +88,20 @@ mod tests {
     }
 
     #[test]
-    fn normalization_keeps_only_digits() {
-        assert_eq!(digits_only("+52 (998)-123"), "52998123");
+    fn rejects_alphabetic_or_unexpected_characters() {
+        let allowlist = vec!["private 1234567".to_string()];
+        assert!(!is_allowed(Some("unknown-1234567"), &allowlist));
+        assert!(!is_allowed(Some("1234567;123"), &allowlist));
+    }
+
+    #[test]
+    fn rejects_too_short_digit_sequences() {
+        assert!(!is_allowed(Some("123456"), &["123456".to_string()]));
+    }
+
+    #[test]
+    fn normalization_keeps_only_supported_phone_formatting() {
+        assert_eq!(phone_digits("+52 (998)-123.4567").as_deref(), Some("529981234567"));
+        assert_eq!(phone_digits("private-1234567"), None);
     }
 }
