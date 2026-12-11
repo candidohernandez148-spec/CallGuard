@@ -101,7 +101,10 @@ internal fun CallPolicyControls(section: CallGuardSection) {
         }
         val owner = context as? LifecycleOwner
         val lifecycleObserver = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) refreshHistory()
+            if (event == Lifecycle.Event.ON_RESUME) {
+                refreshHistory()
+                pausedUntil = policy.pausedUntil()
+            }
         }
         preferences.registerOnSharedPreferenceChangeListener(preferencesListener)
         owner?.lifecycle?.addObserver(lifecycleObserver)
@@ -207,6 +210,31 @@ PolicyGroup(title = "Excepciones", modifier = Modifier.fillMaxWidth()) {
                 onCheckedChange = { allowRecent = it; policy.setRecentCallbacksAllowed(it) }
             )
         }
+        PolicyGroup(title = "Pausa temporal", modifier = Modifier.fillMaxWidth()) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(30, 60, 120).forEach { minutes ->
+                    OutlinedButton(
+                        onClick = {
+                            policy.pauseForMinutes(minutes)
+                            pausedUntil = policy.pausedUntil()
+                        },
+                        modifier = Modifier.weight(1f)
+                    ) { Text(if (minutes == 120) "2 h" else if (minutes == 60) "1 h" else "30 min") }
+                }
+            }
+            if (pausedUntil > System.currentTimeMillis()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Rounded.PauseCircle, contentDescription = null, tint = AccentOrange)
+                    Spacer(Modifier.size(8.dp))
+                    Text(
+                        "Pausada hasta " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(pausedUntil)),
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedButton(onClick = { policy.resume(); pausedUntil = 0L }) { Text("Reanudar") }
+                }
+            }
+        }
             }
             if (section == CallGuardSection.RULES) PolicyModule(title = "REGLAS", width = moduleWidth) {
 PolicyGroup(title = "Protección avanzada", modifier = Modifier.fillMaxWidth()) {
@@ -308,31 +336,6 @@ PolicyGroup(title = "Horario", modifier = Modifier.fillMaxWidth()) {
         }
             }
             if (section == CallGuardSection.ACTIVITY) PolicyModule(title = "ACTIVIDAD", width = moduleWidth) {
-PolicyGroup(title = "Pausa temporal", modifier = Modifier.fillMaxWidth()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(30, 60, 120).forEach { minutes ->
-                    OutlinedButton(
-                        onClick = {
-                            policy.pauseForMinutes(minutes)
-                            pausedUntil = policy.pausedUntil()
-                        },
-                        modifier = Modifier.weight(1f)
-                    ) { Text(if (minutes == 120) "2 h" else if (minutes == 60) "1 h" else "30 min") }
-                }
-            }
-            if (pausedUntil > System.currentTimeMillis()) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Rounded.PauseCircle, contentDescription = null, tint = AccentOrange)
-                    Spacer(Modifier.size(8.dp))
-                    Text(
-                        "Pausada hasta " + DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(pausedUntil)),
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    OutlinedButton(onClick = { policy.resume(); pausedUntil = 0L }) { Text("Reanudar") }
-                }
-            }
-        }
 PolicyGroup(title = "Actividad", modifier = Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
