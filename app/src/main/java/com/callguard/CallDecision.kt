@@ -1,9 +1,14 @@
 package com.callguard
 
-/** Pure allow/deny decision for the local call policy. */
+/** Pure allow/deny decision and policy predicates for local call screening. */
 internal object CallDecision {
     fun isTimestampWithinWindow(timestamp: Long, now: Long, windowMs: Long): Boolean =
         windowMs >= 0L && timestamp >= now - windowMs && timestamp <= now
+
+    fun requiresContactsPermission(
+        mode: CallPolicy.AllowMode,
+        blockForeignNumbers: Boolean
+    ): Boolean = mode == CallPolicy.AllowMode.CONTACTS || blockForeignNumbers
 
     fun shouldBlockForeignNumber(
         filteringNow: Boolean,
