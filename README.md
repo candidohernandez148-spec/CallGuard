@@ -313,7 +313,7 @@ The allowlist is managed in the app and stored locally. Only valid phone numbers
 
 The manifest declares only:
 
-- `READ_CONTACTS`: optional. Used for contact matching, contact count, and resolving a caller's saved display name.
+- `READ_CONTACTS`: optional. Requested only when the active policy needs contact matching or contact exceptions; also used for the contact count and resolving a caller's saved display name.
 - `POST_NOTIFICATIONS`: optional. Used for local filtered-call notifications on Android versions that require it.
 
 CallGuard does **not** declare `INTERNET`, SMS permissions, `READ_CALL_LOG`, Accessibility, or notification-listener permissions. It does not become the default dialer or default SMS app.
