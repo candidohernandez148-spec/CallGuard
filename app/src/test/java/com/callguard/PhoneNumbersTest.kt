@@ -26,9 +26,10 @@ class PhoneNumbersTest {
         assertFalse(PhoneNumbers.matches("abc1234567890", "1234567890", "MX"))
     }
 
-    @Test fun malformedValuesAreNotAcceptedIntoTheAllowlist() {
+    @Test fun alphabeticAndShortValuesAreNotValidPhoneNumbers() {
         assertFalse(PhoneNumbers.isValidPhoneNumber("private-1234567", "MX"))
         assertFalse(PhoneNumbers.isValidPhoneNumber("123", "MX"))
+        assertTrue(PhoneNumbers.isValidPhoneNumber("+52 998 123 4567", "MX"))
     }
 
     @Test fun blankNumbersNeverMatch() {
