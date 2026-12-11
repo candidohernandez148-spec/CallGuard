@@ -99,9 +99,9 @@ th{color:#bdc9d8}td{overflow-wrap:anywhere}.muted{color:#9eacc0}.status{min-heig
 <div class="controls"><input id="token" type="password" autocomplete="off" placeholder="Token de administración" aria-label="Token de administración"><button id="load">Acceder y cargar</button></div>
 <p id="status" class="status" role="status" aria-live="polite"></p></header>
 <section class="panel"><div class="controls"><strong id="total">Reportes recientes</strong><select id="category" aria-label="Filtrar por categoría"><option value="">Todas las categorías</option><option value="SCAM">Posible estafa o fraude</option><option value="IMPERSONATION">Suplantación de identidad</option><option value="TELEMARKETING">Ventas y publicidad</option><option value="ROBOCALL">Llamada automatizada</option><option value="DEBT_COLLECTION">Cobranza</option><option value="SURVEY">Encuestas y sondeos</option><option value="SILENT_CALL">Llamada silenciosa o abandonada</option><option value="HARASSMENT">Acoso o amenazas</option><option value="OTHER">Otro motivo no deseado</option></select><button id="refresh">Actualizar</button></div>
-<table><thead><tr><th>Fecha (UTC)</th><th>Número</th><th>Categoría</th></tr></thead><tbody id="rows"><tr><td colspan="3" class="muted">Autentícate para consultar los reportes.</td></tr></tbody></table>
+<table><thead><tr><th>Número</th><th>Total de reportes</th><th>Motivos y conteos</th><th>Último reporte (UTC)</th></tr></thead><tbody id="rows"><tr><td colspan="4" class="muted">Autentícate para consultar los números.</td></tr></tbody></table>
 <div class="controls" style="justify-content:space-between;margin-top:14px"><button id="prev" disabled>Anterior</button><span id="page" class="muted">Página 1</span><button id="next" disabled>Siguiente</button></div></section>
-<p class="muted">Los reportes son aportaciones comunitarias, no hechos verificados. Retención máxima: 180 días. No se proporciona exportación pública.</p>
+<p class="muted">Cada número aparece una sola vez. Los conteos por motivo pueden variar y se conservan permanentemente. Los reportes son aportaciones comunitarias, no hechos verificados.</p>
 </main><script nonce="${safeNonce}">
 const token=document.getElementById("token"),status=document.getElementById("status"),rows=document.getElementById("rows");
 const category=document.getElementById("category"),load=document.getElementById("load");
@@ -115,8 +115,8 @@ async function fetchReports(){
   const params=new URLSearchParams({limit:"50",offset:String(offset)});if(category.value)params.set("category",category.value);
   const response=await fetch("/v1/admin/reports?"+params.toString(),{headers:{Authorization:"Bearer "+secret},cache:"no-store"});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"No se pudo cargar el panel.");
-  rows.replaceChildren();for(const report of data.reports){const tr=document.createElement("tr");cell(tr,new Date(report.createdAt).toLocaleString("es-MX",{timeZone:"UTC"})+" UTC");cell(tr,report.number);cell(tr,categoryLabels[report.category]||"Categoría desconocida");rows.appendChild(tr);}
-  if(!data.reports.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=3;td.className="muted";td.textContent="No hay reportes para este filtro.";tr.appendChild(td);rows.appendChild(tr);}
+  rows.replaceChildren();for(const item of data.numbers){const tr=document.createElement("tr");cell(tr,item.number);cell(tr,String(item.totalReports));const motives=Object.entries(item.categories).filter(([,count])=>count>0).map(([code,count])=>(categoryLabels[code]||code)+": "+count).join(" · ");cell(tr,motives||"Sin motivos");cell(tr,new Date(item.lastReportedAt).toLocaleString("es-MX",{timeZone:"UTC"})+" UTC");rows.appendChild(tr);}
+  if(!data.numbers.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=4;td.className="muted";td.textContent="No hay números para este filtro.";tr.appendChild(td);rows.appendChild(tr);}
   document.getElementById("total").textContent="Reportes encontrados: "+data.total;
   hasMore=data.hasMore;document.getElementById("prev").disabled=offset===0;document.getElementById("next").disabled=!hasMore;
   document.getElementById("page").textContent="Página "+(Math.floor(offset/50)+1);status.textContent="Datos cargados correctamente.";
@@ -142,37 +142,51 @@ async function handleAdminReports(request: Request, url: URL, env: Env): Promise
   const limitValue = Number(url.searchParams.get("limit") ?? "50");
   const offsetValue = Number(url.searchParams.get("offset") ?? "0");
   const category = url.searchParams.get("category");
-  const allowedCategories = category === null || category === "" || isSpamCategory(category);
+  const categoryColumns: Record<SpamCategory, string> = {
+    SCAM: "scam_count", IMPERSONATION: "impersonation_count",
+    TELEMARKETING: "telemarketing_count", ROBOCALL: "robocall_count",
+    DEBT_COLLECTION: "debt_collection_count", SURVEY: "survey_count",
+    SILENT_CALL: "silent_call_count", HARASSMENT: "harassment_count",
+    OTHER: "other_count",
+  };
   if (!Number.isInteger(limitValue) || limitValue < 1 || limitValue > 100 ||
       !Number.isInteger(offsetValue) || offsetValue < 0 || offsetValue > 1000000 ||
-      !allowedCategories) {
+      !(category === null || category === "" || isSpamCategory(category))) {
     return json({ error: "Parámetros de consulta no válidos." }, 400);
   }
-  const filter = category ? "AND category = ?" : "";
-  const countQuery = env.DB.prepare(
-    `SELECT COUNT(*) AS total FROM spam_reports
-     WHERE created_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-180 days') ${filter}`,
-  );
-  const rowsQuery = env.DB.prepare(
-    `SELECT id, phone_e164, category, created_at FROM spam_reports
-     WHERE created_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-180 days') ${filter}
-     ORDER BY id DESC LIMIT ? OFFSET ?`,
-  );
-  const [countResult, rowsResult] = await Promise.all([
-    category ? countQuery.bind(category).first<{ total: number }>() : countQuery.first<{ total: number }>(),
-    category
-      ? rowsQuery.bind(category, limitValue + 1, offsetValue).all<{ id: number; phone_e164: string; category: SpamCategory; created_at: string }>()
-      : rowsQuery.bind(limitValue + 1, offsetValue).all<{ id: number; phone_e164: string; category: SpamCategory; created_at: string }>(),
-  ]);
+  const filter = category ? `WHERE ${categoryColumns[category as SpamCategory]} > 0` : "";
+  const countResult = await env.DB.prepare(
+    `SELECT COUNT(*) AS total FROM community_numbers ${filter}`,
+  ).first<{ total: number }>();
+  const rowsResult = await env.DB.prepare(
+    `SELECT phone_e164, total_reports, first_reported_at, last_reported_at,
+      scam_count, impersonation_count, telemarketing_count, robocall_count,
+      debt_collection_count, survey_count, silent_call_count, harassment_count, other_count
+     FROM community_numbers ${filter}
+     ORDER BY total_reports DESC, last_reported_at DESC
+     LIMIT ? OFFSET ?`,
+  ).bind(limitValue + 1, offsetValue).all<{
+    phone_e164: string; total_reports: number; first_reported_at: string; last_reported_at: string;
+    scam_count: number; impersonation_count: number; telemarketing_count: number;
+    robocall_count: number; debt_collection_count: number; survey_count: number;
+    silent_call_count: number; harassment_count: number; other_count: number;
+  }>();
   const records = rowsResult.results ?? [];
   return json({
     total: Number(countResult?.total ?? 0),
     hasMore: records.length > limitValue,
-    reports: records.slice(0, limitValue).map(report => ({
-      id: report.id,
-      number: report.phone_e164,
-      category: report.category,
-      createdAt: report.created_at,
+    numbers: records.slice(0, limitValue).map(record => ({
+      number: record.phone_e164,
+      totalReports: record.total_reports,
+      firstReportedAt: record.first_reported_at,
+      lastReportedAt: record.last_reported_at,
+      categories: {
+        SCAM: record.scam_count, IMPERSONATION: record.impersonation_count,
+        TELEMARKETING: record.telemarketing_count, ROBOCALL: record.robocall_count,
+        DEBT_COLLECTION: record.debt_collection_count, SURVEY: record.survey_count,
+        SILENT_CALL: record.silent_call_count, HARASSMENT: record.harassment_count,
+        OTHER: record.other_count,
+      },
     })),
   });
 }
@@ -292,7 +306,7 @@ export function renderReportPage(sitekey: string, nonce: string): string {
     <button id="submit" type="submit" disabled>Enviar reporte</button>
     <p id="status" role="status" aria-live="polite"></p>
   </form>
-  <p><small>Los reportes se conservan hasta 180 días. Consulta la <a href="/privacy">información de privacidad</a> antes de continuar.</small></p>
+  <p><small>El número se registra una sola vez y cada reporte incrementa su contador y el del motivo elegido. Los datos se conservan permanentemente. Consulta la <a href="/privacy">información de privacidad</a> antes de continuar.</small></p>
 </main>
 <script nonce="${safeNonce}">
   let turnstileToken = "";
@@ -439,18 +453,24 @@ async function handleReputation(url: URL, env: Env): Promise<Response> {
 
   const placeholders = numbers.map(() => "?").join(",");
   const result = await env.DB.prepare(
-    `SELECT phone_e164, category, COUNT(*) AS report_count
-     FROM spam_reports
-     WHERE phone_e164 IN (${placeholders})
-       AND created_at >= strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-180 days')
-     GROUP BY phone_e164, category`,
+    `SELECT * FROM community_numbers WHERE phone_e164 IN (${placeholders})`,
   ).bind(...numbers).all<ReputationRow>();
 
   const grouped = new Map<string, ReputationRow[]>();
+  const categoryColumns: [SpamCategory, string][] = [
+    ["SCAM", "scam_count"], ["IMPERSONATION", "impersonation_count"],
+    ["TELEMARKETING", "telemarketing_count"], ["ROBOCALL", "robocall_count"],
+    ["DEBT_COLLECTION", "debt_collection_count"], ["SURVEY", "survey_count"],
+    ["SILENT_CALL", "silent_call_count"], ["HARASSMENT", "harassment_count"],
+    ["OTHER", "other_count"],
+  ];
   for (const row of result.results ?? []) {
-    const current = grouped.get(row.phone_e164) ?? [];
-    current.push(row);
-    grouped.set(row.phone_e164, current);
+    const entries = categoryColumns.map(([category, column]) => ({
+      phone_e164: row.phone_e164 as string,
+      category,
+      report_count: Number(row[column]) || 0,
+    })).filter(item => item.report_count > 0);
+    grouped.set(row.phone_e164 as string, entries);
   }
   const minimum = Math.max(3, Number.parseInt(env.MIN_REPORTS_FOR_SIGNAL ?? "3", 10) || 3);
   return json({
@@ -502,20 +522,28 @@ async function handleReport(request: Request, env: Env): Promise<Response> {
     }, verificationFailure === "turnstile_provider_error" ? 503 : 403);
   }
 
+  const categoryColumns: Record<SpamCategory, string> = {
+    SCAM: "scam_count", IMPERSONATION: "impersonation_count",
+    TELEMARKETING: "telemarketing_count", ROBOCALL: "robocall_count",
+    DEBT_COLLECTION: "debt_collection_count", SURVEY: "survey_count",
+    SILENT_CALL: "silent_call_count", HARASSMENT: "harassment_count",
+    OTHER: "other_count",
+  };
+  const categoryColumn = categoryColumns[payload.category as SpamCategory];
+  const now = new Date().toISOString();
   await env.DB.prepare(
-    "INSERT INTO spam_reports (phone_e164, category) VALUES (?, ?)",
-  ).bind(payload.number, payload.category).run();
+    `INSERT INTO community_numbers (phone_e164, total_reports, ${categoryColumn}, first_reported_at, last_reported_at)
+     VALUES (?, 1, 1, ?, ?)
+     ON CONFLICT(phone_e164) DO UPDATE SET
+       total_reports = total_reports + 1,
+       ${categoryColumn} = ${categoryColumn} + 1,
+       last_reported_at = excluded.last_reported_at`,
+  ).bind(payload.number, now, now).run();
 
   return json({ accepted: true, message: "Report received for community review." }, 202);
 }
 
 export default {
-  async scheduled(_controller: ScheduledController, env: Env, context: ExecutionContext): Promise<void> {
-    context.waitUntil(
-      env.DB.prepare("DELETE FROM spam_reports WHERE created_at < strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-180 days')").run(),
-    );
-  },
-
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/healthz") {
@@ -546,7 +574,7 @@ export default {
     }
     if (request.method === "GET" && url.pathname === "/privacy") {
       return new Response(
-        "<!doctype html><html lang=\"es\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Privacidad · CallGuard</title><body style=\"font:16px system-ui;max-width:720px;margin:40px auto;padding:0 20px;line-height:1.6\"><h1>Privacidad de reportes comunitarios</h1><p>Al enviar un reporte, el número telefónico y la categoría seleccionada se transmiten a CallGuard y se almacenan en Cloudflare D1 para calcular estadísticas agregadas. Los reportes se conservan hasta 180 días.</p><p>CallGuard no solicita ni almacena tu agenda, historial de llamadas o identificadores del dispositivo en este flujo. Cloudflare puede procesar datos técnicos de la solicitud conforme a sus propias condiciones de servicio.</p><p>La verificación Turnstile se utiliza para reducir el abuso. Los reportes son afirmaciones comunitarias y no hechos verificados. Ninguna señal comunitaria bloquea automáticamente llamadas.</p><p><a href=\"/report\">Volver al formulario</a></p></body></html>",
+        "<!doctype html><html lang=\"es\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width,initial-scale=1\"><title>Privacidad · CallGuard</title><body style=\"font:16px system-ui;max-width:720px;margin:40px auto;padding:0 20px;line-height:1.6\"><h1>Privacidad de reportes comunitarios</h1><p>Al enviar un reporte, el número telefónico y la categoría seleccionada se transmiten a CallGuard y se almacenan en Cloudflare D1 como un único registro por número, con contadores agregados por motivo. Los datos se conservan permanentemente.</p><p>CallGuard no solicita ni almacena tu agenda, historial de llamadas o identificadores del dispositivo en este flujo. Cloudflare puede procesar datos técnicos de la solicitud conforme a sus propias condiciones de servicio.</p><p>La verificación Turnstile se utiliza para reducir el abuso. Los reportes son afirmaciones comunitarias y no hechos verificados. Ninguna señal comunitaria bloquea automáticamente llamadas.</p><p><a href=\"/report\">Volver al formulario</a></p></body></html>",
         { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "referrer-policy": "no-referrer", "x-frame-options": "DENY", "content-security-policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'" } },
       );
     }
