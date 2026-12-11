@@ -201,7 +201,7 @@ PolicyGroup(title = "Quién puede llamarte", modifier = Modifier.fillMaxWidth())
                 }
                 savedNumbers.forEach { saved ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(saved, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        Text(PhoneNumbers.displayFormat(saved), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                         OutlinedButton(onClick = {
                             allowlist.removeAllowedNumber(saved)
                             savedNumbers = allowlist.getAllowedNumbers()
