@@ -8,6 +8,7 @@ export interface Env {
   TURNSTILE_SITEKEY?: string;
   TURNSTILE_EXPECTED_HOSTNAME: string;
   REPORT_RATE_LIMITER: RateLimit;
+  ADMIN_RATE_LIMITER: RateLimit;
   MIN_REPORTS_FOR_SIGNAL?: string;
   ADMIN_API_TOKEN?: string;
 }
@@ -177,6 +178,11 @@ export function validateExternalImportPayload(value: unknown): ExternalImportPay
 
 async function handleExternalImport(request: Request, env: Env): Promise<Response> {
   if (!env.ADMIN_API_TOKEN || env.ADMIN_API_TOKEN.length < 32) return json({ error: "Admin import is not configured." }, 503);
+  if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+    return json({ error: "Content-Type must be application/json." }, 415);
+  }
+  const contentLength = Number(request.headers.get("content-length") ?? "0");
+  if (contentLength > 128 * 1024) return json({ error: "Import too large; maximum 128 KB." }, 413);
   if (!isAuthorizedAdmin(request.headers.get("authorization"), env.ADMIN_API_TOKEN)) return json({ error: "No autorizado." }, 401);
   const raw = await request.text();
   if (raw.length > 128 * 1024) return json({ error: "Import too large; maximum 128 KB." }, 413);
@@ -200,6 +206,13 @@ async function handleExternalImport(request: Request, env: Env): Promise<Respons
   }
   return json({ accepted: true, imported, sourceId: validated.sourceId,
     note: "External signals remain separate from community report counts and consensus." }, 202);
+}
+
+async function enforceAdminRateLimit(request: Request, env: Env): Promise<Response | null> {
+  const clientIp = request.headers.get("cf-connecting-ip");
+  if (!clientIp) return json({ error: "Request could not be rate limited." }, 503);
+  const { success } = await env.ADMIN_RATE_LIMITER.limit({ key: clientIp });
+  return success ? null : json({ error: "Too many admin requests. Try again later." }, 429);
 }
 
 async function handleAdminReports(request: Request, url: URL, env: Env): Promise<Response> {
@@ -680,11 +693,16 @@ export default {
       });
     }
     if (request.method === "POST" && url.pathname === "/v1/admin/import") {
-      try { return await handleExternalImport(request, env); }
-      catch { return json({ error: "External import service temporarily unavailable." }, 503); }
+      try {
+        const limited = await enforceAdminRateLimit(request, env);
+        if (limited) return limited;
+        return await handleExternalImport(request, env);
+      } catch { return json({ error: "External import service temporarily unavailable." }, 503); }
     }
     if (request.method === "GET" && url.pathname === "/v1/admin/reports") {
       try {
+        const limited = await enforceAdminRateLimit(request, env);
+        if (limited) return limited;
         return await handleAdminReports(request, url, env);
       } catch {
         return json({ error: "Admin report service temporarily unavailable." }, 503);
