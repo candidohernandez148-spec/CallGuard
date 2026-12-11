@@ -171,7 +171,7 @@ PolicyGroup(title = "Quién puede llamarte", modifier = Modifier.fillMaxWidth())
                         modifier = Modifier.weight(1f),
                         singleLine = true,
                         isError = numberInputError != null,
-                        supportingText = numberInputError?.let { message -> { Text(message) } },
+                        supportingText = { numberInputError?.let { Text(it) } },
                         shape = RoundedCornerShape(15.dp)
                     )
                     Button(
