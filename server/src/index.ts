@@ -181,13 +181,15 @@ async function handleExternalImport(request: Request, env: Env): Promise<Respons
   if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
     return json({ error: "Content-Type must be application/json." }, 415);
   }
-  const contentLength = Number(request.headers.get("content-length") ?? "0");
-  if (contentLength > 128 * 1024) return json({ error: "Import too large; maximum 128 KB." }, 413);
+  const contentLength = request.headers.get("content-length");
+  if (contentLength !== null && (!/^\\d+$/.test(contentLength) || Number(contentLength) > 128 * 1024)) {
+    return json({ error: "Import too large or invalid Content-Length; maximum 128 KB." }, 413);
+  }
   if (!isAuthorizedAdmin(request.headers.get("authorization"), env.ADMIN_API_TOKEN)) return json({ error: "No autorizado." }, 401);
-  const raw = await request.text();
-  if (raw.length > 128 * 1024) return json({ error: "Import too large; maximum 128 KB." }, 413);
+  const body = await readLimitedTextBody(request, 128 * 1024);
+  if (!body.ok) return json({ error: body.reason === "too_large" ? "Import too large; maximum 128 KB." : "Invalid UTF-8 body." }, body.reason === "too_large" ? 413 : 400);
   let payload: unknown;
-  try { payload = JSON.parse(raw); } catch { return json({ error: "Invalid JSON." }, 400); }
+  try { payload = JSON.parse(body.text); } catch { return json({ error: "Invalid JSON." }, 400); }
   const validated = validateExternalImportPayload(payload);
   if (!validated) return json({ error: "Invalid import. Provide source metadata, documented reuse permission, and 1–500 valid records." }, 400);
   const now = new Date().toISOString();
@@ -474,6 +476,42 @@ export function renderReportPage(sitekey: string, nonce: string): string {
 </html>`;
 }
 
+type LimitedBodyResult =
+  | { ok: true; text: string }
+  | { ok: false; reason: "too_large" | "invalid_encoding" };
+
+async function readLimitedTextBody(request: Request, maxBytes: number): Promise<LimitedBodyResult> {
+  if (!request.body) return { ok: true, text: "" };
+  const reader = request.body.getReader();
+  const chunks: Uint8Array[] = [];
+  let totalBytes = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      totalBytes += value.byteLength;
+      if (totalBytes > maxBytes) {
+        await reader.cancel();
+        return { ok: false, reason: "too_large" };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    return { ok: false, reason: "invalid_encoding" };
+  }
+  const bytes = new Uint8Array(totalBytes);
+  let offset = 0;
+  for (const chunk of chunks) {
+    bytes.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  try {
+    return { ok: true, text: new TextDecoder("utf-8", { fatal: true }).decode(bytes) };
+  } catch {
+    return { ok: false, reason: "invalid_encoding" };
+  }
+}
+
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
@@ -621,27 +659,29 @@ async function handleReport(request: Request, env: Env): Promise<Response> {
     return json({ error: "Content-Type must be application/json." }, 415);
   }
 
-  const contentLength = Number(request.headers.get("content-length") ?? "0");
-  if (contentLength > 4096) return json({ error: "Request body is too large." }, 413);
-
-  let payload: { number?: unknown; country?: unknown; category?: unknown; turnstileToken?: unknown };
-  try {
-    const rawBody = await request.text();
-    if (rawBody.length > 4096) return json({ error: "Request body is too large." }, 413);
-    payload = JSON.parse(rawBody) as typeof payload;
-  } catch {
-    return json({ error: "Invalid JSON body." }, 400);
+  const contentLength = request.headers.get("content-length");
+  if (contentLength !== null && (!/^\\d+$/.test(contentLength) || Number(contentLength) > 4096)) {
+    return json({ error: "Request body is too large or Content-Length is invalid." }, 413);
   }
 
-  const normalizedNumber = normalizeCommunityPhoneNumber(payload.number, payload.country);
-  if (!normalizedNumber || !isSpamCategory(payload.category) ||
-      typeof payload.turnstileToken !== "string" || payload.turnstileToken.length < 10 ||
-      payload.turnstileToken.length > 2048) {
+  const body = await readLimitedTextBody(request, 4096);
+  if (!body.ok) return json({ error: body.reason === "too_large" ? "Request body is too large." : "Invalid UTF-8 body." }, body.reason === "too_large" ? 413 : 400);
+  let payload: unknown;
+  try { payload = JSON.parse(body.text); } catch { return json({ error: "Invalid JSON body." }, 400); }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) {
+    return json({ error: "A JSON object with report details is required." }, 400);
+  }
+  const report = payload as { number?: unknown; country?: unknown; category?: unknown; turnstileToken?: unknown };
+
+  const normalizedNumber = normalizeCommunityPhoneNumber(report.number, report.country);
+  if (!normalizedNumber || !isSpamCategory(report.category) ||
+      typeof report.turnstileToken !== "string" || report.turnstileToken.length < 10 ||
+      report.turnstileToken.length > 2048) {
     return json({ error: "A valid E.164 number, category and verification token are required." }, 400);
   }
 
   const verificationFailure = await verifyTurnstile(
-    payload.turnstileToken,
+    report.turnstileToken,
     env.TURNSTILE_SECRET,
     env.TURNSTILE_EXPECTED_HOSTNAME,
   );
@@ -659,7 +699,7 @@ async function handleReport(request: Request, env: Env): Promise<Response> {
     SILENT_CALL: "silent_call_count", HARASSMENT: "harassment_count",
     OTHER: "other_count",
   };
-  const categoryColumn = categoryColumns[payload.category as SpamCategory];
+  const categoryColumn = categoryColumns[report.category as SpamCategory];
   const now = new Date().toISOString();
   await env.DB.prepare(
     `INSERT INTO community_numbers (phone_e164, total_reports, ${categoryColumn}, first_reported_at, last_reported_at)
