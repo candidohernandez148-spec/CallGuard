@@ -45,8 +45,11 @@ internal object CallDecision {
      * pause the app offers. If the clock was set back, a stale end time would otherwise keep
      * protection off for days.
      */
-    fun isPauseActive(pausedUntil: Long, now: Long, maxPauseMs: Long): Boolean =
-        pausedUntil > now && pausedUntil - now <= maxPauseMs
+    fun isPauseActive(pausedUntil: Long, now: Long, maxPauseMs: Long): Boolean {
+        if (maxPauseMs < 0L || pausedUntil <= now) return false
+        val remaining = runCatching { Math.subtractExact(pausedUntil, now) }.getOrNull() ?: return false
+        return remaining <= maxPauseMs
+    }
 
     /** Timestamp of a stored blocked-call entry, in either the v2 or the legacy format. */
     fun blockedEntryTimestamp(entry: String): Long? {
