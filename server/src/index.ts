@@ -107,6 +107,7 @@ const token=document.getElementById("token"),status=document.getElementById("sta
 const category=document.getElementById("category"),load=document.getElementById("load");
 let offset=0,hasMore=false;
 function cell(row,value){const td=document.createElement("td");td.textContent=value;row.appendChild(td);}
+const categoryLabels={SCAM:"Posible estafa o fraude",IMPERSONATION:"Suplantación de identidad",TELEMARKETING:"Ventas y publicidad",ROBOCALL:"Llamada automatizada",DEBT_COLLECTION:"Cobranza",SURVEY:"Encuestas y sondeos",SILENT_CALL:"Llamada silenciosa o abandonada",HARASSMENT:"Acoso o amenazas",OTHER:"Otro motivo no deseado"};
 async function fetchReports(){
  const secret=token.value.trim();if(!secret){status.textContent="Introduce el token de administración.";return;}
  load.disabled=true;status.textContent="Consultando reportes…";
@@ -114,7 +115,7 @@ async function fetchReports(){
   const params=new URLSearchParams({limit:"50",offset:String(offset)});if(category.value)params.set("category",category.value);
   const response=await fetch("/v1/admin/reports?"+params.toString(),{headers:{Authorization:"Bearer "+secret},cache:"no-store"});
   const data=await response.json();if(!response.ok)throw new Error(data.error||"No se pudo cargar el panel.");
-  rows.replaceChildren();for(const report of data.reports){const tr=document.createElement("tr");cell(tr,new Date(report.createdAt).toLocaleString("es-MX",{timeZone:"UTC"})+" UTC");cell(tr,report.number);cell(tr,report.category);rows.appendChild(tr);}
+  rows.replaceChildren();for(const report of data.reports){const tr=document.createElement("tr");cell(tr,new Date(report.createdAt).toLocaleString("es-MX",{timeZone:"UTC"})+" UTC");cell(tr,report.number);cell(tr,categoryLabels[report.category]||"Categoría desconocida");rows.appendChild(tr);}
   if(!data.reports.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=3;td.className="muted";td.textContent="No hay reportes para este filtro.";tr.appendChild(td);rows.appendChild(tr);}
   document.getElementById("total").textContent="Reportes encontrados: "+data.total;
   hasMore=data.hasMore;document.getElementById("prev").disabled=offset===0;document.getElementById("next").disabled=!hasMore;
