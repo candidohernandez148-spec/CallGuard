@@ -168,7 +168,7 @@ private fun CallGuardScreen(openActivityRequests: Int) {
 
     LaunchedEffect(contactsPermissionGranted, contactCountRefreshKey) {
         contactNumberCount = if (contactsPermissionGranted) {
-            withContext(Dispatchers.IO) { ContactsRepository.getPhoneNumberCount(context) }
+            withContext(Dispatchers.IO) { ContactsRepository.getContactCount(context) }
         } else 0
     }
 
