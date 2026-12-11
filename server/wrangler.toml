@@ -13,3 +13,6 @@ migrations_dir = "migrations"
 
 [ vars ]
 MIN_REPORTS_FOR_SIGNAL = "3"
+
+[triggers]
+crons = ["17 3 * * *"]
