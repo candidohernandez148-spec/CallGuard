@@ -96,9 +96,15 @@ class CallGuardScreeningService : CallScreeningService() {
                     isKnown = known
                 )
 
-                val repeatedCaller = filteringNow &&
-                    mode != CallPolicy.AllowMode.NOBODY &&
-                    number != null && !onAllowlist && !inContacts && !recentlyCalled &&
+                val repeatedCaller = number != null &&
+                    CallDecision.isRepeatExceptionApplicable(
+                        mode = mode,
+                        filteringNow = filteringNow,
+                        hasNumber = true,
+                        onAllowlist = onAllowlist,
+                        inContacts = inContacts,
+                        recentlyCalled = recentlyCalled
+                    ) &&
                     policy.allowRepeatedFor(number, mode)
 
                 allow = if (foreignUnknown) {
