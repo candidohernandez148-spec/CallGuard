@@ -92,7 +92,8 @@ class CallGuardScreeningService : CallScreeningService() {
                 val reportedSpamBlocked = CallDecision.shouldBlockReportedSpam(
                     filteringNow = filteringNow,
                     isReportedSpam = isReportedSpam,
-                    isTrusted = onAllowlist || inContacts
+                    isTrusted = onAllowlist ||
+                        (mode == CallPolicy.AllowMode.CONTACTS && inContacts)
                 )
 
                 // The master switch, pause and active schedule govern every blocking rule.
