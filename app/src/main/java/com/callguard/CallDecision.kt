@@ -19,6 +19,23 @@ internal object CallDecision {
         return if (start < end) minute in start until end else minute >= start || minute < end
     }
 
+    /**
+     * Whether the repeat-caller exception may apply to this call. In SAVED_LIST mode contacts
+     * have no special status, so the answer must not depend on whether the contacts provider
+     * was queried (it is skipped unless another rule needs it).
+     */
+    fun isRepeatExceptionApplicable(
+        mode: CallPolicy.AllowMode,
+        filteringNow: Boolean,
+        hasNumber: Boolean,
+        onAllowlist: Boolean,
+        inContacts: Boolean,
+        recentlyCalled: Boolean
+    ): Boolean = filteringNow && hasNumber &&
+        mode != CallPolicy.AllowMode.NOBODY &&
+        !onAllowlist && !recentlyCalled &&
+        !(mode == CallPolicy.AllowMode.CONTACTS && inContacts)
+
     fun shouldBlockForeignNumber(
         filteringNow: Boolean,
         isForeign: Boolean,
