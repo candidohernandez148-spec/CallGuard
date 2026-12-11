@@ -1,4 +1,4 @@
-import { parsePhoneNumberFromString } from "libphonenumber-js";
+import { parsePhoneNumberFromString, type CountryCode } from "libphonenumber-js";
 
 export type SpamCategory = "SCAM" | "IMPERSONATION" | "TELEMARKETING" | "ROBOCALL" | "DEBT_COLLECTION" | "SURVEY" | "SILENT_CALL" | "HARASSMENT" | "OTHER";
 
@@ -24,7 +24,7 @@ export function isE164(value: unknown): value is string {
 export function normalizeCommunityPhoneNumber(value: unknown, country: unknown): string | null {
   if (typeof value !== "string" || value.trim().length === 0 || value.length > 64) return null;
   const region = typeof country === "string" && /^[A-Za-z]{2}$/.test(country)
-    ? country.toUpperCase()
+    ? country.toUpperCase() as CountryCode
     : undefined;
   try {
     const parsed = parsePhoneNumberFromString(value.trim(), region);
