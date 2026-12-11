@@ -3,15 +3,18 @@ export type SpamCategory = "SCAM" | "TELEMARKETING" | "ROBOCALL" | "OTHER";
 export interface Env {
   DB: D1Database;
   TURNSTILE_SECRET: string;
+  TURNSTILE_EXPECTED_HOSTNAME: string;
+  REPORT_RATE_LIMITER: RateLimit;
   MIN_REPORTS_FOR_SIGNAL?: string;
 }
 
 const CATEGORIES = new Set<SpamCategory>(["SCAM", "TELEMARKETING", "ROBOCALL", "OTHER"]);
 const MAX_BATCH_SIZE = 20;
 const MIN_REPORTS_DEFAULT = 3;
+const TURNSTILE_REPORT_ACTION = "community_report";
 
 export function isE164(value: unknown): value is string {
-  return typeof value === "string" && /^\+[1-9]\d{7,14}$/.test(value);
+  return typeof value === "string" && /^\\+[1-9]\\d{7,14}$/.test(value);
 }
 
 export function isSpamCategory(value: unknown): value is SpamCategory {
@@ -51,6 +54,15 @@ export function buildReputation(
   } as const;
 }
 
+export function isTrustedTurnstileResult(
+  result: { success?: boolean; action?: string; hostname?: string },
+  expectedHostname: string,
+): boolean {
+  return result.success === true &&
+    result.action === TURNSTILE_REPORT_ACTION &&
+    result.hostname === expectedHostname;
+}
+
 function json(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
@@ -63,7 +75,7 @@ function json(data: unknown, status = 200): Response {
   });
 }
 
-async function verifyTurnstile(token: string, secret: string): Promise<boolean> {
+async function verifyTurnstile(token: string, secret: string, expectedHostname: string): Promise<boolean> {
   const body = new URLSearchParams({ secret, response: token });
   const response = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", {
     method: "POST",
@@ -71,8 +83,8 @@ async function verifyTurnstile(token: string, secret: string): Promise<boolean> 
     body,
   });
   if (!response.ok) return false;
-  const result = await response.json() as { success?: boolean };
-  return result.success === true;
+  const result = await response.json() as { success?: boolean; action?: string; hostname?: string };
+  return isTrustedTurnstileResult(result, expectedHostname);
 }
 
 async function handleReputation(url: URL, env: Env): Promise<Response> {
@@ -108,7 +120,9 @@ async function handleReputation(url: URL, env: Env): Promise<Response> {
 }
 
 async function handleReport(request: Request, env: Env): Promise<Response> {
-  if (!env.TURNSTILE_SECRET) return json({ error: "Reporting is not configured yet." }, 503);
+  if (!env.TURNSTILE_SECRET || !env.TURNSTILE_EXPECTED_HOSTNAME) {
+    return json({ error: "Reporting is not configured yet." }, 503);
+  }
   if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
     return json({ error: "Content-Type must be application/json." }, 415);
   }
@@ -131,7 +145,11 @@ async function handleReport(request: Request, env: Env): Promise<Response> {
     return json({ error: "A valid E.164 number, category and verification token are required." }, 400);
   }
 
-  const verified = await verifyTurnstile(payload.turnstileToken, env.TURNSTILE_SECRET);
+  const verified = await verifyTurnstile(
+    payload.turnstileToken,
+    env.TURNSTILE_SECRET,
+    env.TURNSTILE_EXPECTED_HOSTNAME,
+  );
   if (!verified) return json({ error: "Report verification failed." }, 403);
 
   await env.DB.prepare(
@@ -162,6 +180,10 @@ export default {
     }
     if (request.method === "POST" && url.pathname === "/v1/reports") {
       try {
+        const clientIp = request.headers.get("cf-connecting-ip");
+        if (!clientIp) return json({ error: "Request could not be rate limited." }, 503);
+        const { success } = await env.REPORT_RATE_LIMITER.limit({ key: clientIp });
+        if (!success) return json({ error: "Too many reports. Try again later." }, 429);
         return await handleReport(request, env);
       } catch {
         return json({ error: "Report service temporarily unavailable." }, 503);
