@@ -7,6 +7,7 @@ export interface Env {
   TURNSTILE_EXPECTED_HOSTNAME: string;
   REPORT_RATE_LIMITER: RateLimit;
   MIN_REPORTS_FOR_SIGNAL?: string;
+  ADMIN_API_TOKEN?: string;
 }
 
 const CATEGORIES = new Set<SpamCategory>(["SCAM", "TELEMARKETING", "ROBOCALL", "OTHER"]);
@@ -57,6 +58,110 @@ export function buildReputation(
     categories: counts,
     signal: hasSignal ? "reported_spam" : totalReports > 0 ? "insufficient_consensus" : "unknown",
   } as const;
+}
+
+
+export function isAuthorizedAdmin(authorization: string | null, expectedToken: string | undefined): boolean {
+  if (!expectedToken || expectedToken.length < 32 || !authorization?.startsWith("Bearer ")) return false;
+  const supplied = authorization.slice(7);
+  let difference = supplied.length ^ expectedToken.length;
+  const length = Math.max(supplied.length, expectedToken.length);
+  for (let i = 0; i < length; i += 1) {
+    difference |= (supplied.charCodeAt(i) || 0) ^ (expectedToken.charCodeAt(i) || 0);
+  }
+  return difference === 0;
+}
+
+export function renderAdminPage(nonce: string): string {
+  const safeNonce = escapeHtml(nonce);
+  return \`<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#101827"><title>Administración · CallGuard</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,Segoe UI,sans-serif;background:#101827;color:#edf2f7}
+*{box-sizing:border-box}body{margin:0;padding:24px}main{max-width:1000px;margin:auto}
+header,.panel{background:#172235;border:1px solid #344256;border-radius:16px;padding:20px;margin-bottom:16px}
+h1{margin:0 0 6px;font-size:1.5rem}p{color:#bdc9d8;line-height:1.5}
+input,select,button{font:inherit;border-radius:9px;padding:11px;border:1px solid #52627a}
+input,select{background:#0f1929;color:#fff}button{background:#d8e5f7;color:#142033;font-weight:700;cursor:pointer}
+button:disabled{opacity:.5;cursor:wait}.controls{display:flex;gap:10px;flex-wrap:wrap}.controls input{flex:1;min-width:220px}
+table{width:100%;border-collapse:collapse;margin-top:14px}th,td{text-align:left;padding:12px 9px;border-bottom:1px solid #344256;font-size:.92rem}
+th{color:#bdc9d8}td{overflow-wrap:anywhere}.muted{color:#9eacc0}.status{min-height:1.5em;color:#bdc9d8}
+@media(max-width:650px){body{padding:12px}.panel{overflow-x:auto}table{min-width:570px}}
+</style></head><body><main>
+<header><h1>CallGuard · Reportes comunitarios</h1><p>Panel privado. Los números solo se muestran después de autenticarte. No compartas el token de administración.</p>
+<div class="controls"><input id="token" type="password" autocomplete="current-password" placeholder="Token de administración" aria-label="Token de administración"><button id="load">Acceder y cargar</button></div>
+<p id="status" class="status" role="status" aria-live="polite"></p></header>
+<section class="panel"><div class="controls"><strong id="total">Reportes recientes</strong><select id="category" aria-label="Filtrar por categoría"><option value="">Todas las categorías</option><option value="SCAM">Posible estafa</option><option value="TELEMARKETING">Telemarketing</option><option value="ROBOCALL">Llamada automatizada</option><option value="OTHER">Otro</option></select><button id="refresh">Actualizar</button></div>
+<table><thead><tr><th>Fecha (UTC)</th><th>Número</th><th>Categoría</th></tr></thead><tbody id="rows"><tr><td colspan="3" class="muted">Autentícate para consultar los reportes.</td></tr></tbody></table>
+<div class="controls" style="justify-content:space-between;margin-top:14px"><button id="prev" disabled>Anterior</button><span id="page" class="muted">Página 1</span><button id="next" disabled>Siguiente</button></div></section>
+<p class="muted">Los reportes son aportaciones comunitarias, no hechos verificados. Retención máxima: 180 días. No se proporciona exportación pública.</p>
+</main><script nonce="\${safeNonce}">
+const token=document.getElementById("token"),status=document.getElementById("status"),rows=document.getElementById("rows");
+const category=document.getElementById("category"),load=document.getElementById("load");
+let offset=0,hasMore=false;
+function cell(row,value){const td=document.createElement("td");td.textContent=value;row.appendChild(td);}
+async function fetchReports(){
+ const secret=token.value.trim();if(!secret){status.textContent="Introduce el token de administración.";return;}
+ load.disabled=true;status.textContent="Consultando reportes…";
+ try{
+  const params=new URLSearchParams({limit:"50",offset:String(offset)});if(category.value)params.set("category",category.value);
+  const response=await fetch("/v1/admin/reports?"+params.toString(),{headers:{Authorization:"Bearer "+secret},cache:"no-store"});
+  const data=await response.json();if(!response.ok)throw new Error(data.error||"No se pudo cargar el panel.");
+  rows.replaceChildren();for(const report of data.reports){const tr=document.createElement("tr");cell(tr,new Date(report.createdAt).toLocaleString("es-MX",{timeZone:"UTC"})+" UTC");cell(tr,report.number);cell(tr,report.category);rows.appendChild(tr);}
+  if(!data.reports.length){const tr=document.createElement("tr"),td=document.createElement("td");td.colSpan=3;td.className="muted";td.textContent="No hay reportes para este filtro.";tr.appendChild(td);rows.appendChild(tr);}
+  document.getElementById("total").textContent="Reportes encontrados: "+data.total;
+  hasMore=data.hasMore;document.getElementById("prev").disabled=offset===0;document.getElementById("next").disabled=!hasMore;
+  document.getElementById("page").textContent="Página "+(Math.floor(offset/50)+1);status.textContent="Datos cargados correctamente.";
+ }catch(error){status.textContent=error instanceof Error?error.message:"Error al consultar.";if(error instanceof Error&&error.message.includes("No autorizado"))token.value="";}
+ finally{load.disabled=false;}
+}
+load.addEventListener("click",()=>{offset=0;fetchReports();});
+document.getElementById("refresh").addEventListener("click",fetchReports);
+category.addEventListener("change",()=>{offset=0;fetchReports();});
+document.getElementById("prev").addEventListener("click",()=>{offset=Math.max(0,offset-50);fetchReports();});
+document.getElementById("next").addEventListener("click",()=>{if(hasMore){offset+=50;fetchReports();}});
+token.addEventListener("keydown",event=>{if(event.key==="Enter"){offset=0;fetchReports();}});
+</script></body></html>\`;
+}
+
+async function handleAdminReports(request: Request, url: URL, env: Env): Promise<Response> {
+  if (!isAuthorizedAdmin(request.headers.get("authorization"), env.ADMIN_API_TOKEN)) {
+    return json({ error: "No autorizado." }, 401);
+  }
+  const limitValue = Number(url.searchParams.get("limit") ?? "50");
+  const offsetValue = Number(url.searchParams.get("offset") ?? "0");
+  const category = url.searchParams.get("category");
+  const allowedCategories = category === null || category === "" || isSpamCategory(category);
+  if (!Number.isInteger(limitValue) || limitValue < 1 || limitValue > 100 ||
+      !Number.isInteger(offsetValue) || offsetValue < 0 || offsetValue > 1000000 ||
+      !allowedCategories) {
+    return json({ error: "Parámetros de consulta no válidos." }, 400);
+  }
+  const filter = category ? "WHERE category = ?" : "";
+  const countQuery = env.DB.prepare(\`SELECT COUNT(*) AS total FROM spam_reports \${filter}\`);
+  const rowsQuery = env.DB.prepare(
+    \`SELECT id, phone_e164, category, created_at FROM spam_reports \${filter}
+     ORDER BY id DESC LIMIT ? OFFSET ?\`,
+  );
+  const [countResult, rowsResult] = await Promise.all([
+    category ? countQuery.bind(category).first<{ total: number }>() : countQuery.first<{ total: number }>(),
+    category
+      ? rowsQuery.bind(category, limitValue + 1, offsetValue).all<{ id: number; phone_e164: string; category: SpamCategory; created_at: string }>()
+      : rowsQuery.bind(limitValue + 1, offsetValue).all<{ id: number; phone_e164: string; category: SpamCategory; created_at: string }>(),
+  ]);
+  const records = rowsResult.results ?? [];
+  return json({
+    total: Number(countResult?.total ?? 0),
+    hasMore: records.length > limitValue,
+    reports: records.slice(0, limitValue).map(report => ({
+      id: report.id,
+      number: report.phone_e164,
+      category: report.category,
+      createdAt: report.created_at,
+    })),
+  });
 }
 
 export type TurnstileFailureCode =
@@ -397,6 +502,26 @@ export default {
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/healthz") {
       return json({ status: "ok", service: "callguard-reputation-api", version: 1 });
+    }
+    if (request.method === "GET" && url.pathname === "/admin") {
+      const nonce = crypto.randomUUID().replace(/-/g, "");
+      return new Response(renderAdminPage(nonce), {
+        headers: {
+          "content-type": "text/html; charset=utf-8",
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff",
+          "referrer-policy": "no-referrer",
+          "x-frame-options": "DENY",
+          "content-security-policy": \`default-src 'none'; script-src 'nonce-\${nonce}'; connect-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'\`,
+        },
+      });
+    }
+    if (request.method === "GET" && url.pathname === "/v1/admin/reports") {
+      try {
+        return await handleAdminReports(request, url, env);
+      } catch {
+        return json({ error: "Admin report service temporarily unavailable." }, 503);
+      }
     }
     if (request.method === "GET" && url.pathname === "/report") {
       return reportPage(env.TURNSTILE_SITEKEY);
