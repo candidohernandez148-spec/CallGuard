@@ -102,7 +102,7 @@ describe("Turnstile report page", () => {
 
   it("renders an explicit-consent form bound to the community_report action", () => {
     const html = renderReportPage("0x4AAAAAAExamplePublicSitekey123", "nonce123");
-    expect(html).toContain('data-action="community_report"');
+    expect(html).toContain('action: "community_report"');
     expect(html).toContain('id="consent" type="checkbox" required');
     expect(html).toContain('fetch("/v1/reports"');
     expect(html).toContain("turnstileToken");
