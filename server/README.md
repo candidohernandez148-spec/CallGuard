@@ -12,22 +12,30 @@ The API returns only aggregated category counts from the last 180 days. A `repor
 
 Supported categories: `SCAM`, `TELEMARKETING`, `ROBOCALL`, `OTHER`.
 
-## Create the free Cloudflare resources
+## Deploy from a phone with GitHub Actions
 
-1. Create a Cloudflare account and a Turnstile widget for the reporting flow.
-2. From this directory install dependencies with `npm install`.
-3. Create the D1 database: `npx wrangler d1 create callguard-reputation`.
-4. Copy the returned database ID into `wrangler.toml` in place of `REPLACE_WITH_DATABASE_ID`.
-5. Apply schema locally: `npm run db:local`; apply to the hosted database: `npm run db:remote`.
-6. Add the Turnstile secret as a Worker secret: `npx wrangler secret put TURNSTILE_SECRET`.
-7. Set up a Cloudflare rate-limit rule for `POST /v1/reports` before making the endpoint public. Keep reporting disabled until Turnstile and rate limiting are configured.
-8. Run `npm test`, `npm run typecheck`, then `npm run dev`. Deploy with `npm run deploy` only after reviewing the account limits and privacy notice.
+No computer, terminal, Node.js, or Wrangler installation is required. The repository includes a manual deployment workflow at `.github/workflows/deploy-reputation-api.yml`.
 
-The free plan is subject to Cloudflare's current quotas and terms; this repository does not create resources or guarantee zero cost. Monitor usage and configure billing limits/alerts in the Cloudflare dashboard.
+1. In the Cloudflare dashboard, open **Workers & Pages → D1 SQL Database** and create a database named `callguard-reputation`. Copy its database ID.
+2. In Cloudflare, create a Turnstile widget for the eventual app reporting flow. Keep its secret key private; the site key is public.
+3. Create a Cloudflare API token with only the permissions needed to deploy Workers and manage D1 for this account. Do not use the Global API Key.
+4. In the GitHub repository, open **Settings → Secrets and variables → Actions**.
+5. Under **Variables**, add:
+   - `CLOUDFLARE_ACCOUNT_ID` = your Cloudflare account ID.
+   - `CALLGUARD_D1_DATABASE_ID` = the D1 database ID from step 1.
+6. Under **Secrets**, add:
+   - `CLOUDFLARE_API_TOKEN` = the scoped API token from step 3.
+7. Open the repository's **Actions** tab, choose **Deploy CallGuard reputation API**, press **Run workflow**, and confirm.
+8. After deployment, open the Worker `callguard-reputation-api` in Cloudflare, add `TURNSTILE_SECRET` under **Settings → Variables and Secrets** as an encrypted secret, and configure rate limiting for `POST /v1/reports`.
+9. Check the deployed `/healthz` endpoint. Do not enable report submission in the app until Turnstile and rate limiting are configured and the app has an explicit consent flow.
+
+The workflow applies the checked-in D1 migration and deploys the Worker. It does not create your Cloudflare account, D1 database, Turnstile widget, API token, or GitHub secrets/variables. Those steps require you to use your own authenticated dashboards. Never send passwords, API tokens, Turnstile secrets, or account credentials in chat or commit them to Git.
+
+The free plan is subject to Cloudflare's current quotas and terms; this repository does not guarantee zero cost. Monitor usage and configure billing limits/alerts in the Cloudflare dashboard.
 
 ## Privacy and abuse controls
 
-- No accounts, contact uploads, call history, caller-ID logs, device identifiers, or IP addresses are stored by this Worker.
+- The Worker application does not write contacts, call history, device identifiers, or IP addresses to its D1 reports table. Cloudflare may process technical request data under its own service terms.
 - A report intentionally transmits the selected phone number and category to Cloudflare after the user explicitly chooses to submit it. Do not submit reports silently.
 - Turnstile is required for each report. Configure Cloudflare rate limiting on the report route as an additional abuse control.
 - Reports are community assertions, not verified facts. Keep the minimum consensus threshold and never auto-block solely from this API.
