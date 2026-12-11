@@ -1,3 +1,4 @@
 # Copy to .dev.vars for local development. Never commit real secrets.
 TURNSTILE_SECRET=replace-with-your-turnstile-secret
 TURNSTILE_EXPECTED_HOSTNAME=your-turnstile-widget-hostname
+TURNSTILE_SITEKEY=replace-with-your-turnstile-public-sitekey
