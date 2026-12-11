@@ -85,17 +85,6 @@ class CallGuardScreeningService : CallScreeningService() {
                 // Android withholds calls from saved contacts unless READ_CONTACTS is granted.
                 // Calls delivered without that permission are unknown; never mark them all trusted.
                 val known = onAllowlist || recentlyCalled || inContacts
-                // A manually reported spam number takes priority over repeat-caller and
-                // recent-callback exceptions. Explicit contacts and allowlist entries remain trusted.
-                val isReportedSpam = number != null &&
-                    SpamNumberRepository(this).isReportedSpam(number, ownRegion)
-                val reportedSpamBlocked = CallDecision.shouldBlockReportedSpam(
-                    filteringNow = filteringNow,
-                    isReportedSpam = isReportedSpam,
-                    isTrusted = onAllowlist ||
-                        (mode == CallPolicy.AllowMode.CONTACTS && inContacts)
-                )
-
                 // The master switch, pause and active schedule govern every blocking rule.
                 // International blocking never overrides a known contact or saved exception.
                 val isForeign = number != null && policy.blockForeignEnabled() && ownRegion != null &&
@@ -117,7 +106,7 @@ class CallGuardScreeningService : CallScreeningService() {
                     ) &&
                     policy.allowRepeatedFor(number, mode)
 
-                allow = if (reportedSpamBlocked || foreignUnknown) {
+                allow = if (foreignUnknown) {
                     false
                 } else {
                     CallDecision.shouldAllow(
@@ -131,7 +120,6 @@ class CallGuardScreeningService : CallScreeningService() {
                     )
                 }
                 reason = when {
-                    reportedSpamBlocked -> "user-reported spam"
                     allow && recentlyCalled -> "recent callback"
                     allow && inContacts -> "contact"
                     allow && onAllowlist -> "allowlist"
