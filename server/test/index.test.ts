@@ -308,7 +308,6 @@ describe("admin API rate limiting", () => {
         headers: { "cf-connecting-ip": "203.0.113.10" },
       }),
       env,
-      {} as ExecutionContext,
     );
     const imports = await worker.fetch(
       new Request("https://callguard.example/v1/admin/import", {
@@ -317,7 +316,6 @@ describe("admin API rate limiting", () => {
         body: JSON.stringify({}),
       }),
       env,
-      {} as ExecutionContext,
     );
 
     expect(reports.status).toBe(429);
@@ -332,7 +330,6 @@ describe("admin API rate limiting", () => {
     const response = await worker.fetch(
       new Request("https://callguard.example/v1/admin/reports"),
       env,
-      {} as ExecutionContext,
     );
     expect(response.status).toBe(503);
   });
