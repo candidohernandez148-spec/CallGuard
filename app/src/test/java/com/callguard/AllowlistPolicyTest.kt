@@ -55,6 +55,14 @@ class AllowlistPolicyTest {
     }
 
     @Test
+    fun contactsPermissionIsRequiredForContactModeAndForeignContactExceptions() {
+        assertTrue(CallDecision.requiresContactsPermission(CallPolicy.AllowMode.CONTACTS, false))
+        assertFalse(CallDecision.requiresContactsPermission(CallPolicy.AllowMode.SAVED_LIST, false))
+        assertFalse(CallDecision.requiresContactsPermission(CallPolicy.AllowMode.NOBODY, false))
+        assertTrue(CallDecision.requiresContactsPermission(CallPolicy.AllowMode.SAVED_LIST, true))
+    }
+
+    @Test
     fun foreignNumbersAreNotBlockedOutsideTheActiveSchedule() {
         assertFalse(CallDecision.shouldBlockForeignNumber(
             filteringNow = false,
