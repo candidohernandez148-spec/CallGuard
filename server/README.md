@@ -17,7 +17,7 @@ Supported categories: `SCAM`, `TELEMARKETING`, `ROBOCALL`, `OTHER`.
 No computer, terminal, Node.js, or Wrangler installation is required. The repository includes a manual deployment workflow at `.github/workflows/deploy-reputation-api.yml`.
 
 1. In the Cloudflare dashboard, open **Workers & Pages → D1 SQL Database** and create a database named `callguard-reputation`. Copy its database ID.
-2. In Cloudflare, create a Turnstile widget for the eventual app reporting flow. Configure its hostname to the exact HTTPS origin that will host the widget, and set the widget action to `community_report`. The native Android app will need to host the widget in a WebView; Turnstile does not run natively in Android.
+2. In Cloudflare, create a Turnstile widget for the eventual app reporting flow. Configure its hostname to the exact HTTPS origin that will host the widget. The `community_report` action is supplied by the client-side widget render configuration (for example, the `data-action` attribute or render options), not by the hostname setting. The native Android app will need to host the widget in a WebView; Turnstile does not run natively in Android.
 3. Create a Cloudflare API token with only the permissions needed to deploy Workers and manage D1 for this account. Do not use the Global API Key.
 4. In the GitHub repository, open **Settings → Secrets and variables → Actions**.
 5. Under **Variables**, add:
