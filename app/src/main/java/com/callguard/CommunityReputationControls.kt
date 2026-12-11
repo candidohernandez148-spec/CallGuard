@@ -70,7 +70,7 @@ internal fun CommunityReputationControls() {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Text(
-                "La señal es orientativa; un resultado desconocido no significa que el número sea seguro. Ningún reporte comunitario bloquea llamadas automáticamente.",
+                "La señal es orientativa; un resultado desconocido no significa que el número sea seguro. Se necesitan al menos 3 reportes y un 60% de coincidencia en el mismo motivo para mostrar consenso. Esto genera una advertencia, no un bloqueo automático.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
