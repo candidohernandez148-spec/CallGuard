@@ -29,6 +29,11 @@ jobs:
         with:
           node-version: "22"
 
+      - name: Pin npm for lockfile generation
+        run: |
+          npm install --global npm@11.6.2
+          npm --version
+
       - name: Generate and verify dependency lock
         working-directory: server
         run: |
