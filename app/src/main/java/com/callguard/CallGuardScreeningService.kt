@@ -3,6 +3,7 @@ package com.callguard
 import android.Manifest
 import android.content.pm.PackageManager
 import android.os.Build
+import android.os.SystemClock
 import android.telecom.Call
 import android.telecom.CallScreeningService
 import android.telecom.PhoneAccount
@@ -14,8 +15,22 @@ class CallGuardScreeningService : CallScreeningService() {
     private val numberMatcher by lazy { NumberMatcher() }
 
     override fun onScreenCall(details: Call.Details) {
-        val policy = CallPolicy(this)
-        val number = phoneNumber(details)
+        val screeningStartedAt = SystemClock.elapsedRealtime()
+        val policy = try {
+            CallPolicy(this)
+        } catch (error: Exception) {
+            Log.e(TAG, "Unable to initialize call policy; allowing incoming call", error)
+            if (details.callDirection == Call.Details.DIRECTION_INCOMING) {
+                respondToCall(details, CallResponse.Builder().build())
+            }
+            return
+        }
+        val number = try {
+            phoneNumber(details)
+        } catch (error: Exception) {
+            Log.w(TAG, "Unable to read call number; treating it as unavailable", error)
+            null
+        }
 
         // Android reports outgoing calls to the selected screening role. Keep the callback
         // exception and the visible local call history as separate records.
@@ -39,10 +54,11 @@ class CallGuardScreeningService : CallScreeningService() {
         if (details.callDirection != Call.Details.DIRECTION_INCOMING) return
 
         var allow = true
-        var reason = if (policy.isEnabled() && !policy.isPaused()) "outside schedule" else "protection inactive"
+        var reason = "protection inactive"
         var silence = false
 
         try {
+            reason = if (policy.isEnabled() && !policy.isPaused()) "outside schedule" else "protection inactive"
             if (policy.isFilteringNow()) {
                 val mode = policy.allowMode()
                 val filteringNow = true
@@ -126,6 +142,10 @@ class CallGuardScreeningService : CallScreeningService() {
             }
         }.build()
 
+        // Measure the synchronous decision path before responding; Android requires a
+        // response within five seconds. Optional persistence runs only after this point.
+        val decisionElapsedMs = SystemClock.elapsedRealtime() - screeningStartedAt
+        Log.i(TAG, "Call decision: $reason (${decisionElapsedMs}ms)")
         // The system response is sent before optional persistence or notifications.
         respondToCall(details, response)
 
@@ -152,7 +172,6 @@ class CallGuardScreeningService : CallScreeningService() {
                 if (!silence) BlockedCallNotifier.show(this, policy)
             }
         }.onFailure { Log.w(TAG, "Unable to record incoming call", it) }
-        Log.i(TAG, "Call decision: $reason")
     }
 
     private fun phoneNumber(details: Call.Details): String? {
