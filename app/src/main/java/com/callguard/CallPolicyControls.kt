@@ -501,6 +501,31 @@ PolicyGroup(title = "Historial de llamadas", modifier = Modifier.fillMaxWidth())
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
+                        val spamRegion = CountryCode.ownRegion(context)
+                        val canReportAsSpam = entry.direction == CallHistoryDirection.INCOMING &&
+                            entry.phoneNumber != "Número privado" &&
+                            PhoneNumbers.isValidPhoneNumber(entry.phoneNumber, spamRegion)
+                        if (canReportAsSpam) {
+                            val alreadyReported = spamNumbers.any {
+                                PhoneNumbers.matches(it.number, entry.phoneNumber, spamRegion)
+                            }
+                            if (alreadyReported) {
+                                Text(
+                                    "En lista local de spam",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.error
+                                )
+                            } else {
+                                OutlinedButton(onClick = {
+                                    spamRepository.addReportedNumber(
+                                        entry.phoneNumber,
+                                        SpamCategory.OTHER,
+                                        spamRegion
+                                    )
+                                    spamNumbers = spamRepository.getReportedNumbers()
+                                }) { Text("Marcar como spam") }
+                            }
+                        }
                     }
                 }
             }
