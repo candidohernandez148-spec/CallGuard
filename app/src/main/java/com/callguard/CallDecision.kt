@@ -35,6 +35,7 @@ internal object CallDecision {
         recentlyCalled: Boolean,
         repeatedCaller: Boolean
     ): Boolean = when {
+        !filteringNow -> true
         onBlocklist -> false
         mode != CallPolicy.AllowMode.NOBODY && onAllowlist -> true
         blockedByFavorites -> false
