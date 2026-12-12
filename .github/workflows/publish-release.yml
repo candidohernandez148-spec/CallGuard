@@ -63,6 +63,7 @@ jobs:
             - Incluye el motor local Kotlin/Rust, reglas y listas locales, sin permisos de Internet ni consultas a servidores.
 
             **Importante:** esta es una versión preliminar. Las pruebas automatizadas de compilación y unidades pasaron; todavía se deben completar pruebas funcionales en teléfonos reales antes de considerarla estable.
+          token: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
           files: |
             release/CallGuard-v0.2.0-release-signed.apk
             release/SHA256SUMS.txt
