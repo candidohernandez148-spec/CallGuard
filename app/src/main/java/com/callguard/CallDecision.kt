@@ -22,6 +22,34 @@ internal object CallDecision {
         isFavorite: Boolean
     ): Boolean = filteringNow && favoritesOnly && !isFavorite
 
+    /** Applies explicit local lists before optional filters and the selected allow mode. */
+    fun shouldAllowWithLists(
+        mode: CallPolicy.AllowMode,
+        filteringNow: Boolean,
+        hasNumber: Boolean,
+        onBlocklist: Boolean,
+        onAllowlist: Boolean,
+        blockedByFavorites: Boolean,
+        foreignUnknown: Boolean,
+        inContacts: Boolean,
+        recentlyCalled: Boolean,
+        repeatedCaller: Boolean
+    ): Boolean = when {
+        onBlocklist -> false
+        mode != CallPolicy.AllowMode.NOBODY && onAllowlist -> true
+        blockedByFavorites -> false
+        foreignUnknown -> false
+        else -> shouldAllow(
+            mode = mode,
+            filteringNow = filteringNow,
+            hasNumber = hasNumber,
+            onAllowlist = onAllowlist,
+            inContacts = inContacts,
+            recentlyCalled = recentlyCalled,
+            repeatedCaller = repeatedCaller
+        )
+    }
+
     fun isWithinSchedule(minuteOfDay: Int, startMinute: Int, endMinute: Int): Boolean {
         val minute = minuteOfDay.coerceIn(0, 1439)
         val start = startMinute.coerceIn(0, 1439)
