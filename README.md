@@ -383,11 +383,3 @@ The workflow decodes the keystore into the runner's temporary directory and pass
 
 [BlockCall](https://github.com/blockcallcm/BlockCall) (GPL-3.0) was reviewed as a functional reference for call-screening features. CallGuard retains its own Kotlin + Rust architecture and does not vendor BlockCall source files. Review BlockCall's license before copying or adapting any of its code in future changes.
 
-
-## Optional community reputation service
-
-The repository now includes a separately deployable Cloudflare Workers + D1 API under `server/`. It is an optional companion service, not part of the call-screening critical path. The on-device Kotlin + Rust engine remains authoritative and must continue to work offline.
-
-The API supports batched E.164 reputation lookups and Turnstile-verified user-submitted reports. A community signal requires at least three reports and 60% category agreement; unknown numbers are never labeled safe, and community data must not automatically block calls. The Worker does not store contacts, call histories, device identifiers, or IP addresses.
-
-**Android reputation lookup is optional and disabled by default.** The Protección screen includes an explicit opt-in. When enabled, after Android has already received the call-screening response, CallGuard may send only that incoming caller's canonical E.164 number to the API for an aggregated advisory lookup. The lookup has short timeouts, a six-hour same-number cache, and never affects allow/reject/silence decisions. Network failure is ignored. No contacts, call history, device identifiers, or outgoing numbers are uploaded. In-app report submission remains on the hosted Turnstile-verified web form; the Android app opens that form rather than bypassing its anti-abuse checks. See [server/README.md](server/README.md) for setup, deployment, privacy, and abuse-control instructions. Cloudflare resources must be created in the developer's own account; this repository does not provision a live server.
