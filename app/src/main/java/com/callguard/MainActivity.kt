@@ -356,7 +356,8 @@ private fun CallGuardScreen(openActivityRequests: Int) {
                 val contactsPermissionRequired = policy.isEnabled() &&
                     CallDecision.requiresContactsPermission(
                         policy.allowMode(),
-                        policy.blockForeignEnabled()
+                        policy.blockForeignEnabled(),
+                        policy.favoritesOnlyEnabled()
                     )
                 val showPermissionSetup = selectedSection == CallGuardSection.PROTECTION &&
                     (!roleGranted || (!contactsPermissionGranted && contactsPermissionRequired))
@@ -457,7 +458,8 @@ private fun protectionStatusText(
     policy.isScheduleEnabled() && !policy.isFilteringNow() -> "Fuera de horario"
     !contactsPermissionGranted && CallDecision.requiresContactsPermission(
         policy.allowMode(),
-        policy.blockForeignEnabled()
+        policy.blockForeignEnabled(),
+        policy.favoritesOnlyEnabled()
     ) -> "Protección limitada"
     policy.isFilteringNow() -> "Protección activa"
     else -> "Protección pausada"
