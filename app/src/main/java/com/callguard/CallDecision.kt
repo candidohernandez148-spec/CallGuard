@@ -12,8 +12,15 @@ internal object CallDecision {
     fun requiresContactsPermission(
         mode: CallPolicy.AllowMode,
         blockForeignNumbers: Boolean
+        favoritesOnly: Boolean = false
     ): Boolean = mode == CallPolicy.AllowMode.CONTACTS ||
-        (mode != CallPolicy.AllowMode.NOBODY && blockForeignNumbers)
+        (mode != CallPolicy.AllowMode.NOBODY && blockForeignNumbers) || favoritesOnly
+
+    fun shouldBlockByFavorites(
+        filteringNow: Boolean,
+        favoritesOnly: Boolean,
+        isFavorite: Boolean
+    ): Boolean = filteringNow && favoritesOnly && !isFavorite
 
     fun isWithinSchedule(minuteOfDay: Int, startMinute: Int, endMinute: Int): Boolean {
         val minute = minuteOfDay.coerceIn(0, 1439)
