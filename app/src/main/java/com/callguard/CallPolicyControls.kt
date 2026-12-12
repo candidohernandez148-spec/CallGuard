@@ -131,6 +131,10 @@ internal fun CallPolicyControls(section: CallGuardSection) {
     var numberInput by remember { mutableStateOf("") }
     var numberInputError by remember { mutableStateOf<String?>(null) }
     var savedNumbers by remember { mutableStateOf(allowlist.getAllowedNumbers()) }
+    var blockedInput by remember { mutableStateOf("") }
+    var blockedInputError by remember { mutableStateOf<String?>(null) }
+    var blockedNumbers by remember { mutableStateOf(allowlist.getBlockedNumbers()) }
+    var favoritesOnly by remember { mutableStateOf(policy.favoritesOnlyEnabled()) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -259,6 +263,56 @@ PolicyGroup(title = "Excepciones", modifier = Modifier.fillMaxWidth()) {
         }
             }
             if (section == CallGuardSection.RULES) PolicyModule(title = "REGLAS", width = moduleWidth) {
+PolicyGroup(title = "Lista negra", modifier = Modifier.fillMaxWidth()) {
+            Text(
+                "Estos números se bloquean aunque estén guardados en tus contactos. La lista permanece solo en este teléfono.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(
+                    value = blockedInput,
+                    onValueChange = { blockedInput = it; blockedInputError = null },
+                    label = { Text("Número") },
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    isError = blockedInputError != null,
+                    supportingText = { blockedInputError?.let { Text(it) } },
+                    shape = RoundedCornerShape(15.dp)
+                )
+                Button(
+                    onClick = {
+                        if (!PhoneNumbers.isValidPhoneNumber(blockedInput, CountryCode.ownRegion(context))) {
+                            blockedInputError = "Introduce un número válido"
+                        } else if (allowlist.addBlockedNumber(blockedInput)) {
+                            blockedNumbers = allowlist.getBlockedNumbers()
+                            blockedInput = ""
+                            blockedInputError = null
+                        } else {
+                            blockedInputError = "Número inválido o ya registrado"
+                        }
+                    },
+                    enabled = blockedInput.any(Char::isDigit)
+                ) { Text("Añadir") }
+            }
+            blockedNumbers.forEach { blocked ->
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        PhoneNumbers.displayFormat(blocked),
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    OutlinedButton(onClick = {
+                        allowlist.removeBlockedNumber(blocked)
+                        blockedNumbers = allowlist.getBlockedNumbers()
+                    }) { Text("Quitar") }
+                }
+            }
+            if (blockedNumbers.isEmpty()) {
+                Text("Todavía no tienes números bloqueados manualmente.", style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
 PolicyGroup(title = "Protección avanzada", modifier = Modifier.fillMaxWidth()) {
             var region by remember { mutableStateOf(CountryCode.ownRegion(context)) }
             DisposableEffect(context) {
@@ -269,6 +323,18 @@ PolicyGroup(title = "Protección avanzada", modifier = Modifier.fillMaxWidth()) 
                 owner?.lifecycle?.addObserver(observer)
                 onDispose { owner?.lifecycle?.removeObserver(observer) }
             }
+            PolicySwitchRow(
+                icon = Icons.Rounded.Contacts,
+                accent = AccentGreen,
+                title = "Solo favoritos",
+                subtitle = "Bloquear números que no estén marcados como favoritos",
+                checked = favoritesOnly,
+                onCheckedChange = {
+                    favoritesOnly = it
+                    policy.setFavoritesOnlyEnabled(it)
+                }
+            )
+            PolicyDivider()
             PolicySwitchRow(
                 icon = Icons.Rounded.Public,
                 accent = AccentOrange,
