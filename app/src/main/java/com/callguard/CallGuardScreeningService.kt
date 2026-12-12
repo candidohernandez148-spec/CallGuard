@@ -71,20 +71,27 @@ class CallGuardScreeningService : CallScreeningService() {
                 val filteringNow = true
                 val contactsPermission =
                     checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
-                val needsContacts = contactsPermission &&
+                val needsContactMembership = contactsPermission &&
                     CallDecision.requiresContactsPermission(mode, policy.blockForeignEnabled())
+                val favoritesOnly = policy.favoritesOnlyEnabled()
+                val canCheckFavorites = contactsPermission && favoritesOnly
 
-                // Query only this caller, rather than scanning every contact on every call.
+                // Query only this caller, never scan the address book on the screening path.
                 // Provider errors reach the outer fail-open handler.
-                val inContacts = number != null && needsContacts &&
+                val inContacts = number != null && needsContactMembership &&
                     ContactsRepository.isNumberInContactsStrict(this, number)
-                val allowedNumbers = CallGuardPreferences(this).getAllowedNumbers()
+                val isFavorite = number != null && canCheckFavorites &&
+                    ContactsRepository.isNumberFavorite(this, number)
+                val localLists = CallGuardPreferences(this)
                 val ownRegion = CountryCode.ownRegion(this)
-                val onAllowlist = number != null && numberMatcher.matches(number, allowedNumbers, ownRegion)
+                val onBlocklist = number != null &&
+                    localLists.isBlockedNumber(number, numberMatcher, ownRegion)
+                val onAllowlist = number != null &&
+                    numberMatcher.matches(number, localLists.getAllowedNumbers(), ownRegion)
                 val recentlyCalled = number != null && policy.wasRecentlyCalled(number)
-                // Android withholds calls from saved contacts unless READ_CONTACTS is granted.
-                // Calls delivered without that permission are unknown; never mark them all trusted.
-                val known = onAllowlist || recentlyCalled || inContacts
+                // Without READ_CONTACTS, contact/favorite checks are unavailable, but
+                // independent local lists continue to work normally.
+                val known = onAllowlist || recentlyCalled || inContacts || isFavorite
                 // The master switch, pause and active schedule govern every blocking rule.
                 // International blocking never overrides a known contact or saved exception.
                 val isForeign = number != null && policy.blockForeignEnabled() && ownRegion != null &&
@@ -106,10 +113,18 @@ class CallGuardScreeningService : CallScreeningService() {
                     ) &&
                     policy.allowRepeatedFor(number, mode)
 
-                allow = if (foreignUnknown) {
-                    false
-                } else {
-                    CallDecision.shouldAllow(
+                val blockedByFavorites = number != null &&
+                    CallDecision.shouldBlockByFavorites(
+                        filteringNow = filteringNow,
+                        favoritesOnly = canCheckFavorites,
+                        isFavorite = isFavorite
+                    )
+                allow = when {
+                    onBlocklist -> false
+                    mode != CallPolicy.AllowMode.NOBODY && onAllowlist -> true
+                    blockedByFavorites -> false
+                    foreignUnknown -> false
+                    else -> CallDecision.shouldAllow(
                         mode = mode,
                         filteringNow = filteringNow,
                         hasNumber = number != null,
@@ -120,10 +135,13 @@ class CallGuardScreeningService : CallScreeningService() {
                     )
                 }
                 reason = when {
+                    onBlocklist -> "manual blocklist"
+                    allow && onAllowlist -> "allowlist"
                     allow && recentlyCalled -> "recent callback"
                     allow && inContacts -> "contact"
-                    allow && onAllowlist -> "allowlist"
+                    allow && isFavorite -> "favorite contact"
                     allow -> "allowed by policy"
+                    blockedByFavorites -> "not a favorite contact"
                     foreignUnknown -> "international number"
                     number == null -> "private number"
                     else -> "not on allowlist"
