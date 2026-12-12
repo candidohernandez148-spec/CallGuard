@@ -477,6 +477,37 @@ PolicyGroup(title = "Historial de llamadas", modifier = Modifier.fillMaxWidth())
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
+                        if (
+                            entry.phoneNumber != "Número privado" &&
+                            PhoneNumbers.isValidPhoneNumber(entry.phoneNumber, CountryCode.ownRegion(context))
+                        ) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (blockedNumbers.none {
+                                        PhoneNumbers.matches(it, entry.phoneNumber, CountryCode.ownRegion(context))
+                                    }) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            if (allowlist.addBlockedNumber(entry.phoneNumber)) {
+                                                blockedNumbers = allowlist.getBlockedNumbers()
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("Bloquear") }
+                                }
+                                if (savedNumbers.none {
+                                        PhoneNumbers.matches(it, entry.phoneNumber, CountryCode.ownRegion(context))
+                                    }) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            if (allowlist.addAllowedNumber(entry.phoneNumber)) {
+                                                savedNumbers = allowlist.getAllowedNumbers()
+                                            }
+                                        },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("Añadir a permitidos") }
+                                }
+                            }
+                        }
 
                     }
                 }
