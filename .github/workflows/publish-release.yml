@@ -37,9 +37,9 @@ jobs:
           test -n "$APK"
           mkdir -p release
           cp "$APK" release/CallGuard-v0.1.0-release-signed.apk
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;35.0.0"
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose release/CallGuard-v0.1.0-release-signed.apk
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner -print | sort -V | tail -n 1)"
+          test -n "$APKSIGNER"
+          "$APKSIGNER" verify --verbose release/CallGuard-v0.1.0-release-signed.apk
           sha256sum release/CallGuard-v0.1.0-release-signed.apk | tee release/SHA256SUMS.txt
 
       - name: Publish GitHub prerelease
