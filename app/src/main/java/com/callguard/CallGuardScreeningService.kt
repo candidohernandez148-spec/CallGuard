@@ -176,17 +176,6 @@ class CallGuardScreeningService : CallScreeningService() {
         // The system response is sent before optional persistence or notifications.
         respondToCall(details, response)
 
-        // Optional community lookup is strictly post-response and opt-in. The result is
-        // advisory only; it is never fed back into this call's allow/reject decision.
-        if (number != null && CommunityReputationClient(this).isEnabled()) {
-            Thread({
-                CommunityReputationClient(this).lookup(number)
-            }, "CallGuardCommunityLookup").apply {
-                isDaemon = true
-                start()
-            }
-        }
-
         // The call-screening response has already been sent. Contact lookup and persistence
         // are optional post-response work and cannot delay the incoming call.
         runCatching {
