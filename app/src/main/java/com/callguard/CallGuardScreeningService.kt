@@ -119,21 +119,18 @@ class CallGuardScreeningService : CallScreeningService() {
                         favoritesOnly = canCheckFavorites,
                         isFavorite = isFavorite
                     )
-                allow = when {
-                    onBlocklist -> false
-                    mode != CallPolicy.AllowMode.NOBODY && onAllowlist -> true
-                    blockedByFavorites -> false
-                    foreignUnknown -> false
-                    else -> CallDecision.shouldAllow(
-                        mode = mode,
-                        filteringNow = filteringNow,
-                        hasNumber = number != null,
-                        onAllowlist = onAllowlist,
-                        inContacts = inContacts,
-                        recentlyCalled = recentlyCalled,
-                        repeatedCaller = repeatedCaller
-                    )
-                }
+                allow = CallDecision.shouldAllowWithLists(
+                    mode = mode,
+                    filteringNow = filteringNow,
+                    hasNumber = number != null,
+                    onBlocklist = onBlocklist,
+                    onAllowlist = onAllowlist,
+                    blockedByFavorites = blockedByFavorites,
+                    foreignUnknown = foreignUnknown,
+                    inContacts = inContacts,
+                    recentlyCalled = recentlyCalled,
+                    repeatedCaller = repeatedCaller
+                )
                 reason = when {
                     onBlocklist -> "manual blocklist"
                     allow && onAllowlist -> "allowlist"
