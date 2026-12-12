@@ -37,8 +37,38 @@ internal class CallGuardPreferences(context: Context) {
         preferences.edit().putStringSet(KEY_ALLOWED_NUMBERS, current).apply()
     }
 
+    /** Independent local blocklist. Numbers are canonicalized before persistence. */
+    fun getBlockedNumbers(): List<String> =
+        preferences.getStringSet(KEY_BLOCKED_NUMBERS, emptySet())
+            .orEmpty()
+            .toList()
+            .sorted()
+
+    fun addBlockedNumber(number: String): Boolean {
+        val canonical = PhoneNumbers.toE164(number, CountryCode.ownRegion(appContext)) ?: return false
+        val current = preferences.getStringSet(KEY_BLOCKED_NUMBERS, emptySet())
+            .orEmpty()
+            .toMutableSet()
+        if (current.any { PhoneNumbers.matches(it, canonical, CountryCode.ownRegion(appContext)) }) return false
+        current.add(canonical)
+        preferences.edit().putStringSet(KEY_BLOCKED_NUMBERS, current).apply()
+        return true
+    }
+
+    fun removeBlockedNumber(number: String) {
+        val current = preferences.getStringSet(KEY_BLOCKED_NUMBERS, emptySet())
+            .orEmpty()
+            .toMutableSet()
+        current.remove(number)
+        preferences.edit().putStringSet(KEY_BLOCKED_NUMBERS, current).apply()
+    }
+
+    fun isBlockedNumber(number: String, matcher: NumberMatcher, region: String?): Boolean =
+        matcher.matches(number, getBlockedNumbers(), region)
+
     private companion object {
         const val PREFERENCES_NAME = "callguard_private"
         const val KEY_ALLOWED_NUMBERS = "allowed_numbers"
+        const val KEY_BLOCKED_NUMBERS = "blocked_numbers"
     }
 }
