@@ -348,10 +348,6 @@ private fun CallGuardScreen(openActivityRequests: Int) {
                 }
 
                 CallPolicyControls(selectedSection)
-                if (selectedSection == CallGuardSection.RULES) {
-                    CommunityReputationControls()
-                }
-
                 // La recuperación de permisos permanece disponible en Protección.
                 val contactsPermissionRequired = policy.isEnabled() &&
                     CallDecision.requiresContactsPermission(
