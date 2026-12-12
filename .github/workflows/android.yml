@@ -25,6 +25,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Enforce fully offline Android app
+        run: |
+          set -euo pipefail
+          if grep -q 'android.permission.INTERNET' app/src/main/AndroidManifest.xml; then
+            echo '::error::CallGuard must not request Internet permission'
+            exit 1
+          fi
+          if grep -R -nE 'CommunityReputationClient|workers\\.dev|HttpURLConnection|java\\.net\\.URL' app/src/main; then
+            echo '::error::Unexpected network integration found in Android sources'
+            exit 1
+          fi
+
       - name: Set up JDK
         uses: actions/setup-java@v4
         with:
