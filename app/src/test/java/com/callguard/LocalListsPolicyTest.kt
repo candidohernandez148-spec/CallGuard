@@ -81,6 +81,24 @@ class LocalListsPolicyTest {
     }
 
     @Test
+    fun inactiveProtectionDoesNotApplyManualLists() {
+        assertTrue(
+            CallDecision.shouldAllowWithLists(
+                mode = CallPolicy.AllowMode.CONTACTS,
+                filteringNow = false,
+                hasNumber = true,
+                onBlocklist = true,
+                onAllowlist = false,
+                blockedByFavorites = true,
+                foreignUnknown = true,
+                inContacts = false,
+                recentlyCalled = false,
+                repeatedCaller = false
+            )
+        )
+    }
+
+    @Test
     fun blocklistIsAppliedBeforeAllOtherRules() {
         for (mode in CallPolicy.AllowMode.values()) {
             assertFalse(
