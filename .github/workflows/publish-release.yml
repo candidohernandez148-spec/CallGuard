@@ -1,0 +1,69 @@
+name: Publish signed Android release
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/publish-release.yml"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: callguard-release-v0.1.0
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Download the verified signed APK artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: CallGuard-release-signed
+          repository: candidohernandez148-spec/CallGuard
+          run-id: 48995679749
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: release-artifact
+
+      - name: Verify APK and prepare release asset
+        shell: bash
+        run: |
+          set -euo pipefail
+          APK="$(find release-artifact -type f -name '*.apk' -print -quit)"
+          test -n "$APK"
+          mkdir -p release
+          cp "$APK" release/CallGuard-v0.1.0-release-signed.apk
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "build-tools;35.0.0"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose release/CallGuard-v0.1.0-release-signed.apk
+          sha256sum release/CallGuard-v0.1.0-release-signed.apk | tee release/SHA256SUMS.txt
+
+      - name: Publish GitHub prerelease
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.0
+          target_commitish: 2eefa1d333e2959186762790d56534cbdd6b5cbb
+          name: CallGuard v0.1.0 (APK firmado)
+          prerelease: true
+          draft: false
+          make_latest: false
+          generate_release_notes: false
+          body: |
+            ## CallGuard v0.1.0 — versión preliminar
+
+            Primera publicación instalable de CallGuard para pruebas en dispositivos Android.
+
+            - APK Android firmado generado por GitHub Actions.
+            - Compilación de origen: `2eefa1d333e2959186762790d56534cbdd6b5cbb`.
+            - Requisitos: Android 10 (API 29) o posterior.
+            - Incluye el motor local Kotlin/Rust, reglas y listas locales, y la API comunitaria de reputación como señal consultiva.
+
+            **Importante:** esta es una versión preliminar. Las pruebas automatizadas de compilación y unidades pasaron; todavía se deben completar pruebas funcionales en teléfonos reales antes de considerarla estable.
+          files: |
+            release/CallGuard-v0.1.0-release-signed.apk
+            release/SHA256SUMS.txt
+          fail_on_unmatched_files: true
