@@ -11,7 +11,7 @@ internal object CallDecision {
 
     fun requiresContactsPermission(
         mode: CallPolicy.AllowMode,
-        blockForeignNumbers: Boolean
+        blockForeignNumbers: Boolean,
         favoritesOnly: Boolean = false
     ): Boolean = mode == CallPolicy.AllowMode.CONTACTS ||
         (mode != CallPolicy.AllowMode.NOBODY && blockForeignNumbers) || favoritesOnly
