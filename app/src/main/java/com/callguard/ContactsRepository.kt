@@ -37,6 +37,23 @@ internal object ContactsRepository {
         }
     }
 
+    /** Checks the STARRED flag for only the incoming number; requires READ_CONTACTS. */
+    fun isNumberFavorite(context: Context, number: String): Boolean {
+        if (number.isBlank()) return false
+        val lookupUri = Uri.withAppendedPath(
+            ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
+            Uri.encode(number)
+        )
+        val cursor = context.contentResolver.query(
+            lookupUri,
+            arrayOf(ContactsContract.PhoneLookup.STARRED),
+            null,
+            null,
+            null
+        ) ?: throw IllegalStateException("Contacts provider returned no favorite lookup cursor")
+        return cursor.use { it.moveToFirst() && it.getInt(0) == 1 }
+    }
+
     /** Returns the matching contact's display name without scanning the address book. */
     fun lookupDisplayName(context: Context, number: String): String? {
         if (number.isBlank()) return null
