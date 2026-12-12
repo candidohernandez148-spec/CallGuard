@@ -71,6 +71,9 @@ internal class CallPolicy(context: Context) {
     fun blockForeignEnabled() = prefs.getBoolean("block_foreign", false)
     fun setBlockForeignEnabled(value: Boolean) { prefs.edit().putBoolean("block_foreign", value).apply() }
 
+    fun favoritesOnlyEnabled() = prefs.getBoolean("favorites_only", false)
+    fun setFavoritesOnlyEnabled(value: Boolean) { prefs.edit().putBoolean("favorites_only", value).apply() }
+
     fun silenceBlockedEnabled() = prefs.getBoolean("silence_blocked", false)
     fun setSilenceBlockedEnabled(value: Boolean) { prefs.edit().putBoolean("silence_blocked", value).apply() }
 
