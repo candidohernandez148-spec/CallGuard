@@ -9,7 +9,7 @@ CallGuard is an Android-native call identification and screening app built with 
 - Apply local allow modes, a saved-number allowlist, schedule and pause controls, repeat-caller and recent-callback exceptions, and optional international-number filtering.
 - Allow, reject, or silence screened incoming calls according to the active policy.
 - Display protection status, rules, and local activity in three sections: **Protección**, **Reglas**, and **Actividad**.
-- No account or advertising. Call screening, contact matching, allowlists, and local spam rules remain on-device. Optional community reputation lookups are available only after the user enables an explicit opt-in; they run after Android has received the call decision and never block calls.
+- Fully offline: no Internet permission, network requests, accounts, advertising, cloud services, community lookups, or synchronization. Call screening, contact matching, allowlists, spam rules, settings, and histories remain on-device.
 - SMS handling and WhatsApp-specific/third-party VoIP integration are not implemented. CallGuard does not claim to identify every call made by other apps.
 
 ## Technology and architecture
@@ -243,8 +243,8 @@ flowchart LR
     Activity --> UIOutput
     Activity --> Alert
 
-    NoCloud["Screening path stays local · optional reputation lookup only after opt-in"]
-    NoCloud -. "No app data upload path" .- Processing
+    Offline["100% local · no Internet permission or network path"]
+    Offline -. "All call decisions and data stay on-device" .- Processing
 ```
 
 **Platform boundaries:** Android only delivers eligible calls to third-party screening services. The service does not receive every restricted/private/unknown caller-ID event. CallGuard does not implement SMS screening, WhatsApp-specific or other third-party VoIP integration, system call-log access, default-dialer operation, or final call-outcome tracking.
