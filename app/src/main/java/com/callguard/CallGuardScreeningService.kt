@@ -58,7 +58,7 @@ class CallGuardScreeningService : CallScreeningService() {
         guard: ScreeningGuard,
         signal: CancellationSignal
     ) {
-        val policy = CallPolicy(this)
+        val policy = CallPolicy(this, runCatching { details.accountHandle }.getOrNull())
         var numberReadFailed = false
         val number = try {
             phoneNumber(details)
@@ -108,11 +108,11 @@ class CallGuardScreeningService : CallScreeningService() {
                 val filteringNow = true
                 val exceptions = CallDecision.exceptionsEnabled(mode, policy.strictContacts())
                 val localLists = CallGuardPreferences(this)
-                val ownRegion = CountryCode.ownRegion(this, details.accountHandle)
+                val ownRegion = policy.ownRegion
                 val onBlocklist = mode != CallPolicy.AllowMode.NOBODY && number != null &&
                     localLists.isBlockedNumber(number, numberMatcher, ownRegion)
                 val onAllowlist = !onBlocklist && exceptions && number != null &&
-                    numberMatcher.matches(number, localLists.getAllowedNumbers(), ownRegion)
+                    localLists.isAllowedNumber(number, numberMatcher, ownRegion)
                 val needsLookup = CallDecision.needsCallerLookup(mode, onBlocklist, onAllowlist)
                 val contactsPermission = needsLookup &&
                     checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED

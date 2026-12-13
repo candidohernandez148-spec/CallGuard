@@ -56,4 +56,15 @@ class Release030Test {
         assertEquals(1,historyGroups(rows,HistoryFilter.ALL,"ana",true,"MX").size)
         assertTrue(historyGroups(rows,HistoryFilter.ALLOWED,"",true,"MX").isEmpty())
     }
+
+    @Test fun userListsResolveNationalAndLegacyMexicanFormat() {
+        val app = RuntimeEnvironment.getApplication()
+        val lists = CallGuardPreferences(app)
+        val matcher = NumberMatcher()
+        assertTrue(lists.addBlockedNumber("+529981234567"))
+        assertTrue(lists.isBlockedNumber("9981234567", matcher, "MX"))
+        assertTrue(lists.isBlockedNumber("+5219981234567", matcher, "US"))
+        assertFalse(lists.isBlockedNumber("9991234567", matcher, "MX"))
+        assertFalse(lists.isAllowedNumber("+529981234567", matcher, "MX"))
+    }
 }

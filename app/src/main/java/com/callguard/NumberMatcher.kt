@@ -13,7 +13,7 @@ internal class NumberMatcher {
         }.getOrDefault(false)
         if (nativeMatch) return true
         return candidates.any {
-            if (it.startsWith('+') && it.drop(1).all(Char::isDigit)) canonical == it
+            if (it.startsWith('+') && !it.startsWith("+521") && it.drop(1).all(Char::isDigit)) canonical == it
             else PhoneNumbers.matches(incoming, it, region)
         }
     }

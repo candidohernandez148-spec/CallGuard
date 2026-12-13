@@ -40,6 +40,7 @@ internal fun SettingsScreen(vm: CallGuardViewModel, status: String, role: Boolea
     }
     PolicyGroup("Diagnóstico") {
         Text(status, color = MaterialTheme.colorScheme.primary)
+        Text("Estado de la configuración. Las llamadas dependen de Android.", style = MaterialTheme.typography.bodySmall)
         if (!role) Text("Activa el filtro de Android en Protección.")
         if (required && !contacts) Text("Falta acceso a contactos. Revisa Protección.")
         if (vm.nativeReady == false) Text("Rust no disponible. Se usa el comparador de Kotlin.")

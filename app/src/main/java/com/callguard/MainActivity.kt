@@ -176,6 +176,7 @@ private fun CallGuardScreen(openActivityRequests: Int, vm: CallGuardViewModel, a
     var contactsPromptAttempted by remember {
         mutableStateOf(permissionPrefs.getBoolean("contacts_prompt_attempted", false))
     }
+    var contactsRequired by remember { mutableStateOf(policy.needsContacts()) }
     var protectionEnabled by remember { mutableStateOf(policy.isEnabled()) }
     var pauseExpiry by remember { mutableLongStateOf(policy.pausedUntil()) }
     var blockedCount by remember { mutableStateOf(policy.todayBlocked()) }
@@ -202,6 +203,7 @@ private fun CallGuardScreen(openActivityRequests: Int, vm: CallGuardViewModel, a
         val policyListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == "blocked_history") blockedCount = policy.todayBlocked()
             protectionEnabled = policy.isEnabled()
+            contactsRequired = policy.needsContacts()
             pauseExpiry = policy.pausedUntil()
             protectionStatus = protectionStatusText(policy, roleGranted, contactsPermissionGranted)
         }
@@ -351,12 +353,7 @@ private fun CallGuardScreen(openActivityRequests: Int, vm: CallGuardViewModel, a
                 }
 
                 // La recuperación de permisos permanece disponible en Protección.
-                val contactsPermissionRequired = policy.isEnabled() &&
-                    CallDecision.requiresContactsPermission(
-                        policy.allowMode(),
-                        policy.blockForeignEnabled(),
-                        policy.favoritesOnlyEnabled()
-                    )
+                val contactsPermissionRequired = contactsRequired
                 val showPermissionSetup = !settings && selectedSection == CallGuardSection.PROTECTION &&
                     (!roleGranted || (!contactsPermissionGranted && contactsPermissionRequired))
 
@@ -476,3 +473,6 @@ private fun isCallScreeningRoleGranted(context: Context): Boolean {
     return manager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING) &&
         manager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)
 }
+
+private fun CallPolicy.needsContacts() = isEnabled() &&
+    CallDecision.requiresContactsPermission(allowMode(), blockForeignEnabled(), favoritesOnlyEnabled())

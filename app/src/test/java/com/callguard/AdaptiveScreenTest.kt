@@ -97,4 +97,25 @@ class AdaptiveScreenTest {
         compose.onNodeWithText("Ejemplo B").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Ejemplo A").assertDoesNotExist()
     }
+
+    @Test fun settingsSwitchThemeAndRequireRetentionConfirmation() {
+        val vm = CallGuardViewModel(org.robolectric.RuntimeEnvironment.getApplication())
+        compose.setContent {
+            CallGuardTheme(vm.theme) {
+                val scroll = androidx.compose.foundation.rememberScrollState()
+                androidx.compose.foundation.layout.Column(Modifier.width(328.dp).verticalScroll(scroll)) {
+                    SettingsScreen(vm, "Protección activa", true, true, true) {}
+                }
+            }
+        }
+        compose.onNodeWithText("Claro").performClick()
+        compose.runOnIdle { assertEquals(AppTheme.LIGHT, vm.theme) }
+        compose.onNodeWithText("7 días").performScrollTo().performClick()
+        compose.onNodeWithText("Cancelar").performClick()
+        compose.runOnIdle { assertEquals(0, vm.days) }
+        compose.onNodeWithText("15 días").performScrollTo().performClick()
+        compose.onNodeWithText("Aplicar").performClick()
+        compose.runOnIdle { assertEquals(15, vm.days) }
+        compose.onNodeWithText("Diagnóstico").performScrollTo().assertIsDisplayed()
+    }
 }

@@ -24,10 +24,10 @@ internal data class CallHistoryEntry(
 )
 
 /** Local call policy and minimal on-device history. */
-internal class CallPolicy(context: Context) {
+internal class CallPolicy(context: Context, private val account: android.telecom.PhoneAccountHandle? = null) {
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences("callguard_policy", Context.MODE_PRIVATE)
-    private val ownRegion by lazy { CountryCode.ownRegion(appContext) }
+    val ownRegion by lazy { CountryCode.ownRegion(appContext, account) }
 
     enum class AllowMode { CONTACTS, SAVED_LIST, NOBODY }
 
@@ -99,7 +99,8 @@ internal class CallPolicy(context: Context) {
             val split = entry.indexOf('|')
             split > 0 && entry.substring(split + 1).toLongOrNull()?.let { CallDecision.isTimestampWithinWindow(it, now, REPEAT_WINDOW_MS) } == true
         }
-        updated.add("$number|$now")
+        val normalized = PhoneNumbers.toE164(number, ownRegion) ?: number
+        updated.add("$normalized|$now")
         while (updated.size > MAX_RECENT_BLOCKED) {
             updated.minByOrNull { it.substringAfterLast('|').toLongOrNull() ?: Long.MIN_VALUE }?.let(updated::remove)
         }
@@ -119,7 +120,8 @@ internal class CallPolicy(context: Context) {
             split > 0 && entry.substring(split + 1).toLongOrNull()?.let { CallDecision.isTimestampWithinWindow(it, now, CALLBACK_WINDOW_MS) } == true &&
                 !PhoneNumbers.matches(entry.substring(0, split), number, ownRegion)
         }
-        updated.add("$number|$now")
+        val normalized = PhoneNumbers.toE164(number, ownRegion) ?: number
+        updated.add("$normalized|$now")
         while (updated.size > MAX_OUTGOING) {
             updated.minByOrNull { it.substringAfterLast('|').toLongOrNull() ?: Long.MIN_VALUE }?.let(updated::remove)
         }
@@ -168,9 +170,10 @@ internal class CallPolicy(context: Context) {
     fun lockEnabled() = prefs.getBoolean("app_lock", false)
 
     fun todayBlocked(): Int = synchronized(storageLock) {
+        val now = System.currentTimeMillis()
         val start = java.time.LocalDate.now().atStartOfDay(java.time.ZoneId.systemDefault()).toInstant().toEpochMilli()
         prefs.getStringSet(KEY_BLOCKED_HISTORY, emptySet()).orEmpty().count {
-            (CallDecision.blockedEntryTimestamp(it) ?: 0L) in start..System.currentTimeMillis()
+            (CallDecision.blockedEntryTimestamp(it) ?: 0L) in start..now
         }
     }
 
@@ -201,7 +204,7 @@ internal class CallPolicy(context: Context) {
         }
         if (changed) {
             editor.apply()
-            BlockedCallNotifier.clear(appContext)
+            if (blockedHistory().isEmpty()) BlockedCallNotifier.clear(appContext)
         }
     }
 

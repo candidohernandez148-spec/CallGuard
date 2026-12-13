@@ -76,6 +76,13 @@ internal fun ActivityScreen() {
                 Text("Eventos registrados", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                 Text(historyEntries.size.toString(), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             }
+            if (historyEntries.isNotEmpty()) {
+                val rejected = historyEntries.count { it.outcome == CallHistoryOutcome.BLOCKED }
+                val silent = historyEntries.count { it.outcome == CallHistoryOutcome.SILENCED }
+                val outgoing = historyEntries.count { it.direction == CallHistoryDirection.OUTGOING }
+                Text("$rejected bloqueadas · $silent silenciadas · $outgoing salientes",
+                    style = MaterialTheme.typography.bodySmall)
+            }
             if (historyEntries.isEmpty()) {
                 Text(
                     "Todavía no hay llamadas registradas",

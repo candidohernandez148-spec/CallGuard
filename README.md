@@ -2,6 +2,14 @@
 
 CallGuard is an Android-native call identification and screening app built with **Kotlin, Jetpack Compose, Android Telecom, and a small Rust number-matching library**. Its screening rules, allowlist, contact lookups, and histories are processed and stored locally on the device.
 
+## Version 0.3.0
+
+Open the gear to select AMOLED, light, dark or system colors. The optional app lock uses Android biometrics or the device credential. It covers the UI after the activity stops, suppresses caller details in CallGuard notifications and leaves screening active. It does not encrypt existing preferences or change the system call log.
+
+Automatic cleanup is off until confirmed. A 7, 15 or 30 day window applies to both local histories immediately and through a persisted daily job. Android may defer jobs. Manual lists are preserved. Today's count covers the retained filtered history (up to 100 entries). Activity statistics cover the last 200 retained events. Grouping is by validated number, with the most recent event displayed. Search and filters apply before grouping.
+
+When available, the phone account supplied by Android selects the SIM for region detection. Otherwise the device SIM/network is used. The contacts provider is queried live. Diagnostics check permissions, role, configuration and native library loading, without making a call.
+
 ## Current project scope
 
 - Screen incoming telephone calls delivered by Android to the app's `CallScreeningService`.
@@ -302,7 +310,7 @@ A worker evaluates incoming calls. If the decision is still pending after 3.5 se
 
 - **Llamadas repetidas:** optionally allow a repeat caller when the same number calls again within three minutes. This exception is unavailable in **Nadie** mode.
 - **Devoluciones:** optionally allow numbers the user dialed within the previous seven days. Android must deliver the outgoing call details to CallGuard for the number to be remembered.
-- **Números internacionales:** optionally reject valid numbers classified as belonging to another country. The device SIM country is preferred; network country is used only as a fallback. Unknown, invalid, or unclassifiable numbers are not guessed to be foreign. Known contacts, saved allowlist entries, and recent callbacks remain exceptions. On dual-SIM devices, the device region may not represent the SIM used for a particular call.
+- **Números internacionales:** optionally reject valid numbers classified as belonging to another country. The call SIM country is preferred when available; network country is used only as a fallback. Unknown, invalid, or unclassifiable numbers are not guessed to be foreign. Known contacts, saved allowlist entries, and recent callbacks remain exceptions. On dual-SIM devices, the device region may not represent the SIM used for a particular call.
 - **Silenciar bloqueadas:** suppress the ringtone instead of rejecting the call. The call remains available in the phone app; silence is not a hard block.
 - **Avisos de bloqueo:** optionally show one quiet, updating local notification for rejected calls. Android 13 and later require notification permission for these alerts.
 
