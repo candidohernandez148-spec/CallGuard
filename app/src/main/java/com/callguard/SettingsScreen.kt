@@ -23,6 +23,7 @@ internal fun SettingsScreen(vm: CallGuardViewModel, status: String, role: Boolea
     PolicyGroup("Privacidad") {
         PolicySwitchRow(Icons.Rounded.Security, MaterialTheme.colorScheme.primary, "Bloquear CallGuard",
             "Biometría o desbloqueo del teléfono al volver", vm.lock, onCheckedChange = authenticate)
+        PrivacyControls()
         PolicyDivider()
         Text("Borrar historial después de")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -39,6 +40,10 @@ internal fun SettingsScreen(vm: CallGuardViewModel, status: String, role: Boolea
             dismissButton = { TextButton({ pending = 0 }) { Text("Cancelar") } })
     }
     PolicyGroup("Diagnóstico") {
+        val prefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("callguard_policy",0)
+        val latency = prefs.getLong("latency",-1)
+        if (latency >= 0) Text("Última decisión · $latency ms")
+        prefs.getString("errors",null)?.let { Text(it) }
         Text(status, color = MaterialTheme.colorScheme.primary)
         Text("Estado de la configuración. Las llamadas dependen de Android.", style = MaterialTheme.typography.bodySmall)
         if (!role) Text("Activa el filtro de Android en Protección.")
@@ -46,4 +51,5 @@ internal fun SettingsScreen(vm: CallGuardViewModel, status: String, role: Boolea
         if (vm.nativeReady == false) Text("Rust no disponible. Se usa el comparador de Kotlin.")
         if (role && (!required || contacts) && vm.nativeReady == true) Text("Filtro y permisos configurados · Rust disponible")
     }
+    BackupControls(vm)
 }

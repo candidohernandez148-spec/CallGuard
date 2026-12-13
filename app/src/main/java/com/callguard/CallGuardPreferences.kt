@@ -4,11 +4,10 @@ import android.content.Context
 
 internal class CallGuardPreferences(context: Context) {
     private val appContext = context.applicationContext
-    private val preferences = appContext.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
+    private val vault by lazy { Vault.of(appContext) }
 
     fun getAllowedNumbers(): List<String> =
-        preferences.getStringSet(KEY_ALLOWED_NUMBERS, emptySet())
-            .orEmpty()
+        vault.get(KEY_ALLOWED_NUMBERS)
             .toList()
             .sorted()
 
@@ -18,49 +17,44 @@ internal class CallGuardPreferences(context: Context) {
         // Older entries saved as typed still match through PhoneNumbers.matches().
         val canonical = PhoneNumbers.toE164(number, region) ?: return false
 
-        val current = preferences.getStringSet(KEY_ALLOWED_NUMBERS, emptySet())
-            .orEmpty()
+        val current = vault.get(KEY_ALLOWED_NUMBERS)
             .toMutableSet()
         val alreadyExists = current.any { PhoneNumbers.matches(it, canonical, region) }
         if (alreadyExists) return false
 
         current.add(canonical)
-        preferences.edit().putStringSet(KEY_ALLOWED_NUMBERS, current).apply()
+        vault.put(KEY_ALLOWED_NUMBERS to current)
         return true
     }
 
     fun removeAllowedNumber(number: String) {
-        val current = preferences.getStringSet(KEY_ALLOWED_NUMBERS, emptySet())
-            .orEmpty()
+        val current = vault.get(KEY_ALLOWED_NUMBERS)
             .toMutableSet()
         current.remove(number)
-        preferences.edit().putStringSet(KEY_ALLOWED_NUMBERS, current).apply()
+        vault.put(KEY_ALLOWED_NUMBERS to current)
     }
 
     /** Independent local blocklist. Numbers are canonicalized before persistence. */
     fun getBlockedNumbers(): List<String> =
-        preferences.getStringSet(KEY_BLOCKED_NUMBERS, emptySet())
-            .orEmpty()
+        vault.get(KEY_BLOCKED_NUMBERS)
             .toList()
             .sorted()
 
     fun addBlockedNumber(number: String): Boolean {
         val canonical = PhoneNumbers.toE164(number, CountryCode.ownRegion(appContext)) ?: return false
-        val current = preferences.getStringSet(KEY_BLOCKED_NUMBERS, emptySet())
-            .orEmpty()
+        val current = vault.get(KEY_BLOCKED_NUMBERS)
             .toMutableSet()
         if (current.any { PhoneNumbers.matches(it, canonical, CountryCode.ownRegion(appContext)) }) return false
         current.add(canonical)
-        preferences.edit().putStringSet(KEY_BLOCKED_NUMBERS, current).apply()
+        vault.put(KEY_BLOCKED_NUMBERS to current)
         return true
     }
 
     fun removeBlockedNumber(number: String) {
-        val current = preferences.getStringSet(KEY_BLOCKED_NUMBERS, emptySet())
-            .orEmpty()
+        val current = vault.get(KEY_BLOCKED_NUMBERS)
             .toMutableSet()
         current.remove(number)
-        preferences.edit().putStringSet(KEY_BLOCKED_NUMBERS, current).apply()
+        vault.put(KEY_BLOCKED_NUMBERS to current)
     }
 
     fun isBlockedNumber(number: String, matcher: NumberMatcher, region: String?): Boolean =
@@ -70,7 +64,7 @@ internal class CallGuardPreferences(context: Context) {
         matches(KEY_ALLOWED_NUMBERS, number, matcher, region)
 
     private fun matches(key: String, number: String, matcher: NumberMatcher, region: String?): Boolean {
-        val entries = preferences.getStringSet(key, emptySet()).orEmpty()
+        val entries = vault.get(key)
         if (entries.isEmpty()) return false
         val normalized = PhoneNumbers.toE164(number, region)
         if (normalized != null && normalized in entries) return true

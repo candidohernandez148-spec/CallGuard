@@ -21,6 +21,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w360dp-h780dp-xxhdpi")
 class AdaptiveScreenTest {
+    @org.junit.Before fun useTestKey() { Vault.keyProvider = { javax.crypto.spec.SecretKeySpec(ByteArray(32){42}, "AES") } }
     @get:Rule val compose = createComposeRule()
 
     private fun render(scale: Float) {

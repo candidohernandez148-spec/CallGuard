@@ -132,7 +132,7 @@ internal fun ProtectionScreen() {
                 }
                 savedNumbers.forEach { saved ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(PhoneNumbers.displayFormat(saved), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                        Text(PhoneNumbers.displayFormat(saved).masked(policy.mask()), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                         OutlinedButton(onClick = {
                             allowlist.removeAllowedNumber(saved)
                             savedNumbers = allowlist.getAllowedNumbers()

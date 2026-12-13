@@ -16,6 +16,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.text.DateFormat
 import java.util.Date
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.draw.clip
+import kotlinx.coroutines.*
 import androidx.compose.ui.graphics.luminance
 
 internal enum class HistoryFilter(val label: String) {
@@ -40,17 +46,44 @@ internal fun ActivityRow(
             Triple("Saliente", Icons.AutoMirrored.Rounded.CallMade, Color(0xFF97C7FF))
         else -> Triple("Entrante", Icons.Rounded.Call, Color(0xFF71E5B1))
     }
-    val name = entry.displayName ?: entry.phoneNumber
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+    val context = LocalContext.current
+    val prefs = context.getSharedPreferences("callguard_policy",0)
+    val masked = prefs.getBoolean("mask",false)
+    val name = entry.displayName ?: entry.phoneNumber.masked(masked)
+    val photo by produceState<android.graphics.Bitmap?>(null, entry.phoneNumber) {
+        value = null
+        if (valid && !masked && prefs.getBoolean("photos",false)) {
+            value = withContext(Dispatchers.IO) { contactPhoto(context, entry.phoneNumber) }
+        }
+    }
+    var confirm by remember(entry,blocked) { mutableStateOf(false) }
+    if (confirm) AlertDialog(onDismissRequest = {confirm = false},title = {Text(if (blocked) "¿Desbloquear?" else "¿Bloquear?")},
+        text = {Text(name)},confirmButton = { Button({
+            confirm = false
+            if (blocked) onUnblock() else onBlock()
+        }) {Text("Confirmar")} },dismissButton = {TextButton({confirm = false}) {Text("Cancelar")}})
+    val swipe = if (!valid) Modifier else Modifier.pointerInput(entry,blocked) {
+        var travel = 0f
+        detectHorizontalDragGestures(onDragStart = {travel = 0f},
+            onDragEnd = {if (kotlin.math.abs(travel) > 72.dp.toPx()) confirm = true}) { change, x ->
+            change.consume()
+            travel += x
+        }
+    }
+    Row(Modifier.fillMaxWidth().then(swipe), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
+        photo?.let {
+            androidx.compose.foundation.Image(it.asImageBitmap(),null,
+                Modifier.size(34.dp).clip(androidx.compose.foundation.shape.CircleShape))
+        } ?: Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
         Column(Modifier.weight(1f)) {
             Text(if (count > 1) "$name · $count llamadas" else name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
             if (entry.displayName != null && entry.phoneNumber != "Número privado") {
-                Text(entry.phoneNumber, style = MaterialTheme.typography.bodySmall)
+                Text(entry.phoneNumber.masked(masked), style = MaterialTheme.typography.bodySmall)
             }
             val date = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(entry.timestamp))
             Text("$label · $date", color = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color(0xFF32455E) else tint, style = MaterialTheme.typography.labelMedium)
+            if (entry.reason.isNotEmpty()) Text(entry.reason, style = MaterialTheme.typography.labelSmall)
             if (blocked) Text("En lista negra", style = MaterialTheme.typography.labelSmall)
         }
         if (valid) {
@@ -69,3 +102,15 @@ internal fun ActivityRow(
         }
     }
 }
+
+private fun contactPhoto(ctx: android.content.Context, number: String): android.graphics.Bitmap? = runCatching {
+    val uri = android.net.Uri.withAppendedPath(android.provider.ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
+        android.net.Uri.encode(number))
+    val resolver = ctx.contentResolver
+    val value = resolver.query(uri, arrayOf("photo_thumb_uri"),null,null,null)?.use {
+        if (it.moveToFirst()) it.getString(0) else null
+    } ?: return@runCatching null
+    val thumb = android.net.Uri.parse(value)
+    if (thumb.authority != android.provider.ContactsContract.AUTHORITY) return@runCatching null
+    resolver.openInputStream(thumb)?.use { android.graphics.BitmapFactory.decodeStream(it) }
+}.getOrNull()

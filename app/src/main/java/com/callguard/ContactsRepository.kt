@@ -8,7 +8,30 @@ import android.util.Log
 internal object ContactsRepository {
     data class Caller(val match: ContactMatch, val name: String?)
 
+    private val cache = android.util.LruCache<String, Pair<Long,Caller>>(128)
+    private var watching = false
+    private var generation = 0
+    @Synchronized fun invalidate() {
+        generation++
+        cache.evictAll()
+    }
+    @Synchronized private fun watch(ctx: Context): Int {
+        if (!watching) {
+            ctx.applicationContext.contentResolver.registerContentObserver(
+                ContactsContract.Contacts.CONTENT_URI, true,
+                object : android.database.ContentObserver(null) {
+                    override fun onChange(selfChange: Boolean) = invalidate()
+                })
+            watching = true
+        }
+        return generation
+    }
+
     fun lookupMatch(context: Context, number: String, signal: android.os.CancellationSignal): Caller {
+        val version = runCatching { watch(context) }.getOrNull()
+        val now = android.os.SystemClock.elapsedRealtime()
+        val privateMode = context.getSharedPreferences("callguard_policy",0).getBoolean("private_mode", false)
+        if (version != null && !privateMode) cache.get(number)?.let { if (now - it.first in 0..15000L) return it.second }
         val lookup = if (number.startsWith("+521")) PhoneNumbers.toE164(number, "MX") ?: number else number
         val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(lookup))
         val cursor = context.contentResolver.query(
@@ -23,7 +46,11 @@ internal object ContactsRepository {
                     starred
                 }
             }
-            Caller(match, name)
+            Caller(match, name).also { result ->
+                synchronized(this) {
+                    if (!privateMode && version == generation) cache.put(number, now to result)
+                }
+            }
 
         }
     }

@@ -46,7 +46,7 @@ internal fun ActivityScreen() {
         val preferences = context.getSharedPreferences("callguard_policy", android.content.Context.MODE_PRIVATE)
         val refreshHistory = { historyEntries = policy.callHistory() }
         val preferencesListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == "call_history") refreshHistory()
+            if (key == "changed_call_history") refreshHistory()
 
         }
         val owner = context as? LifecycleOwner
@@ -77,6 +77,7 @@ internal fun ActivityScreen() {
                 Text(historyEntries.size.toString(), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             }
             if (historyEntries.isNotEmpty()) {
+                WeeklyChart(historyEntries)
                 val rejected = historyEntries.count { it.outcome == CallHistoryOutcome.BLOCKED }
                 val silent = historyEntries.count { it.outcome == CallHistoryOutcome.SILENCED }
                 val outgoing = historyEntries.count { it.direction == CallHistoryDirection.OUTGOING }

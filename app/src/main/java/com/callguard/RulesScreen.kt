@@ -125,7 +125,7 @@ internal fun RulesScreen() {
             if (expanded) blockedNumbers.forEach { blocked ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        PhoneNumbers.displayFormat(blocked),
+                        PhoneNumbers.displayFormat(blocked).masked(policy.mask()),
                         modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.bodyMedium
                     )
@@ -217,6 +217,7 @@ internal fun RulesScreen() {
                 }
             )
         }
+        ExtraControls()
         PolicyGroup(title = "Horario", modifier = Modifier.fillMaxWidth()) {
             PolicySwitchRow(
                 icon = Icons.Rounded.Schedule,
