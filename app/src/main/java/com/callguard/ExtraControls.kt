@@ -66,6 +66,7 @@ internal fun ExtraControls() {
     val lines = rules.accounts()
     var selected by remember { mutableStateOf<String?>(null) }
     PolicyGroup("Bloqueos adicionales") {
+        CustomRules(policy)
         PolicySwitchRow(Icons.Rounded.Security,MaterialTheme.colorScheme.primary,"Insistentes",
             "Bloquear repeticiones de desconocidos durante 3 min",burst,!policy.privateMode()) {
             burst = it
@@ -83,7 +84,7 @@ internal fun ExtraControls() {
             TextButton({ prefixes = prefixes - item; rules.replace("prefixes",prefixes) }) { Text("Quitar $item") }
         }
     }
-    PolicyGroup("Líneas detectadas") {
+    Fold("Líneas detectadas") {
         if (lines.isEmpty()) Text("Android aún no ha identificado una línea. Se aplica la regla general.")
         lines.forEach { id ->
             var mode by remember(id) { mutableStateOf(rules.mode(id)) }

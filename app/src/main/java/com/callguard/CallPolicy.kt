@@ -31,22 +31,27 @@ internal class CallPolicy(context: Context, private val account: android.telecom
     private val prefs = appContext.getSharedPreferences("callguard_policy", Context.MODE_PRIVATE)
     val ownRegion by lazy { CountryCode.ownRegion(appContext, account) }
 
+    private val profile = Profile.read(prefs.getString("profile",null))
+    private fun option(key: String) = profile.prefix + key
+    fun rotatingProtection() = prefs.getBoolean(option("rotating"), false)
+    fun setRotating(value: Boolean) { prefs.edit().putBoolean(option("rotating"),value).apply() }
+
     enum class AllowMode { CONTACTS, SAVED_LIST, NOBODY }
 
     fun isEnabled() = prefs.getBoolean("enabled", true)
     fun setEnabled(value: Boolean) { prefs.edit().putBoolean("enabled", value).apply(); GuardWidget.refresh(appContext) }
     fun allowMode() = AllowMode.values().getOrElse(
-        prefs.getInt("allow_mode", 0).coerceIn(0, AllowMode.values().lastIndex)
+        prefs.getInt(option("allow_mode"), 0).coerceIn(0, AllowMode.values().lastIndex)
     ) { AllowMode.CONTACTS }
-    fun setAllowMode(mode: AllowMode) { prefs.edit().putInt("allow_mode", mode.ordinal).apply() }
+    fun setAllowMode(mode: AllowMode) { prefs.edit().putInt(option("allow_mode"), mode.ordinal).apply() }
 
-    fun isScheduleEnabled() = prefs.getBoolean("schedule_enabled", false)
-    fun scheduleStart() = prefs.getInt("schedule_start", 20 * 60)
-    fun scheduleEnd() = prefs.getInt("schedule_end", 6 * 60)
+    fun isScheduleEnabled() = prefs.getBoolean(option("schedule_enabled"), false)
+    fun scheduleStart() = prefs.getInt(option("schedule_start"), 20 * 60)
+    fun scheduleEnd() = prefs.getInt(option("schedule_end"), 6 * 60)
     fun setSchedule(enabled: Boolean, startMinute: Int, endMinute: Int) {
-        prefs.edit().putBoolean("schedule_enabled", enabled)
-            .putInt("schedule_start", startMinute.coerceIn(0, 1439))
-            .putInt("schedule_end", endMinute.coerceIn(0, 1439)).apply()
+        prefs.edit().putBoolean(option("schedule_enabled"), enabled)
+            .putInt(option("schedule_start"), startMinute.coerceIn(0, 1439))
+            .putInt(option("schedule_end"), endMinute.coerceIn(0, 1439)).apply()
     }
 
     fun pausedUntil() = prefs.getLong("paused_until", 0L)
@@ -64,23 +69,23 @@ internal class CallPolicy(context: Context, private val account: android.telecom
         return CallDecision.isWithinSchedule(minute, scheduleStart(), scheduleEnd())
     }
 
-    fun strictContacts() = prefs.getBoolean("strict_contacts", true)
-    fun setStrictContacts(value: Boolean) { prefs.edit().putBoolean("strict_contacts", value).apply() }
+    fun strictContacts() = prefs.getBoolean(option("strict_contacts"), true)
+    fun setStrictContacts(value: Boolean) { prefs.edit().putBoolean(option("strict_contacts"), value).apply() }
 
-    fun repeatedAllowed() = prefs.getBoolean("allow_repeated", false)
-    fun setRepeatedAllowed(value: Boolean) { prefs.edit().putBoolean("allow_repeated", value).apply() }
+    fun repeatedAllowed() = prefs.getBoolean(option("allow_repeated"), false)
+    fun setRepeatedAllowed(value: Boolean) { prefs.edit().putBoolean(option("allow_repeated"), value).apply() }
 
-    fun recentCallbacksAllowed() = prefs.getBoolean("allow_recent", false)
-    fun setRecentCallbacksAllowed(value: Boolean) { prefs.edit().putBoolean("allow_recent", value).apply() }
+    fun recentCallbacksAllowed() = prefs.getBoolean(option("allow_recent"), false)
+    fun setRecentCallbacksAllowed(value: Boolean) { prefs.edit().putBoolean(option("allow_recent"), value).apply() }
 
-    fun blockForeignEnabled() = prefs.getBoolean("block_foreign", false)
-    fun setBlockForeignEnabled(value: Boolean) { prefs.edit().putBoolean("block_foreign", value).apply() }
+    fun blockForeignEnabled() = prefs.getBoolean(option("block_foreign"), false)
+    fun setBlockForeignEnabled(value: Boolean) { prefs.edit().putBoolean(option("block_foreign"), value).apply() }
 
-    fun favoritesOnlyEnabled() = prefs.getBoolean("favorites_only", false)
-    fun setFavoritesOnlyEnabled(value: Boolean) { prefs.edit().putBoolean("favorites_only", value).apply() }
+    fun favoritesOnlyEnabled() = prefs.getBoolean(option("favorites_only"), false)
+    fun setFavoritesOnlyEnabled(value: Boolean) { prefs.edit().putBoolean(option("favorites_only"), value).apply() }
 
-    fun silenceBlockedEnabled() = prefs.getBoolean("silence_blocked", false)
-    fun setSilenceBlockedEnabled(value: Boolean) { prefs.edit().putBoolean("silence_blocked", value).apply() }
+    fun silenceBlockedEnabled() = prefs.getBoolean(option("silence_blocked"), profile == Profile.REST)
+    fun setSilenceBlockedEnabled(value: Boolean) { prefs.edit().putBoolean(option("silence_blocked"), value).apply() }
 
     fun notificationsEnabled() = prefs.getBoolean("notify_blocked", false)
     fun setNotificationsEnabled(value: Boolean) { prefs.edit().putBoolean("notify_blocked", value).apply() }

@@ -19,6 +19,7 @@ fn phone_digits(value: &str) -> Option<String> {
     Some(digits)
 }
 
+#[cfg(test)]
 fn is_allowed(incoming: Option<&str>, allowed: &[String]) -> bool {
     let Some(incoming) = incoming.and_then(phone_digits) else {
         return false;
@@ -45,7 +46,9 @@ pub extern "system" fn Java_com_callguard_NativeFilter_nativeShouldAllow(
         }
     };
 
-    let mut allowed = Vec::new();
+    let Some(target) = incoming.as_deref().and_then(phone_digits) else {
+        return JNI_FALSE;
+    };
     let length = match env.get_array_length(&allowed_numbers) {
         Ok(length) => length,
         Err(_) => return JNI_FALSE,
@@ -57,23 +60,15 @@ pub extern "system" fn Java_com_callguard_NativeFilter_nativeShouldAllow(
             _ => continue,
         };
         let value = JString::from(item);
-        let text = env
-            .get_string(&value)
-            .ok()
-            .map(|s| s.to_string_lossy().into_owned());
-        // Free the local reference now: ART aborts the whole process once a single native
-        // call holds ~512 live local references, which a long allowlist would reach.
+        let matched = env.get_string(&value).ok()
+            .and_then(|s| phone_digits(&s.to_string_lossy()))
+            .is_some_and(|digits| digits == target);
         let _ = env.delete_local_ref(value);
-        if let Some(text) = text {
-            allowed.push(text);
+        if matched {
+            return JNI_TRUE;
         }
     }
-
-    if is_allowed(incoming.as_deref(), &allowed) {
-        JNI_TRUE
-    } else {
-        JNI_FALSE
-    }
+    JNI_FALSE
 }
 
 #[cfg(test)]

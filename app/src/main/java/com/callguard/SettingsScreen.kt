@@ -18,6 +18,11 @@ internal fun SettingsScreen(vm: CallGuardViewModel, status: String, role: Boolea
                 FilterChip(vm.theme == theme, { vm.select(theme) }, label = { Text(theme.label) })
             }
         }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            listOf("Original","Menta","Violeta","Ámbar").forEachIndexed { i, label ->
+                FilterChip(selected = vm.accent == i, onClick = { vm.setAccentColor(i) }, label = { Text(label) })
+            }
+        }
         Text("Sistema usa los colores del teléfono desde Android 12.", style = MaterialTheme.typography.bodySmall)
     }
     PolicyGroup("Privacidad") {
@@ -41,6 +46,16 @@ internal fun SettingsScreen(vm: CallGuardViewModel, status: String, role: Boolea
     }
     PolicyGroup("Diagnóstico") {
         val prefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("callguard_policy",0)
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        var reviewed by remember { mutableStateOf(false) }
+        val warnings = Health.warnings(ctx, CallPolicy(ctx))
+        warnings.forEach { Text(it, color = MaterialTheme.colorScheme.error) }
+        if (!reviewed && (prefs.getBoolean("storage_recovered",false) || prefs.getBoolean("system_changed",false))) {
+            TextButton({
+                prefs.edit().remove("storage_recovered").remove("system_changed").apply()
+                reviewed = true
+            }) { Text("Marcar como revisado") }
+        }
         val latency = prefs.getLong("latency",-1)
         if (latency >= 0) Text("Última decisión · $latency ms")
         prefs.getString("errors",null)?.let { Text(it) }
@@ -49,7 +64,7 @@ internal fun SettingsScreen(vm: CallGuardViewModel, status: String, role: Boolea
         if (!role) Text("Activa el filtro de Android en Protección.")
         if (required && !contacts) Text("Falta acceso a contactos. Revisa Protección.")
         if (vm.nativeReady == false) Text("Rust no disponible. Se usa el comparador de Kotlin.")
-        if (role && (!required || contacts) && vm.nativeReady == true) Text("Filtro y permisos configurados · Rust disponible")
+        if (warnings.isEmpty() && role && (!required || contacts) && vm.nativeReady == true) Text("Filtro y permisos configurados · Rust disponible")
     }
     BackupControls(vm)
 }

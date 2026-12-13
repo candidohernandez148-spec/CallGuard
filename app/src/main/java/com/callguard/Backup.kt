@@ -14,10 +14,14 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.*
 
 internal object Backup {
-    private val flags = setOf("enabled","strict_contacts","allow_repeated","allow_recent","block_foreign",
-        "favorites_only","silence_blocked","schedule_enabled","mask","private_mode","anti_burst")
-    private val limits = mapOf("allow_mode" to 2,"schedule_start" to 1439,"schedule_end" to 1439)
-    private val lists = listOf("allowed_numbers","blocked_numbers","prefixes")
+    private val flags = setOf("enabled","mask","private_mode","anti_burst") + Profile.entries.flatMap { profile ->
+        listOf("strict_contacts","allow_repeated","allow_recent","block_foreign","favorites_only",
+            "silence_blocked","schedule_enabled","rotating").map { profile.prefix + it }
+    }
+    private val limits = mapOf("accent" to 3) + Profile.entries.flatMap { profile ->
+        listOf("allow_mode" to 2,"schedule_start" to 1439,"schedule_end" to 1439).map { profile.prefix + it.first to it.second }
+    }
+    private val lists = listOf("allowed_numbers","blocked_numbers","prefixes","patterns","emergency")
     private fun derive(pass: String, salt: ByteArray): SecretKeySpec {
         require(pass.length >= 12)
         val spec = PBEKeySpec(pass.toCharArray(),salt,600000,256)
@@ -27,18 +31,22 @@ internal object Backup {
     fun export(ctx: Context, pass: String): ByteArray {
         val data = JSONObject()
         val prefs = ctx.getSharedPreferences("callguard_policy",0).all
-        for (key in flags + limits.keys + "theme") if (key in prefs) data.put(key,prefs[key])
+        for (key in flags + limits.keys + "theme" + "profile") if (key in prefs) data.put(key,prefs[key])
         for (key in lists) data.put(key,JSONArray(Vault.of(ctx).get(key).toList()))
         val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
         val bytes = data.toString().toByteArray()
         require(bytes.size < 4_000_000)
-        return salt + CipherBox.seal(derive(pass,salt),"CallGuard-1",bytes)
+        val key = derive(pass,salt)
+        val encrypted = CipherBox.seal(key,"CallGuard-1",bytes)
+        check(CipherBox.open(key,"CallGuard-1",encrypted).contentEquals(bytes))
+        return salt + encrypted
     }
     fun restore(ctx: Context, pass: String, bytes: ByteArray) {
         require(bytes.size in 44..4_000_044)
         val data = JSONObject(String(CipherBox.open(derive(pass,bytes.copyOf(16)),"CallGuard-1",
             bytes.copyOfRange(16,bytes.size)), Charsets.UTF_8))
-        val edit = ctx.getSharedPreferences("callguard_policy",0).edit()
+        val prefs = ctx.getSharedPreferences("callguard_policy",0)
+        val edit = prefs.edit()
         for (key in flags) if (data.has(key)) edit.putBoolean(key,data.getBoolean(key)) else edit.remove(key)
         for ((key,limit) in limits) if (data.has(key)) {
             val n = data.getInt(key)
@@ -47,20 +55,55 @@ internal object Backup {
         } else edit.remove(key)
         val theme = AppTheme.valueOf(data.optString("theme","AMOLED"))
         edit.putString("theme",theme.name)
-        val changes = lists.map { key ->
+        edit.putString("profile", Profile.valueOf(data.optString("profile","HOME")).name)
+        val changes = lists.filter { it !in listOf("patterns","emergency") || data.has(it) }.map { key ->
             val values = data.getJSONArray(key)
             require(values.length() <= 100000)
             key to (0 until values.length()).mapTo(mutableSetOf()) {
                 val value = values.getString(it)
-                require(if (key == "prefixes") value.matches(Regex("[+][1-9][0-9]{1,11}"))
+                require(if (key == "patterns") NumberRule.valid(value)
+                    else if (key == "emergency") PhoneNumbers.toE164(value) == value
+                    else if (key == "prefixes") value.matches(Regex("[+][1-9][0-9]{1,11}"))
                     else value.length <= 64 && value.count(Char::isDigit) in 7..15)
                 value
             }
         }
-        Vault.of(ctx).put(*changes.toTypedArray())
-        check(edit.commit())
+        val vault = Vault.of(ctx)
+        synchronized(vault) {
+            // The SQLite marker and restored collections commit together. An interrupted
+            // import with no matching marker must roll preferences back on next open.
+            val token = java.util.UUID.randomUUID().toString()
+            val previous = JSONObject()
+            val old = prefs.all
+            for (key in flags + limits.keys + "theme" + "profile") if (key in old) previous.put(key, old[key])
+            check(prefs.edit().putString("restore_pending",token).putString("restore_before",previous.toString()).commit())
+            try {
+                vault.commitSets(changes + ("restore_marker" to setOf(token))) { check(edit.commit()) }
+            } finally {
+                recover(ctx,vault)
+            }
+        }
         BlockedCallNotifier.clear(ctx)
         ContactsRepository.invalidate()
+        GuardWidget.refresh(ctx)
+    }
+
+    fun recover(ctx: Context, vault: Vault) {
+        val prefs = ctx.getSharedPreferences("callguard_policy",0)
+        val token = prefs.getString("restore_pending",null) ?: return
+        val edit = prefs.edit()
+        if (token !in vault.get("restore_marker")) {
+            val old = JSONObject(checkNotNull(prefs.getString("restore_before",null)))
+            for (key in flags + limits.keys + "theme" + "profile") {
+                when {
+                    !old.has(key) -> edit.remove(key)
+                    key in flags -> edit.putBoolean(key,old.getBoolean(key))
+                    key in limits -> edit.putInt(key,old.getInt(key))
+                    else -> edit.putString(key,old.getString(key))
+                }
+            }
+        }
+        check(edit.remove("restore_pending").remove("restore_before").commit())
     }
 }
 
@@ -96,12 +139,25 @@ internal fun BackupControls(vm: CallGuardViewModel) {
                     } else {
                         val bytes = Backup.export(ctx,password)
                         checkNotNull(ctx.contentResolver.openOutputStream(uri,"wt")).use { it.write(bytes) }
+                        checkNotNull(ctx.contentResolver.openInputStream(uri)).use { input ->
+                            val chunk = ByteArray(8192)
+                            var position = 0
+                            while (position < bytes.size) {
+                                val n = input.read(chunk)
+                                check(n > 0 && position + n <= bytes.size)
+                                for (i in 0 until n) check(chunk[i] == bytes[position+i])
+                                position += n
+                            }
+                            check(input.read() == -1)
+                        }
                     }
                 }
                 vm.pendingFile = null
                 if (importing) {
                     val prefs = ctx.getSharedPreferences("callguard_policy",0)
                     vm.select(AppTheme.valueOf(prefs.getString("theme","AMOLED")!!))
+                    vm.switchProfile(Profile.read(prefs.getString("profile",null)))
+                    vm.setAccentColor(prefs.getInt("accent",0))
                     (ctx as? MainActivity)?.recreate()
                     "Configuración restaurada"
                 } else "Copia cifrada guardada"

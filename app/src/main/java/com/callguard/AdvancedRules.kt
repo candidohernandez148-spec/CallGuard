@@ -28,8 +28,9 @@ internal class AdvancedRules(context: Context) {
         return id
     }
 
-    private fun burst(number: String, preview: Boolean): Boolean = synchronized(vault) {
-        if (!prefs.getBoolean("anti_burst", false) || prefs.getBoolean("private_mode", false)) return false
+    private fun burst(number: String, preview: Boolean, rotating: Boolean): String? = synchronized(vault) {
+        val same = prefs.getBoolean("anti_burst", false)
+        if ((!same && !rotating) || prefs.getBoolean("private_mode", false)) return null
         val now = System.currentTimeMillis()
         val events = vault.get("bursts").filter {
             val time = it.substringAfterLast('|').toLongOrNull() ?: return@filter false
@@ -37,7 +38,14 @@ internal class AdvancedRules(context: Context) {
         }
         val repeated = events.any { it.substringBefore('|') == number }
         if (!preview && !repeated) replace("bursts", (events.sortedBy { it.substringAfterLast('|') }.takeLast(99) + "$number|$now").toSet())
-        repeated
+        val others = events.filter {
+            CallDecision.isTimestampWithinWindow(it.substringAfterLast('|').toLong(), now, 90000L)
+        }.map { it.substringBefore('|') }.toSet() - number
+        when {
+            rotating && others.size >= 2 -> "Ráfaga de números distintos"
+            same && repeated -> "Llamada insistente"
+            else -> null
+        }
     }
 
     fun decide(ctx: Context, policy: CallPolicy, number: String?, signal: CancellationSignal,
@@ -54,26 +62,31 @@ internal class AdvancedRules(context: Context) {
         val normalized = PhoneNumbers.toE164(number, region)
         val lists = CallGuardPreferences(ctx)
         if (lists.isBlockedNumber(number, matcher, region)) return Verdict(false, "Lista negra")
+        if (normalized != null && normalized in vault.get("emergency")) return Verdict(true, "Contacto de emergencia")
+        if (normalized != null && vault.get("patterns").any { NumberRule.matches(it, normalized) })
+            return Verdict(false, "Patrón o rango")
         if (normalized != null && prefixes().any { normalized.startsWith(it) }) return Verdict(false, "Prefijo bloqueado")
         if (normalized != null && temporary().any { it.substringBefore('|') == normalized }) return Verdict(true, "Permiso temporal")
         val exceptions = CallDecision.exceptionsEnabled(mode, policy.strictContacts())
         if (exceptions && lists.isAllowedNumber(number, matcher, region)) return Verdict(true, "Mi lista")
         val permission = ctx.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) == android.content.pm.PackageManager.PERMISSION_GRANTED
         val favorites = policy.favoritesOnlyEnabled() && permission
-        val check = CallDecision.requiresContactsPermission(mode, policy.blockForeignEnabled(), favorites)
+        val check = policy.rotatingProtection() || CallDecision.requiresContactsPermission(mode, policy.blockForeignEnabled(), favorites)
         val caller = if (permission && check) ContactsRepository.lookupMatch(ctx, number, signal) else null
         signal.throwIfCanceled()
         val contact = caller != null && caller.match != ContactMatch.NONE
         val favorite = caller?.match == ContactMatch.FAVORITE
         val recent = exceptions && policy.wasRecentlyCalled(number)
         val foreign = !contact && !recent && policy.blockForeignEnabled() && region != null && CountryCode.isForeign(number, region)
-        val burst = !contact && normalized != null && burst(normalized, preview)
+        val burstReason = if (!contact && normalized != null)
+            burst(normalized, preview, policy.rotatingProtection() && permission) else null
+        val burst = burstReason != null
         val repeated = !burst && !foreign && (!favorites || favorite) && exceptions &&
             CallDecision.isRepeatExceptionApplicable(mode,true,true,false,contact,recent) && policy.isRepeated(number,preview)
         val allowed = !burst && CallDecision.shouldAllowWithLists(mode,true,true,false,false,
             favorites && !favorite,foreign,contact,recent,repeated)
         val why = when {
-            burst -> "Llamada insistente"
+            burstReason != null -> burstReason
             favorites && !favorite -> "No es favorito"
             foreign -> "Internacional desconocido"
             !allowed && mode == CallPolicy.AllowMode.SAVED_LIST -> "Fuera de Mi lista"

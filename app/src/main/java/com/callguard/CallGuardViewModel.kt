@@ -11,6 +11,19 @@ import kotlinx.coroutines.withContext
 internal class CallGuardViewModel(app: Application) : AndroidViewModel(app) {
     var pendingFile by mutableStateOf<Pair<android.net.Uri,Boolean>?>(null)
     private val prefs = app.getSharedPreferences("callguard_policy", 0)
+    var profile by mutableStateOf(Profile.read(prefs.getString("profile",null)))
+        private set
+    var accent by mutableIntStateOf(prefs.getInt("accent",0))
+        private set
+    fun switchProfile(value: Profile) {
+        prefs.edit().putString("profile",value.name).apply()
+        profile = value
+    }
+    fun setAccentColor(index: Int) {
+        require(index in 0..3)
+        accent = index
+        prefs.edit().putInt("accent",index).apply()
+    }
     var theme by mutableStateOf(AppTheme.entries.firstOrNull { it.name == prefs.getString("theme", "") } ?: AppTheme.AMOLED)
         private set
     var lock by mutableStateOf(prefs.getBoolean("app_lock", false))
@@ -21,6 +34,7 @@ internal class CallGuardViewModel(app: Application) : AndroidViewModel(app) {
         private set
 
     init {
+        Health.version(app)
         viewModelScope.launch {
             nativeReady = withContext(Dispatchers.Default) {
                 runCatching { NativeFilter().nativeShouldAllow("+529981234567", arrayOf("+529981234567")) }.getOrDefault(false)
