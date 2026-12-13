@@ -13,12 +13,15 @@ internal object CallDecision {
         mode == CallPolicy.AllowMode.SAVED_LIST ||
             (mode == CallPolicy.AllowMode.CONTACTS && !strictContacts)
 
+    fun needsCallerLookup(mode: CallPolicy.AllowMode, blocked: Boolean, allowed: Boolean): Boolean =
+        mode != CallPolicy.AllowMode.NOBODY && !blocked && !allowed
+
     fun requiresContactsPermission(
         mode: CallPolicy.AllowMode,
         blockForeignNumbers: Boolean,
         favoritesOnly: Boolean = false
-    ): Boolean = mode == CallPolicy.AllowMode.CONTACTS ||
-        (mode != CallPolicy.AllowMode.NOBODY && blockForeignNumbers) || favoritesOnly
+    ): Boolean = mode != CallPolicy.AllowMode.NOBODY &&
+        (mode == CallPolicy.AllowMode.CONTACTS || blockForeignNumbers || favoritesOnly)
 
     fun shouldBlockByFavorites(
         filteringNow: Boolean,

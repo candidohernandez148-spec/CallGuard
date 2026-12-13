@@ -162,6 +162,11 @@ internal class CallPolicy(context: Context) {
             }
     }
 
+    fun clearHistory() = synchronized(storageLock) {
+        prefs.edit().remove(KEY_CALL_HISTORY).remove(KEY_BLOCKED_HISTORY)
+            .remove(KEY_RECENT_BLOCKED).remove(KEY_OUTGOING).apply()
+    }
+
     fun callHistory(): List<CallHistoryEntry> = synchronized(storageLock) {
         prefs.getStringSet(KEY_CALL_HISTORY, emptySet()).orEmpty().mapNotNull(::parseCallHistoryEntry)
             .sortedByDescending { it.timestamp }

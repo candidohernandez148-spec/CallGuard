@@ -6,10 +6,15 @@ internal class NumberMatcher {
 
     fun matches(incoming: String, candidates: List<String>, region: String? = null): Boolean {
         if (incoming.isBlank() || candidates.isEmpty()) return false
-        val nativeMatch = runCatching {
-            nativeFilter.nativeShouldAllow(incoming, candidates.toTypedArray())
+        // Canonicalize once. A local number can share all digits with an unrelated international one.
+        val canonical = PhoneNumbers.toE164(incoming, region)
+        val nativeMatch = canonical != null && runCatching {
+            nativeFilter.nativeShouldAllow(canonical, candidates.filter { it.startsWith('+') }.toTypedArray())
         }.getOrDefault(false)
         if (nativeMatch) return true
-        return candidates.any { PhoneNumbers.matches(incoming, it, region) }
+        return candidates.any {
+            if (it.startsWith('+') && it.drop(1).all(Char::isDigit)) canonical == it
+            else PhoneNumbers.matches(incoming, it, region)
+        }
     }
 }

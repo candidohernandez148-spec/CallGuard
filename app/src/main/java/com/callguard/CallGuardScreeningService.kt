@@ -73,7 +73,9 @@ class CallGuardScreeningService : CallScreeningService() {
         if (details.callDirection == Call.Details.DIRECTION_OUTGOING) {
             runCatching {
                 if (numberReadFailed) return@runCatching
-                if (number != null) policy.rememberOutgoing(number)
+                if (number != null && CallDecision.exceptionsEnabled(policy.allowMode(), policy.strictContacts())) {
+                    policy.rememberOutgoing(number)
+                }
                 val displayName = if (
                     number != null &&
                     checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
@@ -103,7 +105,15 @@ class CallGuardScreeningService : CallScreeningService() {
             if (!numberReadFailed && policy.isFilteringNow()) {
                 val mode = policy.allowMode()
                 val filteringNow = true
-                val contactsPermission =
+                val exceptions = CallDecision.exceptionsEnabled(mode, policy.strictContacts())
+                val localLists = CallGuardPreferences(this)
+                val ownRegion = CountryCode.ownRegion(this)
+                val onBlocklist = mode != CallPolicy.AllowMode.NOBODY && number != null &&
+                    localLists.isBlockedNumber(number, numberMatcher, ownRegion)
+                val onAllowlist = !onBlocklist && exceptions && number != null &&
+                    numberMatcher.matches(number, localLists.getAllowedNumbers(), ownRegion)
+                val needsLookup = CallDecision.needsCallerLookup(mode, onBlocklist, onAllowlist)
+                val contactsPermission = needsLookup &&
                     checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
                 val needsContactMembership = contactsPermission &&
                     CallDecision.requiresContactsPermission(mode, policy.blockForeignEnabled())
@@ -118,20 +128,13 @@ class CallGuardScreeningService : CallScreeningService() {
                 if (guard.isAnswered()) return
                 val inContacts = match != ContactMatch.NONE
                 val isFavorite = match == ContactMatch.FAVORITE
-                val exceptions = CallDecision.exceptionsEnabled(mode, policy.strictContacts())
-                val localLists = CallGuardPreferences(this)
-                val ownRegion = CountryCode.ownRegion(this)
-                val onBlocklist = number != null &&
-                    localLists.isBlockedNumber(number, numberMatcher, ownRegion)
-                val onAllowlist = exceptions && number != null &&
-                    numberMatcher.matches(number, localLists.getAllowedNumbers(), ownRegion)
-                val recentlyCalled = exceptions && number != null && policy.wasRecentlyCalled(number)
+                val recentlyCalled = needsLookup && exceptions && number != null && policy.wasRecentlyCalled(number)
                 // Without READ_CONTACTS, contact/favorite checks are unavailable, but
                 // independent local lists continue to work normally.
                 val known = onAllowlist || recentlyCalled || inContacts || isFavorite
                 // The master switch, pause and active schedule govern every blocking rule.
                 // International blocking never overrides a known contact or saved exception.
-                val isForeign = number != null && policy.blockForeignEnabled() && ownRegion != null &&
+                val isForeign = needsLookup && number != null && policy.blockForeignEnabled() && ownRegion != null &&
                     CountryCode.isForeign(number, ownRegion)
                 val foreignUnknown = CallDecision.shouldBlockForeignNumber(
                     filteringNow = filteringNow,
@@ -139,7 +142,7 @@ class CallGuardScreeningService : CallScreeningService() {
                     isKnown = known
                 )
 
-                val repeatedCaller = exceptions && number != null &&
+                val repeatedCaller = needsLookup && exceptions && number != null &&
                     CallDecision.isRepeatExceptionApplicable(
                         mode = mode,
                         filteringNow = filteringNow,

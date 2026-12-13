@@ -61,12 +61,13 @@ internal object PhoneNumbers {
             // With no region, two identical complete national numbers can still be compared
             // exactly. Never use suffix matching or accept alphabetic/malformed text.
             val leftDigits = a.filter(Char::isDigit)
-            leftDigits.length >= 7 && leftDigits == b.filter(Char::isDigit)
+            defaultRegion == "ZZ" && !a.startsWith('+') && !b.startsWith('+') &&
+                leftDigits.length in 7..15 && leftDigits == b.filter(Char::isDigit)
         }
     }
 
     private fun isPhoneText(value: String): Boolean =
-        value.isNotEmpty() && value.any(Char::isDigit) &&
+        value.isNotEmpty() && value.any(Char::isDigit) && value.lastIndexOf('+') <= 0 &&
             value.all { it.isDigit() || it.isWhitespace() || it in "+-()./" }
 
     private fun normalizedRegion(region: String?): String =

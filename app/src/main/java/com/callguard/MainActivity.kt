@@ -104,7 +104,7 @@ private fun CallGuardScreen(openActivityRequests: Int) {
         }.getOrDefault("Versión no disponible")
     }
     val policy = remember { CallPolicy(context) }
-    var selectedSection by remember { mutableStateOf(CallGuardSection.PROTECTION) }
+    var selectedSection by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(CallGuardSection.PROTECTION) }
     LaunchedEffect(openActivityRequests) {
         if (openActivityRequests > 0) selectedSection = CallGuardSection.ACTIVITY
     }
@@ -143,7 +143,8 @@ private fun CallGuardScreen(openActivityRequests: Int) {
         }
         owner?.lifecycle?.addObserver(observer)
         val policyPreferences = context.getSharedPreferences("callguard_policy", Context.MODE_PRIVATE)
-        val policyListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        val policyListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+            if (key == "blocked_history") blockedCount = policy.blockedHistory().size
             protectionEnabled = policy.isEnabled()
             pauseExpiry = policy.pausedUntil()
             protectionStatus = protectionStatusText(policy, roleGranted, contactsPermissionGranted)
@@ -175,6 +176,19 @@ private fun CallGuardScreen(openActivityRequests: Int) {
         contactNumberCount = if (contactsPermissionGranted) {
             withContext(Dispatchers.IO) { ContactsRepository.getContactCount(context) }
         } else 0
+    }
+
+    // Refresh at minute boundaries while the screen is visible, even with no preference change.
+    androidx.lifecycle.compose.LifecycleResumeEffect(policy) {
+        val clock = android.os.Handler(android.os.Looper.getMainLooper())
+        val tick = object : Runnable {
+            override fun run() {
+                protectionStatus = protectionStatusText(policy, roleGranted, contactsPermissionGranted)
+                clock.postDelayed(this, 60_000L - System.currentTimeMillis() % 60_000L)
+            }
+        }
+        tick.run()
+        onPauseOrDispose { clock.removeCallbacks(tick) }
     }
 
     LaunchedEffect(pauseExpiry) {
@@ -229,7 +243,7 @@ private fun CallGuardScreen(openActivityRequests: Int) {
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(contentPadding)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(androidx.compose.runtime.key(selectedSection) { rememberScrollState() })
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
@@ -382,7 +396,7 @@ private fun CallGuardScreen(openActivityRequests: Int) {
                                     Text("Permite reconocer tus contactos", fontWeight = FontWeight.SemiBold)
                                     Button(
                                         onClick = {
-                                            if (contactsPromptAttempted && !shouldShowContactsRationale(context)) {
+                                            if (contactsPromptAttempted) {
                                                 context.startActivity(android.content.Intent(
                                                     android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                                                     android.net.Uri.parse("package:" + context.packageName)
@@ -460,9 +474,6 @@ private fun protectionStatusText(
     policy.isFilteringNow() -> "Protección activa"
     else -> "Protección pausada"
 }
-
-private fun shouldShowContactsRationale(context: Context): Boolean =
-    (context as? ComponentActivity)?.shouldShowRequestPermissionRationale(Manifest.permission.READ_CONTACTS) == true
 
 private fun hasContactsPermission(context: Context): Boolean =
     Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
