@@ -49,6 +49,6 @@ internal class CallGuardViewModel(app: Application) : AndroidViewModel(app) {
     fun cleanup() {
         val app = getApplication<Application>()
         HistoryCleanup.schedule(app, days > 0)
-        if (days > 0) viewModelScope.launch(Dispatchers.IO) { CallPolicy(app).pruneHistory() }
+        if (days > 0) viewModelScope.launch(Dispatchers.IO) { runCatching { CallPolicy(app).pruneHistory() } }
     }
 }

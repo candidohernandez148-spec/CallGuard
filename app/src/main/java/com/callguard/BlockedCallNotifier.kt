@@ -60,7 +60,7 @@ internal object BlockedCallNotifier {
         } else {
             "Llamada bloqueada"
         }
-        val caller = if (policy.lockEnabled()) "CallGuard" else latest.displayName ?: latest.phoneNumber
+        val caller = if (policy.lockEnabled() || policy.mask()) "CallGuard" else latest.displayName ?: latest.phoneNumber
         val body = caller + " · " + DateFormat.getTimeFormat(context).format(Date(latest.timestamp))
         val notification = android.app.Notification.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_callguard)

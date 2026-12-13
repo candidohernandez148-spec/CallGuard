@@ -7,7 +7,7 @@ import android.content.Context
 class HistoryCleanup : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         Thread {
-            try { CallPolicy(this).pruneHistory() }
+            try { runCatching { CallPolicy(this).pruneHistory() } }
             finally { jobFinished(params, false) }
         }.start()
         return true

@@ -125,7 +125,19 @@ class MainActivity : ComponentActivity() {
                             Button(onClick = { authenticate() }) { Text("Desbloquear CallGuard") }
                         }
                     }
-                } else CallGuardScreen(openActivityRequests, vm) { authenticate(it) }
+                } else {
+                    val ready by androidx.compose.runtime.produceState<Boolean?>(null) {
+                        value = withContext(Dispatchers.IO) { runCatching {
+                            Vault.of(applicationContext).get("blocked_history")
+                            true
+                        }.getOrDefault(false) }
+                    }
+                    when (ready) {
+                        true -> CallGuardScreen(openActivityRequests, vm) { authenticate(it) }
+                        false -> Surface(Modifier.fillMaxSize()) { Text("No se pudo abrir el almacenamiento cifrado. Reinicia y vuelve a intentar.", Modifier.padding(36.dp)) }
+                        null -> Surface(Modifier.fillMaxSize()) {}
+                    }
+                }
             }
         }
     }
@@ -201,7 +213,7 @@ private fun CallGuardScreen(openActivityRequests: Int, vm: CallGuardViewModel, a
         owner?.lifecycle?.addObserver(observer)
         val policyPreferences = context.getSharedPreferences("callguard_policy", Context.MODE_PRIVATE)
         val policyListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == "blocked_history") blockedCount = policy.todayBlocked()
+            if (key == "changed_blocked_history") blockedCount = policy.todayBlocked()
             protectionEnabled = policy.isEnabled()
             contactsRequired = policy.needsContacts()
             pauseExpiry = policy.pausedUntil()
@@ -425,7 +437,9 @@ private fun CallGuardScreen(openActivityRequests: Int, vm: CallGuardViewModel, a
                 }
 
                 if (settings) SettingsScreen(vm, protectionStatus, roleGranted, contactsPermissionGranted, contactsPermissionRequired, authenticate)
-                else CallPolicyControls(selectedSection)
+                else androidx.compose.animation.Crossfade(targetState = selectedSection, label = "Sección") {
+                    CallPolicyControls(it)
+                }
 
                 if (settings) {
                 Text(
