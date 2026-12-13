@@ -1,5 +1,11 @@
 package com.callguard
 
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import android.Manifest
 import android.app.TimePickerDialog
 import android.content.Intent
@@ -22,7 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CallMade
+import androidx.compose.material.icons.automirrored.rounded.CallMade
 import androidx.compose.material.icons.rounded.Contacts
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.NotificationsNone
@@ -31,7 +37,7 @@ import androidx.compose.material.icons.rounded.PhoneDisabled
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Replay
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.rounded.VolumeOff
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -156,9 +162,9 @@ internal fun CallPolicyControls(section: CallGuardSection) {
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            if (section == CallGuardSection.PROTECTION) PolicyModule(title = "PROTECCIÓN", width = moduleWidth) {
+            if (section == CallGuardSection.PROTECTION) PolicyModule(width = moduleWidth) {
 PolicyGroup(title = "Quién puede llamarte", modifier = Modifier.fillMaxWidth()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(
                     CallPolicy.AllowMode.CONTACTS.ordinal to "Contactos",
                     CallPolicy.AllowMode.SAVED_LIST.ordinal to "Mi lista",
@@ -170,8 +176,7 @@ PolicyGroup(title = "Quién puede llamarte", modifier = Modifier.fillMaxWidth())
                             mode = value
                             policy.setAllowMode(CallPolicy.AllowMode.values()[value])
                         },
-                        label = { Text(label, maxLines = 1) },
-                        modifier = Modifier.weight(1f)
+                        label = { Text(label) }
                     )
                 }
             }
@@ -180,17 +185,14 @@ PolicyGroup(title = "Quién puede llamarte", modifier = Modifier.fillMaxWidth())
                     icon = Icons.Rounded.Contacts,
                     accent = AccentGreen,
                     title = "Solo contactos",
-                    subtitle = "Ignorar Mi lista, llamadas repetidas y devoluciones",
+                    subtitle = "Sin lista, repeticiones ni devoluciones",
                     checked = strictContacts,
                     onCheckedChange = { strictContacts = it; policy.setStrictContacts(it) }
                 )
             }
             if (mode == CallPolicy.AllowMode.SAVED_LIST.ordinal) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                NumberEntry { inputModifier ->
                     OutlinedTextField(
                         value = numberInput,
                         onValueChange = {
@@ -198,8 +200,8 @@ PolicyGroup(title = "Quién puede llamarte", modifier = Modifier.fillMaxWidth())
                             numberInputError = null
                         },
                         label = { Text("Número") },
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
+                        modifier = inputModifier,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true,
                         isError = numberInputError != null,
                         supportingText = { numberInputError?.let { Text(it) } },
                         shape = RoundedCornerShape(15.dp)
@@ -242,24 +244,24 @@ if (CallDecision.exceptionsEnabled(CallPolicy.AllowMode.values()[mode], strictCo
             )
             PolicyDivider()
             PolicySwitchRow(
-                icon = Icons.Rounded.CallMade,
+                icon = Icons.AutoMirrored.Rounded.CallMade,
                 accent = AccentBlue,
                 title = "Devoluciones",
-                subtitle = "Permitir llamadas de los últimos 7 días",
+                subtitle = "Números que marcaste en los últimos 7 días",
                 checked = allowRecent,
                 enabled = mode != CallPolicy.AllowMode.NOBODY.ordinal,
                 onCheckedChange = { allowRecent = it; policy.setRecentCallbacksAllowed(it) }
             )
         }
         PolicyGroup(title = "Pausa temporal", modifier = Modifier.fillMaxWidth()) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(30, 60, 120).forEach { minutes ->
                     OutlinedButton(
                         onClick = {
                             policy.pauseForMinutes(minutes)
                             pausedUntil = policy.pausedUntil()
                         },
-                        modifier = Modifier.weight(1f)
+                        contentPadding = PaddingValues(horizontal = 14.dp)
                     ) { Text(if (minutes == 120) "2 h" else if (minutes == 60) "1 h" else "30 min") }
                 }
             }
@@ -277,20 +279,20 @@ if (CallDecision.exceptionsEnabled(CallPolicy.AllowMode.values()[mode], strictCo
             }
         }
             }
-            if (section == CallGuardSection.RULES) PolicyModule(title = "REGLAS", width = moduleWidth) {
+            if (section == CallGuardSection.RULES) PolicyModule(width = moduleWidth) {
 PolicyGroup(title = "Lista negra", modifier = Modifier.fillMaxWidth()) {
             Text(
-                "Estos números se bloquean aunque estén guardados en tus contactos. La lista permanece solo en este teléfono.",
+                "Tiene prioridad sobre tus contactos.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            NumberEntry { inputModifier ->
                 OutlinedTextField(
                     value = blockedInput,
                     onValueChange = { blockedInput = it; blockedInputError = null },
                     label = { Text("Número") },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
+                    modifier = inputModifier,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true,
                     isError = blockedInputError != null,
                     supportingText = { blockedInputError?.let { Text(it) } },
                     shape = RoundedCornerShape(15.dp)
@@ -310,7 +312,13 @@ PolicyGroup(title = "Lista negra", modifier = Modifier.fillMaxWidth()) {
                     enabled = blockedInput.any(Char::isDigit)
                 ) { Text("Añadir") }
             }
-            blockedNumbers.forEach { blocked ->
+            var expanded by remember { mutableStateOf(false) }
+            if (blockedNumbers.isNotEmpty()) {
+                androidx.compose.material3.TextButton(onClick = { expanded = !expanded }) {
+                    Text(if (expanded) "Ocultar lista" else "Ver lista (" + blockedNumbers.size + ")")
+                }
+            }
+            if (expanded) blockedNumbers.forEach { blocked ->
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
                         PhoneNumbers.displayFormat(blocked),
@@ -361,7 +369,7 @@ PolicyGroup(title = "Protección avanzada", modifier = Modifier.fillMaxWidth()) 
             )
             PolicyDivider()
             PolicySwitchRow(
-                icon = Icons.Rounded.VolumeOff,
+                icon = Icons.AutoMirrored.Rounded.VolumeOff,
                 accent = AccentPurple,
                 title = "Silenciar bloqueadas",
                 subtitle = "La llamada sigue apareciendo",
@@ -418,7 +426,7 @@ PolicyGroup(title = "Horario", modifier = Modifier.fillMaxWidth()) {
                 }
             )
             if (scheduled) {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = {
                             TimePickerDialog(context, { _, hour, minute ->
@@ -426,7 +434,7 @@ PolicyGroup(title = "Horario", modifier = Modifier.fillMaxWidth()) {
                                 policy.setSchedule(true, startMinute, endMinute)
                             }, startMinute / 60, startMinute % 60, true).show()
                         },
-                        modifier = Modifier.weight(1f)
+                        contentPadding = PaddingValues(horizontal = 12.dp)
                     ) { Text("Desde %02d:%02d".format(startMinute / 60, startMinute % 60)) }
                     OutlinedButton(
                         onClick = {
@@ -435,13 +443,13 @@ PolicyGroup(title = "Horario", modifier = Modifier.fillMaxWidth()) {
                                 policy.setSchedule(true, startMinute, endMinute)
                             }, endMinute / 60, endMinute % 60, true).show()
                         },
-                        modifier = Modifier.weight(1f)
+                        contentPadding = PaddingValues(horizontal = 12.dp)
                     ) { Text("Hasta %02d:%02d".format(endMinute / 60, endMinute % 60)) }
                 }
             }
         }
             }
-            if (section == CallGuardSection.ACTIVITY) PolicyModule(title = "ACTIVIDAD", width = moduleWidth) {
+            if (section == CallGuardSection.ACTIVITY) PolicyModule(width = moduleWidth) {
 PolicyGroup(title = "Historial de llamadas", modifier = Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
@@ -481,81 +489,37 @@ PolicyGroup(title = "Historial de llamadas", modifier = Modifier.fillMaxWidth())
                 val savedIndex = remember(savedNumbers, region) {
                     savedNumbers.mapNotNull { PhoneNumbers.toE164(it, region) }.toHashSet()
                 }
-                historyEntries.take(visible).forEach { entry ->
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            entry.displayName ?: entry.phoneNumber,
-                            style = MaterialTheme.typography.bodyMedium,
-                            fontWeight = FontWeight.SemiBold,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
-                        if (entry.displayName != null && entry.phoneNumber != "Número privado") {
-                            Text(
-                                entry.phoneNumber,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.MEDIUM)
-                                    .format(Date(entry.timestamp)),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                when (entry.outcome) {
-                                    CallHistoryOutcome.BLOCKED -> "Bloqueada"
-                                    CallHistoryOutcome.SILENCED -> "Silenciada"
-                                    CallHistoryOutcome.OUTGOING_DETECTED, CallHistoryOutcome.PLACED -> "Saliente detectada"
-                                    CallHistoryOutcome.INCOMING_DETECTED, CallHistoryOutcome.ALLOWED -> "Entrante detectada"
-                                },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                        val canonical = remember(entry.phoneNumber, region) {
-                            PhoneNumbers.toE164(entry.phoneNumber, region)
-                        }
-                        if (canonical != null) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                val blocked = canonical in blockedIndex
-                                if (blocked) {
-                                    Text("En lista negra", style = MaterialTheme.typography.labelMedium)
-                                } else {
-                                    OutlinedButton(
-                                        onClick = {
-                                            if (allowlist.addBlockedNumber(entry.phoneNumber)) {
-                                                blockedNumbers = allowlist.getBlockedNumbers()
-                                            }
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    ) { Text("Bloquear") }
-                                }
-                                if (!blocked && canonical !in savedIndex &&
-                                    CallDecision.exceptionsEnabled(CallPolicy.AllowMode.values()[mode], strictContacts)
-                                ) {
-                                    OutlinedButton(
-                                        onClick = {
-                                            if (allowlist.addAllowedNumber(entry.phoneNumber)) {
-                                                savedNumbers = allowlist.getAllowedNumbers()
-                                            }
-                                        },
-                                        modifier = Modifier.weight(1f)
-                                    ) { Text("Añadir a permitidos") }
-                                }
-                            }
-                        }
-
+                var filter by remember { mutableStateOf(HistoryFilter.ALL) }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    HistoryFilter.entries.forEach { option ->
+                        FilterChip(selected = option == filter, onClick = {
+                            filter = option
+                            visible = 20
+                        }, label = { Text(option.label) })
                     }
                 }
-                if (visible < historyEntries.size) {
+                val filtered = historyEntries.filter { filter.accepts(it.outcome) }
+                if (filtered.isEmpty()) Text("Sin llamadas en esta categoría")
+                filtered.take(visible).forEach { entry ->
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+                    val canonical = remember(entry.phoneNumber, region) {
+                        PhoneNumbers.toE164(entry.phoneNumber, region)
+                    }
+                    ActivityRow(
+                        entry = entry,
+                        valid = canonical != null,
+                        blocked = canonical != null && canonical in blockedIndex,
+                        canAllow = canonical != null && canonical !in savedIndex &&
+                            CallDecision.exceptionsEnabled(CallPolicy.AllowMode.values()[mode], strictContacts),
+                        onBlock = {
+                            if (allowlist.addBlockedNumber(entry.phoneNumber)) blockedNumbers = allowlist.getBlockedNumbers()
+                        },
+                        onAllow = {
+                            if (allowlist.addAllowedNumber(entry.phoneNumber)) savedNumbers = allowlist.getAllowedNumbers()
+                        }
+                    )
+                }
+                if (visible < filtered.size) {
                     OutlinedButton(onClick = { visible += 20 }) { Text("Ver más") }
                 }
             }
@@ -567,7 +531,6 @@ PolicyGroup(title = "Historial de llamadas", modifier = Modifier.fillMaxWidth())
 
 @Composable
 private fun PolicyModule(
-    title: String,
     width: androidx.compose.ui.unit.Dp,
     content: @Composable () -> Unit
 ) {
@@ -575,8 +538,6 @@ private fun PolicyModule(
         modifier = Modifier.width(width),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Text(title, color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge,
-            fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
         content()
     }
 }
@@ -613,7 +574,8 @@ private fun PolicySwitchRow(
     onCheckedChange: (Boolean) -> Unit
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            .toggleable(checked, enabled = enabled, role = Role.Switch, onValueChange = onCheckedChange),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -634,11 +596,24 @@ private fun PolicySwitchRow(
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange, enabled = enabled)
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
 
 @Composable
 private fun PolicyDivider() {
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+}
+
+@Composable
+private fun NumberEntry(content: @Composable (Modifier) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth.value / androidx.compose.ui.platform.LocalDensity.current.fontScale < 290f) {
+            Column(Modifier.fillMaxWidth()) { content(Modifier.fillMaxWidth()) }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                content(Modifier.weight(1f))
+            }
+        }
+    }
 }

@@ -11,12 +11,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -36,9 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -48,10 +42,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -199,11 +190,11 @@ private fun CallGuardScreen(openActivityRequests: Int) {
 
     MaterialTheme(
         colorScheme = androidx.compose.material3.darkColorScheme(
-            primary = Color(0xFFA5B4FC),
-            onPrimary = Color(0xFF1E1B4B),
-            primaryContainer = Color(0xFF3730A3),
-            background = Color(0xFF0B1020),
-            surface = Color(0xFF161C2E),
+            primary = Color(0xFF97C7FF),
+            onPrimary = Color(0xFF092E55),
+            primaryContainer = Color(0xFF20416B),
+            background = Color(0xFF000000),
+            surface = Color(0xFF15171C),
             onBackground = Color(0xFFF1F5F9),
             onSurface = Color(0xFFF1F5F9),
             secondary = Color(0xFF7DD3FC)
@@ -217,7 +208,7 @@ private fun CallGuardScreen(openActivityRequests: Int) {
                 modifier = Modifier.windowInsetsPadding(WindowInsets.safeDrawing),
                 containerColor = MaterialTheme.colorScheme.background,
                 bottomBar = {
-                    NavigationBar(containerColor = Color(0xFF10182A)) {
+                    NavigationBar(containerColor = Color(0xFF101115), windowInsets = WindowInsets(0, 0, 0, 0)) {
                         NavigationBarItem(
                             selected = selectedSection == CallGuardSection.PROTECTION,
                             onClick = { selectedSection = CallGuardSection.PROTECTION },
@@ -257,111 +248,29 @@ private fun CallGuardScreen(openActivityRequests: Int) {
                     )
                     Text(
                         when (selectedSection) {
-                            CallGuardSection.PROTECTION -> "Protección de llamadas"
-                            CallGuardSection.RULES -> "Reglas de llamadas"
+                            CallGuardSection.PROTECTION -> "Llamadas"
+                            CallGuardSection.RULES -> "Reglas"
                             CallGuardSection.ACTIVITY -> "Actividad"
                         },
-                        fontSize = 21.sp,
-                        lineHeight = 26.sp,
+                        fontSize = 25.sp,
+                        lineHeight = 32.sp,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                 }
 
                 if (selectedSection == CallGuardSection.PROTECTION) {
-                // Tarjeta de estado principal.
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
-                        .background(
-                            Brush.linearGradient(
-                                listOf(
-                                    Color(0xFF3730A3),
-                                    Color(0xFF312E81),
-                                    Color(0xFF172554)
-                                )
-                            )
-                        )
-                        .padding(16.dp)
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                protectionStatus.uppercase(),
-                                color = Color(0xFFE0E7FF),
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 1.sp
-                            )
-                            Spacer(Modifier.weight(1f))
-                            Text("◆", color = Color(0xFFA5B4FC), fontSize = 16.sp)
-                        }
-                        Text(
-                            when (protectionStatus) {
-                                "Protección activa" -> "CallGuard está activo"
-                                "Fuera de horario" -> "Protección fuera de horario"
-                                "Protección pausada" -> "Protección temporalmente pausada"
-                                "Protección limitada" -> "Android puede omitir llamadas de tus contactos"
-                                "Protección desactivada" -> "Protección desactivada"
-                                else -> "Configura CallGuard"
-                            },
-                            color = Color.White,
-                            fontSize = 17.sp,
-                            lineHeight = 22.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                "Protección",
-                                color = Color.White,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Switch(
-                                checked = protectionEnabled,
-                                onCheckedChange = {
-                                    protectionEnabled = it
-                                    policy.setEnabled(it)
-                                    if (!it) policy.resume()
-                                    protectionStatus = protectionStatusText(policy, roleGranted, contactsPermissionGranted)
-                                },
-                                enabled = roleGranted
-                            )
-                        }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(18.dp))
-                                .background(Color.White.copy(alpha = 0.10f))
-                                .padding(horizontal = 12.dp, vertical = 9.dp),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    if (contactsPermissionGranted) contactNumberCount.toString() else "—",
-                                    color = Color.White,
-                                    fontSize = 18.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text("Contactos", color = Color.White.copy(alpha = 0.78f), fontSize = 11.sp)
-                            }
-                            Column(Modifier.weight(1f)) {
-                                Text(
-                                    blockedCount.toString(),
-                                    color = Color.White,
-                                    fontSize = 21.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text("Bloqueos", color = Color.White.copy(alpha = 0.78f), fontSize = 11.sp)
-                            }
-                        }
+                    Dashboard(
+                        protectionStatus,
+                        if (contactsPermissionGranted) contactNumberCount.toString() else "—",
+                        blockedCount, protectionEnabled, roleGranted
+                    ) { enabled ->
+                        protectionEnabled = enabled
+                        policy.setEnabled(enabled)
+                        if (!enabled) policy.resume()
                     }
                 }
 
-                }
-
-                CallPolicyControls(selectedSection)
                 // La recuperación de permisos permanece disponible en Protección.
                 val contactsPermissionRequired = policy.isEnabled() &&
                     CallDecision.requiresContactsPermission(
@@ -380,13 +289,13 @@ private fun CallGuardScreen(openActivityRequests: Int) {
                         color = MaterialTheme.colorScheme.onBackground
                     )
 
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         if (!contactsPermissionGranted && contactsPermissionRequired) {
                             Card(
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(22.dp),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                             ) {
@@ -413,25 +322,24 @@ private fun CallGuardScreen(openActivityRequests: Int) {
                             }
                         }
                         if (!roleGranted) {
+                            val manager = context.getSystemService(RoleManager::class.java)
+                            val available = manager?.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING) == true
                             Card(
-                                modifier = Modifier.weight(1f),
+                                modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(22.dp),
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
                             ) {
                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text("FILTRO ANDROID", fontSize = 11.sp, fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.primary)
-                                    Text("Activa el filtro de llamadas", fontWeight = FontWeight.SemiBold)
+                                    Text(if (available) "Activa el filtro de llamadas" else "Filtro no disponible en este dispositivo", fontWeight = FontWeight.SemiBold)
                                     Button(
                                         onClick = {
-                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                                                val manager = context.getSystemService(RoleManager::class.java)
-                                                if (manager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING)) {
-                                                    roleLauncher.launch(manager.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING))
-                                                }
+                                            manager?.let {
+                                                roleLauncher.launch(it.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING))
                                             }
                                         },
-                                        enabled = Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q,
+                                        enabled = available,
                                         modifier = Modifier.fillMaxWidth()
                                     ) { Text("Activar") }
                                 }
@@ -440,8 +348,11 @@ private fun CallGuardScreen(openActivityRequests: Int) {
                     }
                 }
 
+                CallPolicyControls(selectedSection)
+
+                if (selectedSection == CallGuardSection.RULES) {
                 Text(
-                    "PRIVACIDAD  ·  Tus datos locales permanecen en tu teléfono",
+                    "Datos guardados solo en este teléfono",
                     color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f),
                     fontSize = 11.sp
                 )
@@ -451,6 +362,7 @@ private fun CallGuardScreen(openActivityRequests: Int) {
                     fontSize = 10.sp,
                     modifier = Modifier.padding(bottom = 12.dp)
                 )
+                }
             }
             }
         }
