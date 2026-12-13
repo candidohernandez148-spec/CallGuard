@@ -1,5 +1,6 @@
 package com.callguard
 
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
@@ -59,5 +60,41 @@ class AdaptiveScreenTest {
         assertTrue(HistoryFilter.BLOCKED.accepts(CallHistoryOutcome.SILENCED))
         assertFalse(HistoryFilter.ALLOWED.accepts(CallHistoryOutcome.OUTGOING_DETECTED))
         assertTrue(HistoryFilter.ALLOWED.accepts(CallHistoryOutcome.INCOMING_DETECTED))
+    }
+
+    private fun section(section: CallGuardSection) {
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.6f)) {
+                MaterialTheme {
+                    val scroll = androidx.compose.foundation.rememberScrollState()
+                    Box(Modifier.width(328.dp).verticalScroll(scroll)) { CallPolicyControls(section) }
+                }
+            }
+        }
+    }
+
+    @Test fun rulesExpandAndCollapseAtLargeSize() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        assertTrue(CallGuardPreferences(context).addBlockedNumber("+529981234567"))
+        section(CallGuardSection.RULES)
+        compose.onNodeWithText("Ver lista (1)").performScrollTo().performClick()
+        compose.onNodeWithText("Quitar").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Ocultar lista").performScrollTo().performClick()
+        compose.onNodeWithText("Quitar").assertDoesNotExist()
+    }
+
+    @Test fun activityFiltersRenderedEventsAtLargeSize() {
+        val policy = CallPolicy(org.robolectric.RuntimeEnvironment.getApplication())
+        policy.recordCall(100L, "+529981234567", "Ejemplo A", CallHistoryDirection.INCOMING,
+            CallHistoryOutcome.BLOCKED)
+        policy.recordCall(200L, "+529991234567", "Ejemplo B", CallHistoryDirection.INCOMING,
+            CallHistoryOutcome.INCOMING_DETECTED)
+        section(CallGuardSection.ACTIVITY)
+        compose.onNodeWithText("Bloqueadas").performScrollTo().performClick()
+        compose.onNodeWithText("Ejemplo A").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Ejemplo B").assertDoesNotExist()
+        compose.onNodeWithText("Permitidas").performScrollTo().performClick()
+        compose.onNodeWithText("Ejemplo B").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Ejemplo A").assertDoesNotExist()
     }
 }

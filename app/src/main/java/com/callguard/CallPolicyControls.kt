@@ -192,10 +192,7 @@ PolicyGroup(title = "Quién puede llamarte", modifier = Modifier.fillMaxWidth())
             }
             if (mode == CallPolicy.AllowMode.SAVED_LIST.ordinal) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                NumberEntry { inputModifier ->
                     OutlinedTextField(
                         value = numberInput,
                         onValueChange = {
@@ -203,7 +200,7 @@ PolicyGroup(title = "Quién puede llamarte", modifier = Modifier.fillMaxWidth())
                             numberInputError = null
                         },
                         label = { Text("Número") },
-                        modifier = Modifier.weight(1f),
+                        modifier = inputModifier,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true,
                         isError = numberInputError != null,
                         supportingText = { numberInputError?.let { Text(it) } },
@@ -289,12 +286,12 @@ PolicyGroup(title = "Lista negra", modifier = Modifier.fillMaxWidth()) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            NumberEntry { inputModifier ->
                 OutlinedTextField(
                     value = blockedInput,
                     onValueChange = { blockedInput = it; blockedInputError = null },
                     label = { Text("Número") },
-                    modifier = Modifier.weight(1f),
+                    modifier = inputModifier,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true,
                     isError = blockedInputError != null,
                     supportingText = { blockedInputError?.let { Text(it) } },
@@ -606,4 +603,17 @@ private fun PolicySwitchRow(
 @Composable
 private fun PolicyDivider() {
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
+}
+
+@Composable
+private fun NumberEntry(content: @Composable (Modifier) -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        if (maxWidth.value / androidx.compose.ui.platform.LocalDensity.current.fontScale < 290f) {
+            Column(Modifier.fillMaxWidth()) { content(Modifier.fillMaxWidth()) }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                content(Modifier.weight(1f))
+            }
+        }
+    }
 }
