@@ -62,10 +62,13 @@ internal class CallPolicy(context: Context) {
         return CallDecision.isWithinSchedule(minute, scheduleStart(), scheduleEnd())
     }
 
-    fun repeatedAllowed() = prefs.getBoolean("allow_repeated", true)
+    fun strictContacts() = prefs.getBoolean("strict_contacts", true)
+    fun setStrictContacts(value: Boolean) { prefs.edit().putBoolean("strict_contacts", value).apply() }
+
+    fun repeatedAllowed() = prefs.getBoolean("allow_repeated", false)
     fun setRepeatedAllowed(value: Boolean) { prefs.edit().putBoolean("allow_repeated", value).apply() }
 
-    fun recentCallbacksAllowed() = prefs.getBoolean("allow_recent", true)
+    fun recentCallbacksAllowed() = prefs.getBoolean("allow_recent", false)
     fun setRecentCallbacksAllowed(value: Boolean) { prefs.edit().putBoolean("allow_recent", value).apply() }
 
     fun blockForeignEnabled() = prefs.getBoolean("block_foreign", false)

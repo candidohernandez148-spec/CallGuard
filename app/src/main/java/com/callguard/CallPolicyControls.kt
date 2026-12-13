@@ -82,6 +82,7 @@ internal fun CallPolicyControls(section: CallGuardSection) {
     val policy = remember { CallPolicy(context) }
     var mode by remember { mutableIntStateOf(policy.allowMode().ordinal) }
     var scheduled by remember { mutableStateOf(policy.isScheduleEnabled()) }
+    var strictContacts by remember { mutableStateOf(policy.strictContacts()) }
     var repeated by remember { mutableStateOf(policy.repeatedAllowed()) }
     var allowRecent by remember { mutableStateOf(policy.recentCallbacksAllowed()) }
     var blockForeign by remember { mutableStateOf(policy.blockForeignEnabled()) }
@@ -170,6 +171,16 @@ PolicyGroup(title = "Quién puede llamarte", modifier = Modifier.fillMaxWidth())
                     )
                 }
             }
+            if (mode == CallPolicy.AllowMode.CONTACTS.ordinal) {
+                PolicySwitchRow(
+                    icon = Icons.Rounded.Contacts,
+                    accent = AccentGreen,
+                    title = "Solo contactos",
+                    subtitle = "Ignorar Mi lista, llamadas repetidas y devoluciones",
+                    checked = strictContacts,
+                    onCheckedChange = { strictContacts = it; policy.setStrictContacts(it) }
+                )
+            }
             if (mode == CallPolicy.AllowMode.SAVED_LIST.ordinal) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
                 Row(
@@ -215,7 +226,7 @@ PolicyGroup(title = "Quién puede llamarte", modifier = Modifier.fillMaxWidth())
                 }
             }
         }
-PolicyGroup(title = "Excepciones", modifier = Modifier.fillMaxWidth()) {
+if (CallDecision.exceptionsEnabled(CallPolicy.AllowMode.values()[mode], strictContacts)) PolicyGroup(title = "Excepciones", modifier = Modifier.fillMaxWidth()) {
             PolicySwitchRow(
                 icon = Icons.Rounded.Replay,
                 accent = AccentGreen,

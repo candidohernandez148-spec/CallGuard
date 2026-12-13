@@ -9,6 +9,12 @@ import android.telecom.CallScreeningService
 import android.telecom.PhoneAccount
 import android.telecom.TelecomManager
 import android.util.Log
+import android.os.CancellationSignal
+import java.util.concurrent.ArrayBlockingQueue
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ScheduledThreadPoolExecutor
+import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.TimeUnit
 
 /** Android wakes this service for a call; all decisions are local and time-bounded. */
 class CallGuardScreeningService : CallScreeningService() {
@@ -16,15 +22,43 @@ class CallGuardScreeningService : CallScreeningService() {
 
     override fun onScreenCall(details: Call.Details) {
         val screeningStartedAt = SystemClock.elapsedRealtime()
-        val policy = try {
-            CallPolicy(this)
-        } catch (error: Exception) {
-            Log.e(TAG, "Unable to initialize call policy; allowing incoming call", error)
-            if (details.callDirection == Call.Details.DIRECTION_INCOMING) {
+        val incoming = details.callDirection == Call.Details.DIRECTION_INCOMING
+        val guard = ScreeningGuard()
+        val signal = CancellationSignal()
+        fun allowOnFailure() {
+            if (incoming && guard.claim()) {
                 respondToCall(details, CallResponse.Builder().build())
             }
-            return
         }
+
+        val timeout = if (incoming) timer.schedule({
+            allowOnFailure()
+            signal.cancel()
+        }, 3500L, TimeUnit.MILLISECONDS) else null
+        try {
+            workers.execute {
+                try {
+                    if (!guard.isAnswered()) screen(details, screeningStartedAt, guard, signal)
+                } catch (error: Exception) {
+                    Log.e(TAG, "Screening failed", error)
+                } finally {
+                    allowOnFailure()
+                    timeout?.cancel(false)
+                }
+            }
+        } catch (error: RejectedExecutionException) {
+            allowOnFailure()
+            timeout?.cancel(false)
+        }
+    }
+
+    private fun screen(
+        details: Call.Details,
+        screeningStartedAt: Long,
+        guard: ScreeningGuard,
+        signal: CancellationSignal
+    ) {
+        val policy = CallPolicy(this)
         var numberReadFailed = false
         val number = try {
             phoneNumber(details)
@@ -78,17 +112,20 @@ class CallGuardScreeningService : CallScreeningService() {
 
                 // Query only this caller, never scan the address book on the screening path.
                 // Provider errors reach the outer fail-open handler.
-                val inContacts = number != null && needsContactMembership &&
-                    ContactsRepository.isNumberInContactsStrict(this, number)
-                val isFavorite = number != null && canCheckFavorites &&
-                    ContactsRepository.isNumberFavorite(this, number)
+                val match = if (number != null && (needsContactMembership || canCheckFavorites)) {
+                    ContactsRepository.lookupMatch(this, number, signal)
+                } else ContactMatch.NONE
+                if (guard.isAnswered()) return
+                val inContacts = match != ContactMatch.NONE
+                val isFavorite = match == ContactMatch.FAVORITE
+                val exceptions = CallDecision.exceptionsEnabled(mode, policy.strictContacts())
                 val localLists = CallGuardPreferences(this)
                 val ownRegion = CountryCode.ownRegion(this)
                 val onBlocklist = number != null &&
                     localLists.isBlockedNumber(number, numberMatcher, ownRegion)
-                val onAllowlist = number != null &&
+                val onAllowlist = exceptions && number != null &&
                     numberMatcher.matches(number, localLists.getAllowedNumbers(), ownRegion)
-                val recentlyCalled = number != null && policy.wasRecentlyCalled(number)
+                val recentlyCalled = exceptions && number != null && policy.wasRecentlyCalled(number)
                 // Without READ_CONTACTS, contact/favorite checks are unavailable, but
                 // independent local lists continue to work normally.
                 val known = onAllowlist || recentlyCalled || inContacts || isFavorite
@@ -102,7 +139,7 @@ class CallGuardScreeningService : CallScreeningService() {
                     isKnown = known
                 )
 
-                val repeatedCaller = number != null &&
+                val repeatedCaller = exceptions && number != null &&
                     CallDecision.isRepeatExceptionApplicable(
                         mode = mode,
                         filteringNow = filteringNow,
@@ -174,6 +211,7 @@ class CallGuardScreeningService : CallScreeningService() {
         val decisionElapsedMs = SystemClock.elapsedRealtime() - screeningStartedAt
         Log.i(TAG, "Call decision: $reason (${decisionElapsedMs}ms)")
         // The system response is sent before optional persistence or notifications.
+        if (!guard.claim()) return
         respondToCall(details, response)
 
         // The call-screening response has already been sent. Contact lookup and persistence
@@ -219,5 +257,11 @@ class CallGuardScreeningService : CallScreeningService() {
         return mode != CallPolicy.AllowMode.NOBODY && isRepeated(number)
     }
 
-    private companion object { const val TAG = "CallGuardScreening" }
+    private companion object {
+        const val TAG = "CallGuardScreening"
+        val timer = ScheduledThreadPoolExecutor(2).apply { setRemoveOnCancelPolicy(true) }
+        val workers = ThreadPoolExecutor(
+            3, 3, 30L, TimeUnit.SECONDS, ArrayBlockingQueue<Runnable>(8)
+        ).apply { allowCoreThreadTimeOut(true) }
+    }
 }
