@@ -67,6 +67,17 @@ class MainActivity : ComponentActivity() {
     private var openActivityRequests by mutableIntStateOf(0)
 
     private val vm by viewModels<CallGuardViewModel>()
+    private val createBackup = registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) {
+        vm.pendingFile = it?.let { uri -> uri to false }
+    }
+    private val openBackup = registerForActivityResult(ActivityResultContracts.OpenDocument()) {
+        vm.pendingFile = it?.let { uri -> uri to true }
+    }
+    fun pickBackup(importing: Boolean) {
+        vm.pendingFile = null
+        if (importing) openBackup.launch(arrayOf("*/*")) else createBackup.launch("CallGuard.cgb")
+    }
+
     private var unlocked by mutableStateOf(false)
     private var prompt: android.os.CancellationSignal? = null
 
@@ -163,6 +174,7 @@ class MainActivity : ComponentActivity() {
 @androidx.compose.runtime.Composable
 private fun CallGuardScreen(openActivityRequests: Int, vm: CallGuardViewModel, authenticate: (Boolean) -> Unit) {
     var settings by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(vm.pendingFile) { if (vm.pendingFile != null) settings = true }
     androidx.activity.compose.BackHandler(enabled = settings) { settings = false }
     val context = LocalContext.current
     val appVersionLabel = remember(context) {

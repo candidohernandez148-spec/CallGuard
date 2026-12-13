@@ -9,6 +9,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 internal class CallGuardViewModel(app: Application) : AndroidViewModel(app) {
+    var pendingFile by mutableStateOf<Pair<android.net.Uri,Boolean>?>(null)
     private val prefs = app.getSharedPreferences("callguard_policy", 0)
     var theme by mutableStateOf(AppTheme.entries.firstOrNull { it.name == prefs.getString("theme", "") } ?: AppTheme.AMOLED)
         private set
@@ -37,6 +38,7 @@ internal class CallGuardViewModel(app: Application) : AndroidViewModel(app) {
         lock = value
         prefs.edit().putBoolean("app_lock", value).apply()
         BlockedCallNotifier.clear(getApplication())
+        GuardWidget.refresh(getApplication())
     }
 
     fun retain(value: Int) {

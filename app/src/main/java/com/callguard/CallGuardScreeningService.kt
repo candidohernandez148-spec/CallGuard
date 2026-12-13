@@ -124,7 +124,7 @@ class CallGuardScreeningService : CallScreeningService() {
         // Measure the synchronous decision path before responding; Android requires a
         // response within five seconds. Optional persistence runs only after this point.
         val decisionElapsedMs = SystemClock.elapsedRealtime() - screeningStartedAt
-        Log.i(TAG, "Call decision: $reason (${decisionElapsedMs}ms)")
+        if (!policy.privateMode()) Log.i(TAG, "Call decision: $reason (${decisionElapsedMs}ms)")
         // The system response is sent before optional persistence or notifications.
         if (!guard.claim()) return
         respondToCall(details, response)

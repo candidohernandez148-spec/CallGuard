@@ -98,6 +98,7 @@ internal fun BackupControls(vm: CallGuardViewModel) {
                         checkNotNull(ctx.contentResolver.openOutputStream(uri,"wt")).use { it.write(bytes) }
                     }
                 }
+                vm.pendingFile = null
                 if (importing) {
                     val prefs = ctx.getSharedPreferences("callguard_policy",0)
                     vm.select(AppTheme.valueOf(prefs.getString("theme","AMOLED")!!))
@@ -108,19 +109,25 @@ internal fun BackupControls(vm: CallGuardViewModel) {
             busy = false
         }
     }
-    val create = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { transfer(it,false) }
-    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { transfer(it,true) }
+    val file = vm.pendingFile
     PolicyGroup("Copia cifrada") {
         Text("Guarda reglas generales, tema y listas. No incluye historial, bloqueo de acceso, líneas ni permisos temporales.")
-        OutlinedTextField(pass,{pass = it},label = { Text("Clave de 12 caracteres o más") },
-            singleLine = true,visualTransformation = PasswordVisualTransformation())
-        OutlinedButton({create.launch("CallGuard.cgb")},enabled = !busy && pass.length >= 12) { Text("Exportar") }
-        OutlinedButton({confirm = true},enabled = !busy && pass.length >= 12) { Text("Importar") }
+        if (file == null) {
+            OutlinedButton({ (ctx as? MainActivity)?.pickBackup(false) },enabled = !busy) { Text("Exportar") }
+            OutlinedButton({ (ctx as? MainActivity)?.pickBackup(true) },enabled = !busy) { Text("Importar") }
+        } else {
+            OutlinedTextField(pass,{pass = it},label = { Text("Clave de 12 caracteres o más") },
+                singleLine = true,visualTransformation = PasswordVisualTransformation())
+            Button({
+                if (file.second) confirm = true else transfer(file.first,false)
+            },enabled = !busy && pass.length >= 12) { Text(if (file.second) "Restaurar" else "Cifrar y guardar") }
+            TextButton({pass = ""; vm.pendingFile = null},enabled = !busy) { Text("Cancelar") }
+        }
         if (busy) LinearProgressIndicator()
         if (status.isNotEmpty()) Text(status)
     }
     if (confirm) AlertDialog(onDismissRequest = {confirm = false},title = {Text("¿Reemplazar listas y reglas generales?")},
         text = {Text("Los cambios se aplicarán al abrir una copia válida.")},
-        confirmButton = {Button({confirm = false; open.launch(arrayOf("*/*"))}) { Text("Elegir archivo") }},
+        confirmButton = {Button({confirm = false; transfer(file?.first,true)}) { Text("Reemplazar") }},
         dismissButton = {TextButton({confirm = false}) {Text("Cancelar")}})
 }

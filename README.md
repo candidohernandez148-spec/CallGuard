@@ -2,9 +2,17 @@
 
 CallGuard is an Android-native call identification and screening app built with **Kotlin, Jetpack Compose, Android Telecom, and a small Rust number-matching library**. Its screening rules, allowlist, contact lookups, and histories are processed and stored locally on the device.
 
-## Version 0.3.0
+## Version 0.4.0
 
-Open the gear to select AMOLED, light, dark or system colors. The optional app lock uses Android biometrics or the device credential. It covers the UI after the activity stops, suppresses caller details in CallGuard notifications and leaves screening active. It does not encrypt existing preferences or change the system call log.
+The app migrates its call history, callback/repeat caches and local lists to AES-GCM authenticated SQLite collections with an Android Keystore key. It checks the decrypted snapshot before removing the original preference. Settings remain in private preferences. Encrypted, password-protected exports cover general rules, theme and permanent lists, excluding call history, temporary permissions, SIM overrides and the app lock. The app cannot recover lost passwords.
+
+Private mode skips new history and recent-call exceptions, retaining previous records. Prefix blocks apply even to contacts. Temporary permissions can override Contacts-only mode but never override Nobody, prefix blocks or the manual blocklist. The simulator uses the same decisions without updating attempts. Line settings require Android to supply a stable account. The widget opens the app and reports the master switch. The Quick Settings tile is unavailable while app lock is enabled.
+
+The weekly graph uses retained events. Filtering latency is measured before the system response. Synthetic stress tests are separate from Android provider and hardware tests. The Android 14 smoke workflow uses a fresh virtual device and a synthetic entry.
+
+## Existing features
+
+Open the gear to select AMOLED, light, dark or system colors. The optional app lock uses Android biometrics or the device credential. It covers the UI after the activity stops, suppresses caller details in CallGuard notifications and leaves screening active. It leaves the system call log unchanged.
 
 Automatic cleanup is off until confirmed. A 7, 15 or 30 day window applies to both local histories immediately and through a persisted daily job. Android may defer jobs. Manual lists are preserved. Today's count covers the retained filtered history (up to 100 entries). Activity statistics cover the last 200 retained events. Grouping is by validated number, with the most recent event displayed. Search and filters apply before grouping.
 
@@ -349,7 +357,7 @@ Without `READ_CONTACTS`, Android may withhold calls from saved contacts before t
 - `cargo-ndk` (`cargo install cargo-ndk`).
 - Gradle **8.9** for the current CI workflow.
 
-The Android app uses `minSdk 29`, `targetSdk 35`, `versionName 0.3.0`, and `versionCode 4`.
+The Android app uses `minSdk 29`, `targetSdk 35`, `versionName 0.4.0`, and `versionCode 5`.
 
 The Gradle `preBuild` task invokes `scripts/build-rust.sh`, which builds the Rust library for **arm64-v8a**, **armeabi-v7a**, and **x86_64** and places the JNI libraries under `app/src/main/jniLibs`.
 

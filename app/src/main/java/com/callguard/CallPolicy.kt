@@ -216,6 +216,7 @@ internal class CallPolicy(context: Context, private val account: android.telecom
     }
 
     fun clearHistory() = synchronized(storageLock) {
+        prefs.edit().remove("latency").remove("errors").apply()
         vault.put(KEY_CALL_HISTORY to emptySet(), KEY_BLOCKED_HISTORY to emptySet(),
             KEY_RECENT_BLOCKED to emptySet(), KEY_OUTGOING to emptySet(), "bursts" to emptySet())
     }

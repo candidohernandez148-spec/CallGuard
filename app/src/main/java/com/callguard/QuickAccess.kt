@@ -9,8 +9,9 @@ import android.widget.RemoteViews
 class GuardWidget : AppWidgetProvider() {
     override fun onUpdate(ctx: Context, manager: AppWidgetManager, ids: IntArray) {
         val views = RemoteViews(ctx.packageName,R.layout.guard_widget)
-        val enabled = CallPolicy(ctx).isEnabled()
-        views.setTextViewText(R.id.guard_label,if(enabled) "CallGuard · Encendido" else "CallGuard · Apagado")
+        val policy = CallPolicy(ctx)
+        val enabled = policy.isEnabled()
+        views.setTextViewText(R.id.guard_label,if (policy.lockEnabled()) "Abrir CallGuard" else if(enabled) "CallGuard · Encendido" else "CallGuard · Apagado")
         views.setOnClickPendingIntent(R.id.guard_label, PendingIntent.getActivity(ctx,0,
             Intent(ctx,MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
         manager.updateAppWidget(ids,views)

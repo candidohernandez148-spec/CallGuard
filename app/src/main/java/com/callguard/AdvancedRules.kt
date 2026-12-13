@@ -22,7 +22,9 @@ internal class AdvancedRules(context: Context) {
         val raw = account?.id?.takeIf { it.isNotBlank() } ?: return null
         val id = MessageDigest.getInstance("SHA-256").digest((account.componentName.flattenToString()+raw).toByteArray())
             .take(6).joinToString("") { "%02x".format(it) }
-        if (remember && id !in accounts() && accounts().size < 8) replace("accounts", accounts().toSet() + id)
+        if (remember) synchronized(vault) {
+            if (id !in accounts() && accounts().size < 8) replace("accounts", accounts().toSet() + id)
+        }
         return id
     }
 
