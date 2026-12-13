@@ -69,6 +69,7 @@ android {
             it.maxHeapSize = "2g"
             it.testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL; events("failed", "skipped", "passed") }
             it.useJUnit()
+            it.systemProperty("robolectric.dependency.repo.url", System.getenv("ANDROID_TEST_MAVEN") ?: "https://repo.maven.apache.org/maven2")
         }
     }
 }

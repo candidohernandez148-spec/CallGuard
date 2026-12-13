@@ -102,7 +102,11 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           gradle :app:assembleDebug
-          gradle :app:testDebugUnitTest
+          set -o pipefail
+          if ! gradle :app:testDebugUnitTest 2>&1 | tee "$RUNNER_TEMP/tests.log"; then
+            grep -q 'Failed to fetch maven artifact' "$RUNNER_TEMP/tests.log" || exit 1
+            ANDROID_TEST_MAVEN=https://maven-central.storage-download.googleapis.com/maven2 gradle :app:testDebugUnitTest
+          fi
           if [ "${GITHUB_EVENT_NAME}" != "pull_request" ] && [ "${RELEASE_SIGNING:-false}" = "true" ]; then
             gradle :app:assembleRelease
           fi
