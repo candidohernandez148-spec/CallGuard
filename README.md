@@ -134,7 +134,7 @@ sequenceDiagram
     else Filtering active
         P-->>S: Current allow mode and rules
         opt READ_CONTACTS granted and mode/rules need contacts
-            S->>C: isNumberInContactsStrict(number)
+            S->>C: lookupMatch(number, signal)
             C-->>S: Contact match / no match
         end
         S->>A: getAllowedNumbers()
@@ -278,7 +278,7 @@ These events only mean Android delivered call details to CallGuard. They do **no
 
 ### Allow modes
 
-- **Contactos:** allow numbers found in the device contacts, plus saved allowlist entries and enabled exceptions.
+- **Contactos:** by default, **Solo contactos** ignores the saved list, repeat callers and callbacks, including on upgrade. Disable this switch to use the saved list and optional exceptions. Repeat calls and callbacks default to off. Existing explicit settings are retained.
 - **Mi lista:** allow numbers explicitly saved in CallGuard's allowlist, plus enabled exceptions. Contact membership alone does not grant access in this mode.
 - **Nadie:** reject every incoming call delivered to the screening service while protection is active, including private numbers. This mode overrides contacts, the saved allowlist, repeat callers, and recent-callback exceptions.
 

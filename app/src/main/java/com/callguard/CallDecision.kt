@@ -9,6 +9,10 @@ internal object CallDecision {
         return age in 0L..windowMs
     }
 
+    fun exceptionsEnabled(mode: CallPolicy.AllowMode, strictContacts: Boolean): Boolean =
+        mode == CallPolicy.AllowMode.SAVED_LIST ||
+            (mode == CallPolicy.AllowMode.CONTACTS && !strictContacts)
+
     fun requiresContactsPermission(
         mode: CallPolicy.AllowMode,
         blockForeignNumbers: Boolean,
