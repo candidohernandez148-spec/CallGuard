@@ -22,6 +22,13 @@ def find(label, tap=False):
                 return
     raise AssertionError(label)
 
+def screenshot(name):
+    if phase == "final":
+        time.sleep(1)
+        with open("measurements/" + name + ".png","wb") as f:
+            subprocess.run(["adb","exec-out","screencap","-p"],stdout=f,check=True)
+
+screenshot("protection")
 find("Reglas", True)
 find("Lista negra")
 if phase == "first":
@@ -33,5 +40,7 @@ if phase == "first":
     find("Añadir", True)
 find("Ver lista (1)", True)
 find("Quitar")
+screenshot("rules")
 find("Actividad", True)
 find("Historial de llamadas")
+screenshot("activity")

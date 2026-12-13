@@ -41,7 +41,7 @@ jobs:
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: "17"
+          java-version: "21"
 
       - name: Install Android SDK packages
         run: |
@@ -102,7 +102,11 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
           gradle :app:assembleDebug
-          gradle :app:testDebugUnitTest
+          set -o pipefail
+          if ! gradle :app:testDebugUnitTest 2>&1 | tee "$RUNNER_TEMP/tests.log"; then
+            grep -q 'Failed to fetch maven artifact' "$RUNNER_TEMP/tests.log" || exit 1
+            ANDROID_TEST_MAVEN=https://maven-central.storage-download.googleapis.com/maven2 gradle :app:testDebugUnitTest
+          fi
           if [ "${GITHUB_EVENT_NAME}" != "pull_request" ] && [ "${RELEASE_SIGNING:-false}" = "true" ]; then
             gradle :app:assembleRelease
           fi
@@ -137,6 +141,17 @@ jobs:
         with:
           name: ${{ github.event_name == 'pull_request' && 'CallGuard-debug' || 'CallGuard-release-signed' }}
           path: apk
+      - name: Obtain previous signed release for upgrade testing when available
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16690316258" --jq .expired | grep -qx false; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16690316258/zip" > previous.zip
+            echo 'b2b7e4a504a712a279d399774b04731370ca86c99cbed12534369d9db44949bb  previous.zip' | sha256sum -c
+            unzip -q previous.zip app-release.apk -d previous
+          fi
       - name: Check launch, encrypted list and reboot on Android 14
         run: bash scripts/device-smoke.sh
       - name: Save emulator measurements

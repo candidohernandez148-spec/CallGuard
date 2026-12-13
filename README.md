@@ -2,6 +2,16 @@
 
 CallGuard is an Android-native call identification and screening app built with **Kotlin, Jetpack Compose, Android Telecom, and a small Rust number-matching library**. Its screening rules, allowlist, contact lookups, and histories are processed and stored locally on the device.
 
+## Version 0.5.0
+
+Casa keeps the 0.4 settings. Trabajo and Descanso keep independent modes, schedules, favorites, contacts-only flags, repeat and callback rules, international filtering, silencing and rotating-number protection. Descanso starts with silencing enabled. Lists, line overrides, pause and the master switch remain shared.
+
+With screening active, Nadie and the manual blocklist take precedence. Emergency exceptions then override patterns and prefixes. A question mark matches one digit. Ranges are inclusive, of equal length, with an identical first three digits. Optional rotating protection rejects the third distinct unknown caller within 90 seconds. This needs contact access and is disabled in private mode.
+
+The encrypted mirror repairs a single damaged collection if its other copy is readable. Both copies share the database and Android Keystore key. Loss of the key or severe file damage requires a separate backup. The import journal restores old preferences after an interrupted import. Export verifies the written bytes.
+
+Android 14 emulator tests run on synthetic numbers only. The signed upgrade uses the 0.4.0 artifact while retained. Robolectric tests cover API 29–36. Performance results on a virtual device are not physical-device guarantees.
+
 ## Version 0.4.0
 
 The app migrates its call history, callback/repeat caches and local lists to AES-GCM authenticated SQLite collections with an Android Keystore key. It checks the decrypted snapshot before removing the original preference. Settings remain in private preferences. Encrypted, password-protected exports cover general rules, theme and permanent lists, excluding call history, temporary permissions, SIM overrides and the app lock. The app cannot recover lost passwords.
@@ -351,13 +361,13 @@ Without `READ_CONTACTS`, Android may withhold calls from saved contacts before t
 ## Build requirements
 
 - Android Studio / Android SDK with **API 35**.
-- **JDK 17**.
+- **JDK 21** (tests for Android 16, bytecode target 17).
 - Android NDK (CI currently installs **27.2.12479018**).
 - Rust stable with targets `aarch64-linux-android`, `armv7-linux-androideabi`, and `x86_64-linux-android`.
 - `cargo-ndk` (`cargo install cargo-ndk`).
 - Gradle **8.9** for the current CI workflow.
 
-The Android app uses `minSdk 29`, `targetSdk 35`, `versionName 0.4.0`, and `versionCode 5`.
+The Android app uses `minSdk 29`, `targetSdk 35`, `versionName 0.5.0`, and `versionCode 6`.
 
 The Gradle `preBuild` task invokes `scripts/build-rust.sh`, which builds the Rust library for **arm64-v8a**, **armeabi-v7a**, and **x86_64** and places the JNI libraries under `app/src/main/jniLibs`.
 

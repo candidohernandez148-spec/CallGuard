@@ -29,17 +29,51 @@ internal object CipherBox {
 
 /** One authenticated SQLite snapshot per bounded collection. Never write plaintext to SQLite. */
 internal class Vault private constructor(private val app: Context) :
-    SQLiteOpenHelper(app, "guard.db", null, 1) {
+    SQLiteOpenHelper(app, "guard.db", null, 2, android.database.DatabaseErrorHandler {
+        // Preserve a damaged database for recovery rather than deleting user data.
+        app.getSharedPreferences("callguard_policy",0).edit().putBoolean("storage_error",true).apply()
+    }) {
     private val secret by lazy { keyProvider() }
     private var migrating = true
     private val cache = HashMap<String, Set<String>>()
-    override fun onCreate(db: SQLiteDatabase) =
+    private val legacy = HashMap<String, List<String>>()
+    @Synchronized fun legacyNumbers(name: String): List<String> = legacy.getOrPut(name) {
+        get(name).filterNot { it.startsWith('+') && it.drop(1).all(Char::isDigit) && !it.startsWith("+521") }
+    }
+    override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE collections (name TEXT PRIMARY KEY, payload BLOB NOT NULL)")
-    override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) = Unit
+        onUpgrade(db,1,2)
+    }
+    override fun onUpgrade(db: SQLiteDatabase, from: Int, to: Int) {
+        if (from < 2) {
+            db.execSQL("CREATE TABLE mirror (name TEXT PRIMARY KEY, payload BLOB NOT NULL)")
+            db.execSQL("INSERT INTO mirror SELECT name,payload FROM collections")
+        }
+    }
 
-    private fun read(name: String) = readableDatabase.rawQuery(
-        "SELECT payload FROM collections WHERE name=?", arrayOf(name)
+    private fun read(name: String, table: String = "collections") = readableDatabase.rawQuery(
+        "SELECT payload FROM $table WHERE name=?", arrayOf(name)
     ).use { if (it.moveToFirst()) it.getBlob(0) else null }
+
+    @Synchronized fun verify() {
+        legacy.clear()
+        check(readableDatabase.isDatabaseIntegrityOk)
+        val names = readableDatabase.rawQuery("SELECT name FROM collections UNION SELECT name FROM mirror",null).use {
+            buildList { while (it.moveToNext()) add(it.getString(0)) }
+        }
+        for (name in names) {
+            val main = read(name)
+            val other = read(name,"mirror")
+            val values = main?.let { runCatching { unpack(name,it) }.getOrNull() }
+            val good = values ?: unpack(name,checkNotNull(other))
+            if (values == null || other == null || !other.contentEquals(main)) {
+                put(name to good)
+                app.getSharedPreferences("callguard_policy",0).edit().putBoolean("storage_recovered",true).apply()
+            }
+            cache[name] = good
+        }
+        app.getSharedPreferences("callguard_policy",0).edit().remove("storage_error").apply()
+    }
 
     private fun unpack(name: String, bytes: ByteArray): Set<String> {
         val items = JSONArray(String(CipherBox.open(secret, name, bytes), Charsets.UTF_8))
@@ -50,17 +84,26 @@ internal class Vault private constructor(private val app: Context) :
         read(name)?.let { unpack(name, it) } ?: emptySet()
     }
 
-    @Synchronized fun put(vararg pairs: Pair<String, Set<String>>) {
+    fun put(vararg pairs: Pair<String, Set<String>>) = commitSets(pairs.toList()) {}
+
+    @Synchronized fun commitSets(pairs: List<Pair<String, Set<String>>>, beforeCommit: () -> Unit) {
         val data = pairs.associate { it.first to it.second.toSet() }
         val db = writableDatabase
         db.beginTransaction()
         try {
             for ((name, items) in data) {
                 val bytes = CipherBox.seal(secret, name, JSONArray(items.toList()).toString().toByteArray())
+                require(bytes.size < 1900000)
                 db.execSQL("INSERT OR REPLACE INTO collections VALUES(?,?)", arrayOf(name, bytes))
+                db.execSQL("INSERT OR REPLACE INTO mirror VALUES(?,?)", arrayOf(name, bytes))
             }
+            beforeCommit()
             db.setTransactionSuccessful()
+        } catch (error: Exception) {
+            app.getSharedPreferences("callguard_policy",0).edit().putBoolean("storage_error",true).apply()
+            throw error
         } finally { db.endTransaction() }
+        data.keys.forEach { legacy.remove(it) }
         cache.putAll(data)
         if (migrating) return
         val edit = app.getSharedPreferences("callguard_policy", 0).edit()
@@ -97,10 +140,18 @@ internal class Vault private constructor(private val app: Context) :
         private var instance: Vault? = null
         @Synchronized fun of(context: Context): Vault {
             val app = context.applicationContext
-            return instance?.takeIf { it.app === app } ?: Vault(app).also {
-                it.migrate()
-                it.migrating = false
-                instance = it
+            instance?.takeIf { it.app === app }?.let { return it }
+            val next = Vault(app)
+            try {
+                next.verify()
+                next.migrate()
+                Backup.recover(app,next)
+                next.migrating = false
+                instance = next
+                return next
+            } catch (failure: Exception) {
+                next.close()
+                throw failure
             }
         }
     }

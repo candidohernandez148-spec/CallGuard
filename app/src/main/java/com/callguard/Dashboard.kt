@@ -45,7 +45,10 @@ internal fun Dashboard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Icon(Icons.Rounded.Security, null, tint = accent)
+            androidx.compose.animation.Crossfade(targetState = active, label = "Protección") { on ->
+                Icon(Icons.Rounded.Security, null, tint = if (on) Color(0xFF71E5B1) else accent,
+                    modifier = Modifier.size(if (on) 30.dp else 24.dp))
+            }
             Text("Protección", Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.titleMedium)
             Switch(modifier = Modifier.scale(1.14f).padding(horizontal = 4.dp), checked = enabled, onCheckedChange = null, enabled = ready)
         }

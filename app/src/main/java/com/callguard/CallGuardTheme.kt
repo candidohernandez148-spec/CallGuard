@@ -13,7 +13,7 @@ internal enum class AppTheme(val label: String) {
 }
 
 @Composable
-internal fun CallGuardTheme(theme: AppTheme, content: @Composable () -> Unit) {
+internal fun CallGuardTheme(theme: AppTheme, accent: Int = 0, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val light = theme == AppTheme.LIGHT || (theme == AppTheme.SYSTEM && !isSystemInDarkTheme())
     val colors = when {
@@ -32,5 +32,10 @@ internal fun CallGuardTheme(theme: AppTheme, content: @Composable () -> Unit) {
             }
         }
     }
-    MaterialTheme(colorScheme = colors, content = content)
+    val palette = if (light) listOf(colors.primary, Color(0xFF006B53), Color(0xFF7343AB), Color(0xFF944500))
+        else listOf(colors.primary, Color(0xFF70E5BA), Color(0xFFD3ADFF), Color(0xFFFFB477))
+    val selected = palette.getOrElse(accent) { colors.primary }
+    MaterialTheme(colorScheme = if (accent == 0) colors else colors.copy(primary = selected,
+        onPrimary = if (light) Color.White else Color.Black, secondaryContainer = selected.copy(alpha = 0.22f),
+        onSecondaryContainer = selected), content = content)
 }

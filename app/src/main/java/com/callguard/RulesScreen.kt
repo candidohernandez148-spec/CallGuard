@@ -218,7 +218,7 @@ internal fun RulesScreen() {
             )
         }
         ExtraControls()
-        PolicyGroup(title = "Horario", modifier = Modifier.fillMaxWidth()) {
+        Fold("Horario") {
             PolicySwitchRow(
                 icon = Icons.Rounded.Schedule,
                 accent = AccentBlue,
