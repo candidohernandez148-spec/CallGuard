@@ -292,15 +292,11 @@ The allowlist is managed in the app and stored locally. Only valid phone numbers
 - Temporary pause choices are **30, 60, or 120 minutes**.
 - When protection is disabled, paused, or outside its active schedule, screened calls are allowed.
 
-### Local spam reputation
+### Manual blocking
 
-- Users can add a valid phone number to an on-device spam list and classify it as possible fraud, identity impersonation, sales and advertising, automated calls, debt collection, surveys, silent or abandoned calls, harassment or threats, or another unwanted call. Reports can be entered manually or created from an incoming call in the local activity history.
-- Each report stores its canonical E.164 number, category, report timestamp, and origin (manual or history). The versioned v2 record format migrates valid v1 entries on first access and ignores malformed records.
-- The canonical-number index is stored alongside the records and queried with exact E.164 membership during call screening. Formatting variants normalize to the same number; suffix-only matches are never used.
-- The Reglas screen can search the list, filter by category, change a report's category, and remove an entry. The report date and origin are displayed when available.
-- During active protection, a number on this list is rejected (or silenced when that option is enabled). A saved contact (when **Contactos** mode is active) or an explicit allowlist entry remains trusted; recent-callback and repeat-caller exceptions do not override a spam report.
-- The list is user-maintained, stored in private app preferences, and is never uploaded or synchronized. CallGuard does not ship with an invented or unverified spam-number database, and it does not claim automatic community-wide spam identification.
-- Unknown numbers are not automatically labeled as spam. The repository currently does not contain a verified third-party/community reputation feed or automatic scoring based on other users' reports.
+A number added to **Lista negra** in Reglas or Actividad overrides contacts, favorites and exceptions during active protection. CallGuard checks the manual blocklist before querying contacts. The separate category storage code is not connected to screening or the interface. There is no automatic spam classification.
+
+A worker evaluates incoming calls. If the decision is still pending after 3.5 seconds, the service attempts to allow the call and cancel the lookup. Provider failures also allow undecided calls.
 
 ### Exceptions and advanced rules
 
@@ -312,6 +308,7 @@ The allowlist is managed in the app and stored locally. Only valid phone numbers
 
 ## Activity and local history
 
+- **Ver más** shows another 20 events. **Borrar historial** clears both local histories and recent exception records after confirmation. It preserves manual lists and the system call log.
 - **Actividad** stores up to 200 incoming and outgoing screening events, sorted newest first.
 - Entries show the available contact display name, phone number, direction, event label, and timestamp. If Android supplies no caller number, the entry uses **Número privado**.
 - The event labels describe detection or the screening action. They do not imply that an incoming or outgoing call was answered, connected, missed, or completed.

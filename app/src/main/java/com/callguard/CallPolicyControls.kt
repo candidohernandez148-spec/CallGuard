@@ -87,6 +87,7 @@ internal fun CallPolicyControls(section: CallGuardSection) {
     var allowRecent by remember { mutableStateOf(policy.recentCallbacksAllowed()) }
     var blockForeign by remember { mutableStateOf(policy.blockForeignEnabled()) }
     var silenceBlocked by remember { mutableStateOf(policy.silenceBlockedEnabled()) }
+    var canNotify by remember { mutableStateOf(BlockedCallNotifier.canNotify(context)) }
     var notifyBlocked by remember { mutableStateOf(policy.notificationsEnabled()) }
     val permissionPrefs = remember {
         context.getSharedPreferences("callguard_permission_prompts", android.content.Context.MODE_PRIVATE)
@@ -109,11 +110,13 @@ internal fun CallPolicyControls(section: CallGuardSection) {
         val preferences = context.getSharedPreferences("callguard_policy", android.content.Context.MODE_PRIVATE)
         val refreshHistory = { historyEntries = policy.callHistory() }
         val preferencesListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == "call_history" || key == "blocked_history") refreshHistory()
+            if (key == "call_history") refreshHistory()
+            if (key == "paused_until") pausedUntil = policy.pausedUntil()
         }
         val owner = context as? LifecycleOwner
         val lifecycleObserver = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
+                canNotify = BlockedCallNotifier.canNotify(context)
                 refreshHistory()
                 pausedUntil = policy.pausedUntil()
             }
@@ -142,6 +145,7 @@ internal fun CallPolicyControls(section: CallGuardSection) {
     ) { granted ->
         notificationPromptAttempted = true
         permissionPrefs.edit().putBoolean("notification_prompt_attempted", true).apply()
+        canNotify = BlockedCallNotifier.canNotify(context)
         notifyBlocked = granted
         policy.setNotificationsEnabled(granted)
     }
@@ -369,10 +373,9 @@ PolicyGroup(title = "Protección avanzada", modifier = Modifier.fillMaxWidth()) 
                 icon = Icons.Rounded.NotificationsNone,
                 accent = AccentPink,
                 title = "Avisos de bloqueo",
-                subtitle = if (Build.VERSION.SDK_INT < 33 ||
-                    context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == android.content.pm.PackageManager.PERMISSION_GRANTED
-                ) "Notificación local" else if (notificationPromptAttempted) "Permiso pendiente · abrir Ajustes" else "Notificación local",
-                checked = notifyBlocked,
+                subtitle = if (!canNotify && (notificationPromptAttempted || notifyBlocked))
+                    "Avisos desactivados · abrir Ajustes" else "Notificación local",
+                checked = notifyBlocked && canNotify,
                 onCheckedChange = { value ->
                     if (!value) {
                         notifyBlocked = false
@@ -391,6 +394,10 @@ PolicyGroup(title = "Protección avanzada", modifier = Modifier.fillMaxWidth()) 
                                 }
                             )
                         }
+                    } else if (!canNotify) {
+                        context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                            putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+                        })
                     } else {
                         notifyBlocked = true
                         policy.setNotificationsEnabled(true)
@@ -449,7 +456,26 @@ PolicyGroup(title = "Historial de llamadas", modifier = Modifier.fillMaxWidth())
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
-                historyEntries.take(20).forEach { entry ->
+                var visible by remember { mutableIntStateOf(20) }
+                var confirmClear by remember { mutableStateOf(false) }
+                OutlinedButton(onClick = { confirmClear = true }) { Text("Borrar historial") }
+                if (confirmClear) {
+                    androidx.compose.material3.AlertDialog(
+                        onDismissRequest = { confirmClear = false },
+                        title = { Text("¿Borrar el historial local?") },
+                        text = { Text("Se eliminarán los eventos y las llamadas recientes usadas para excepciones. Tus listas y el historial del teléfono se conservarán.") },
+                        confirmButton = {
+                            Button(onClick = {
+                                confirmClear = false
+                                policy.clearHistory()
+                                BlockedCallNotifier.clear(context)
+                            }) { Text("Borrar") }
+                        },
+                        dismissButton = { OutlinedButton(onClick = { confirmClear = false }) { Text("Cancelar") } }
+                    )
+                }
+                val region = CountryCode.ownRegion(context)
+                historyEntries.take(visible).forEach { entry ->
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                     Column(
                         modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
@@ -490,12 +516,13 @@ PolicyGroup(title = "Historial de llamadas", modifier = Modifier.fillMaxWidth())
                         }
                         if (
                             entry.phoneNumber != "Número privado" &&
-                            PhoneNumbers.isValidPhoneNumber(entry.phoneNumber, CountryCode.ownRegion(context))
+                            PhoneNumbers.isValidPhoneNumber(entry.phoneNumber, region)
                         ) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (blockedNumbers.none {
-                                        PhoneNumbers.matches(it, entry.phoneNumber, CountryCode.ownRegion(context))
-                                    }) {
+                                val blocked = blockedNumbers.any { PhoneNumbers.matches(it, entry.phoneNumber, region) }
+                                if (blocked) {
+                                    Text("En lista negra", style = MaterialTheme.typography.labelMedium)
+                                } else {
                                     OutlinedButton(
                                         onClick = {
                                             if (allowlist.addBlockedNumber(entry.phoneNumber)) {
@@ -505,8 +532,8 @@ PolicyGroup(title = "Historial de llamadas", modifier = Modifier.fillMaxWidth())
                                         modifier = Modifier.weight(1f)
                                     ) { Text("Bloquear") }
                                 }
-                                if (savedNumbers.none {
-                                        PhoneNumbers.matches(it, entry.phoneNumber, CountryCode.ownRegion(context))
+                                if (!blocked && CallDecision.exceptionsEnabled(CallPolicy.AllowMode.values()[mode], strictContacts) && savedNumbers.none {
+                                        PhoneNumbers.matches(it, entry.phoneNumber, region)
                                     }) {
                                     OutlinedButton(
                                         onClick = {
@@ -521,6 +548,9 @@ PolicyGroup(title = "Historial de llamadas", modifier = Modifier.fillMaxWidth())
                         }
 
                     }
+                }
+                if (visible < historyEntries.size) {
+                    OutlinedButton(onClick = { visible += 20 }) { Text("Ver más") }
                 }
             }
         }

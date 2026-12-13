@@ -4,14 +4,16 @@ use jni::JNIEnv;
 
 fn phone_digits(value: &str) -> Option<String> {
     let mut digits = String::new();
-    for character in value.chars() {
+    for (index, character) in value.trim().chars().enumerate() {
         if character.is_ascii_digit() {
             digits.push(character);
-        } else if !matches!(character, '+' | ' ' | '-' | '(' | ')' | '.') {
+        } else if character == '+' && index == 0 {
+            continue;
+        } else if !matches!(character, ' ' | '-' | '(' | ')' | '.') {
             return None;
         }
     }
-    if digits.len() < 7 {
+    if !(7..=15).contains(&digits.len()) {
         return None;
     }
     Some(digits)
@@ -99,6 +101,13 @@ mod tests {
         let allowlist = vec!["private 1234567".to_string()];
         assert!(!is_allowed(Some("unknown-1234567"), &allowlist));
         assert!(!is_allowed(Some("1234567;123"), &allowlist));
+    }
+
+    #[test]
+    fn rejects_misplaced_plus_and_excess_digits() {
+        assert_eq!(phone_digits("++529981234567"), None);
+        assert_eq!(phone_digits("52+9981234567"), None);
+        assert_eq!(phone_digits("1234567890123456"), None);
     }
 
     #[test]
