@@ -6,18 +6,34 @@ export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/c
 mkdir -p measurements
 image='system-images;android-34;google_apis;x86_64'
 sdkmanager --install "emulator" "platform-tools" "$image" >/dev/null
+export ANDROID_AVD_HOME="$HOME/.android/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 echo no | avdmanager create avd --force --name guard --package "$image" --device pixel_6
+if [[ ! -f "$ANDROID_AVD_HOME/guard.ini" ]]; then
+  config=$(find "$HOME" -name guard.ini -print -quit)
+  test -n "$config"
+  export ANDROID_AVD_HOME="$(dirname "$config")"
+fi
+emulator -list-avds
 sudo chgrp "$(id -gn)" /dev/kvm
 sudo chmod g+rw /dev/kvm
 export ANDROID_SERIAL=emulator-5554
 adb start-server
-emulator -avd guard -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader_indirect >measurements/emulator.log 2>&1 &
+emulator -avd guard -port 5554 -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader >measurements/emulator.log 2>&1 &
 pid=$!
-trap 'adb logcat -b crash -d > measurements/crash.log || true; kill "$pid" || true' EXIT
+finish() {
+  tail -25 measurements/emulator.log
+  timeout 8 adb logcat -b crash -d > measurements/crash.log || true
+  tail -40 measurements/crash.log
+  kill "$pid" || true
+}
+trap finish EXIT
 wait_boot() {
+  sleep 4
+  kill -0 "$pid"
   timeout 180 adb wait-for-device
   for i in {1..90}; do
-    if [[ "$(adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then
+    if [[ "$(timeout 8 adb shell getprop sys.boot_completed | tr -d '\r')" == 1 ]]; then
       sleep 5
       adb shell input keyevent 82
       return
