@@ -320,6 +320,9 @@ A worker evaluates incoming calls. If the decision is still pending after 3.5 se
 
 The manifest declares only:
 
+- `USE_BIOMETRIC` enables the optional local app lock with device credential fallback.
+- `RECEIVE_BOOT_COMPLETED` lets Android persist the optional daily cleanup job across reboots.
+
 - `READ_CONTACTS`: optional. Requested only when the active policy needs contact matching or contact exceptions; also used for the contact count and resolving a caller's saved display name.
 - `POST_NOTIFICATIONS`: optional. Used for local filtered-call notifications on Android versions that require it.
 
@@ -338,7 +341,7 @@ Without `READ_CONTACTS`, Android may withhold calls from saved contacts before t
 - `cargo-ndk` (`cargo install cargo-ndk`).
 - Gradle **8.9** for the current CI workflow.
 
-The Android app uses `minSdk 29`, `targetSdk 35`, `versionName 0.2.1`, and `versionCode 3`.
+The Android app uses `minSdk 29`, `targetSdk 35`, `versionName 0.3.0`, and `versionCode 4`.
 
 The Gradle `preBuild` task invokes `scripts/build-rust.sh`, which builds the Rust library for **arm64-v8a**, **armeabi-v7a**, and **x86_64** and places the JNI libraries under `app/src/main/jniLibs`.
 

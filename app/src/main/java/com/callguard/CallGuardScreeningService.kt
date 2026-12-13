@@ -92,6 +92,7 @@ class CallGuardScreeningService : CallScreeningService() {
         }
         if (details.callDirection != Call.Details.DIRECTION_INCOMING) return
 
+        var caller: ContactsRepository.Caller? = null
         var allow = true
         var reason = "protection inactive"
         var silence = false
@@ -107,7 +108,7 @@ class CallGuardScreeningService : CallScreeningService() {
                 val filteringNow = true
                 val exceptions = CallDecision.exceptionsEnabled(mode, policy.strictContacts())
                 val localLists = CallGuardPreferences(this)
-                val ownRegion = CountryCode.ownRegion(this)
+                val ownRegion = CountryCode.ownRegion(this, details.accountHandle)
                 val onBlocklist = mode != CallPolicy.AllowMode.NOBODY && number != null &&
                     localLists.isBlockedNumber(number, numberMatcher, ownRegion)
                 val onAllowlist = !onBlocklist && exceptions && number != null &&
@@ -123,7 +124,7 @@ class CallGuardScreeningService : CallScreeningService() {
                 // Query only this caller, never scan the address book on the screening path.
                 // Provider errors reach the outer fail-open handler.
                 val match = if (number != null && (needsContactMembership || canCheckFavorites)) {
-                    ContactsRepository.lookupMatch(this, number, signal)
+                    ContactsRepository.lookupMatch(this, number, signal).also { caller = it }.match
                 } else ContactMatch.NONE
                 if (guard.isAnswered()) return
                 val inContacts = match != ContactMatch.NONE
@@ -221,12 +222,13 @@ class CallGuardScreeningService : CallScreeningService() {
         // are optional post-response work and cannot delay the incoming call.
         runCatching {
             if (numberReadFailed) return@runCatching
-            val displayName = if (
-                number != null &&
+            val timestamp = details.creationTimeMillis.takeIf { it > 0L } ?: System.currentTimeMillis()
+            val displayName = if (caller != null) caller?.name else if (
+                number != null && !signal.isCanceled &&
                 checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
             ) ContactsRepository.lookupDisplayName(this, number) else null
             policy.recordCall(
-                timestamp = details.creationTimeMillis.takeIf { it > 0L } ?: System.currentTimeMillis(),
+                timestamp = timestamp,
                 number = number,
                 displayName = displayName,
                 direction = CallHistoryDirection.INCOMING,
@@ -237,7 +239,7 @@ class CallGuardScreeningService : CallScreeningService() {
                 }
             )
             if (!allow) {
-                policy.addBlocked(number, silenced = silence, displayName = displayName)
+                policy.addBlocked(number, silenced = silence, displayName = displayName, timestamp = timestamp)
                 if (!silence) BlockedCallNotifier.show(this, policy)
             }
         }.onFailure { Log.w(TAG, "Unable to record incoming call", it) }

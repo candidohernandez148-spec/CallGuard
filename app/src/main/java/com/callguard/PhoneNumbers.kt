@@ -8,7 +8,7 @@ internal object PhoneNumbers {
     private val util: PhoneNumberUtil by lazy { PhoneNumberUtil.getInstance() }
 
     fun isValidPhoneNumber(number: String, region: String? = null): Boolean {
-        val raw = number.trim()
+        val raw = normalizeMexico(number)
         if (!isPhoneText(raw)) return false
         val defaultRegion = normalizedRegion(region)
         return runCatching {
@@ -22,7 +22,7 @@ internal object PhoneNumbers {
      * number. Stored numbers use this form so they keep their meaning if the SIM region changes.
      */
     fun toE164(number: String, region: String? = null): String? {
-        val raw = number.trim()
+        val raw = normalizeMexico(number)
         if (!isPhoneText(raw)) return null
         return runCatching {
             val parsed = util.parse(raw, normalizedRegion(region))
@@ -41,8 +41,8 @@ internal object PhoneNumbers {
     }.getOrDefault(stored)
 
     fun matches(first: String, second: String, region: String? = null): Boolean {
-        val a = first.trim()
-        val b = second.trim()
+        val a = normalizeMexico(first)
+        val b = normalizeMexico(second)
         if (!isPhoneText(a) || !isPhoneText(b)) return false
         val defaultRegion = normalizedRegion(region)
         return try {
@@ -64,6 +64,14 @@ internal object PhoneNumbers {
             defaultRegion == "ZZ" && !a.startsWith('+') && !b.startsWith('+') &&
                 leftDigits.length in 7..15 && leftDigits == b.filter(Char::isDigit)
         }
+    }
+
+    // Legacy Mexican mobile IDs carried an extra 1 after +52. Leave ten-digit NSNs intact.
+    private fun normalizeMexico(input: String): String {
+        val raw = input.trim()
+        if (!raw.startsWith("+") || !isPhoneText(raw)) return raw
+        val digits = raw.filter(Char::isDigit)
+        return if (digits.length == 13 && digits.startsWith("521")) "+52" + digits.drop(3) else raw
     }
 
     private fun isPhoneText(value: String): Boolean =

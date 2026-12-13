@@ -6,13 +6,25 @@ import android.provider.ContactsContract
 import android.util.Log
 
 internal object ContactsRepository {
-    fun lookupMatch(context: Context, number: String, signal: android.os.CancellationSignal): ContactMatch {
-        val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(number))
+    data class Caller(val match: ContactMatch, val name: String?)
+
+    fun lookupMatch(context: Context, number: String, signal: android.os.CancellationSignal): Caller {
+        val lookup = if (number.startsWith("+521")) PhoneNumbers.toE164(number, "MX") ?: number else number
+        val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(lookup))
         val cursor = context.contentResolver.query(
-            uri, arrayOf(ContactsContract.PhoneLookup.STARRED), null, null, null, signal
+            uri, arrayOf(ContactsContract.PhoneLookup.STARRED, ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null, signal
         ) ?: throw IllegalStateException("Contacts provider returned no lookup cursor")
         return cursor.use {
-            ContactMatch.read { if (it.moveToNext()) it.getInt(0) == 1 else null }
+            var name: String? = null
+            val match = ContactMatch.read {
+                if (!it.moveToNext()) null else {
+                    val starred = it.getInt(0) == 1
+                    if (name == null || starred) name = it.getString(1) ?: name
+                    starred
+                }
+            }
+            Caller(match, name)
+
         }
     }
 

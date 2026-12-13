@@ -1,0 +1,54 @@
+package com.callguard
+
+import android.app.Application
+import androidx.compose.runtime.*
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+internal class CallGuardViewModel(app: Application) : AndroidViewModel(app) {
+    private val prefs = app.getSharedPreferences("callguard_policy", 0)
+    var theme by mutableStateOf(AppTheme.entries.firstOrNull { it.name == prefs.getString("theme", "") } ?: AppTheme.AMOLED)
+        private set
+    var lock by mutableStateOf(prefs.getBoolean("app_lock", false))
+        private set
+    var days by mutableIntStateOf(prefs.getInt("retention", 0))
+        private set
+    var nativeReady by mutableStateOf<Boolean?>(null)
+        private set
+
+    init {
+        viewModelScope.launch {
+            nativeReady = withContext(Dispatchers.Default) {
+                runCatching { NativeFilter().nativeShouldAllow("+529981234567", arrayOf("+529981234567")) }.getOrDefault(false)
+            }
+        }
+        cleanup()
+    }
+
+    fun select(value: AppTheme) {
+        theme = value
+        prefs.edit().putString("theme", value.name).apply()
+    }
+
+    fun changeLock(value: Boolean) {
+        lock = value
+        prefs.edit().putBoolean("app_lock", value).apply()
+        BlockedCallNotifier.clear(getApplication())
+    }
+
+    fun retain(value: Int) {
+        require(value in listOf(0, 7, 15, 30))
+        days = value
+        prefs.edit().putInt("retention", value).apply()
+        cleanup()
+    }
+
+    fun cleanup() {
+        val app = getApplication<Application>()
+        HistoryCleanup.schedule(app, days > 0)
+        if (days > 0) viewModelScope.launch(Dispatchers.IO) { CallPolicy(app).pruneHistory() }
+    }
+}

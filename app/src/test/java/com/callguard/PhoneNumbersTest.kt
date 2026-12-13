@@ -7,6 +7,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PhoneNumbersTest {
+    @Test fun legacyMexicanMobilePrefix() {
+        assertEquals("+529981234567", PhoneNumbers.toE164("+52 1 998 123 4567","MX"))
+        assertFalse(PhoneNumbers.matches("+52 1 998 123 4567","+52 999 123 4567","MX"))
+    }
     @Test fun mexicanNationalAndInternationalFormsMatch() {
         assertTrue(PhoneNumbers.matches("+52 998 123 4567", "9981234567", "MX"))
     }

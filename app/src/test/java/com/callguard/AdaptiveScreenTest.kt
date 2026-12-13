@@ -37,7 +37,7 @@ class AdaptiveScreenTest {
 
     @Test fun threeColumnsAtStandardSize() {
         render(1f)
-        val columns = listOf("Contactos", "Bloqueos", "Estado").map {
+        val columns = listOf("Contactos", "Bloqueos hoy", "Estado").map {
             compose.onNodeWithText(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         }
         assertTrue(columns.zipWithNext().all { (a,b) -> a.right <= b.left && a.top == b.top })
@@ -46,7 +46,7 @@ class AdaptiveScreenTest {
 
     @Test fun enlargedTextStacksMetrics() {
         render(1.6f)
-        val rows = listOf("Contactos · 1234", "Bloqueos · 12", "Estado · Activa").map {
+        val rows = listOf("Contactos · 1234", "Bloqueos hoy · 12", "Estado · Activa").map {
             compose.onNodeWithText(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         }
         assertTrue(rows.zipWithNext().all { (a,b) -> a.bottom <= b.top })

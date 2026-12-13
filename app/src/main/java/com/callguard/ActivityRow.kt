@@ -16,6 +16,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import java.text.DateFormat
 import java.util.Date
+import androidx.compose.ui.graphics.luminance
 
 internal enum class HistoryFilter(val label: String) {
     ALL("Todas"), BLOCKED("Bloqueadas"), ALLOWED("Permitidas");
@@ -29,7 +30,7 @@ internal enum class HistoryFilter(val label: String) {
 
 @Composable
 internal fun ActivityRow(
-    entry: CallHistoryEntry, valid: Boolean, blocked: Boolean, canAllow: Boolean,
+    entry: CallHistoryEntry, count: Int, onUnblock: () -> Unit, valid: Boolean, blocked: Boolean, canAllow: Boolean,
     onBlock: () -> Unit, onAllow: () -> Unit
 ) {
     val (label, icon, tint) = when (entry.outcome) {
@@ -44,23 +45,24 @@ internal fun ActivityRow(
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
         Column(Modifier.weight(1f)) {
-            Text(name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
+            Text(if (count > 1) "$name · $count llamadas" else name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
             if (entry.displayName != null && entry.phoneNumber != "Número privado") {
                 Text(entry.phoneNumber, style = MaterialTheme.typography.bodySmall)
             }
             val date = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(entry.timestamp))
-            Text("$label · $date", color = tint, style = MaterialTheme.typography.labelMedium)
+            Text("$label · $date", color = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color(0xFF32455E) else tint, style = MaterialTheme.typography.labelMedium)
             if (blocked) Text("En lista negra", style = MaterialTheme.typography.labelSmall)
         }
-        if (valid && !blocked) {
+        if (valid) {
             var open by remember(entry) { mutableStateOf(false) }
             Box {
                 IconButton(onClick = { open = true }) {
                     Icon(Icons.Rounded.MoreVert, "Acciones para $name")
                 }
                 DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                    DropdownMenuItem(text = { Text("Bloquear") }, onClick = { open = false; onBlock() })
-                    if (canAllow) DropdownMenuItem(text = { Text("Añadir a permitidos") },
+                    DropdownMenuItem(text = { Text(if (blocked) "Desbloquear" else "Bloquear") },
+                        onClick = { open = false; if (blocked) onUnblock() else onBlock() })
+                    if (!blocked && canAllow) DropdownMenuItem(text = { Text("Añadir a permitidos") },
                         onClick = { open = false; onAllow() })
                 }
             }
