@@ -104,7 +104,7 @@ private fun CallGuardScreen(openActivityRequests: Int) {
         }.getOrDefault("Versión no disponible")
     }
     val policy = remember { CallPolicy(context) }
-    var selectedSection by remember { mutableStateOf(CallGuardSection.PROTECTION) }
+    var selectedSection by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(CallGuardSection.PROTECTION) }
     LaunchedEffect(openActivityRequests) {
         if (openActivityRequests > 0) selectedSection = CallGuardSection.ACTIVITY
     }
@@ -243,7 +243,7 @@ private fun CallGuardScreen(openActivityRequests: Int) {
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(contentPadding)
-                    .verticalScroll(rememberScrollState())
+                    .verticalScroll(androidx.compose.runtime.key(selectedSection) { rememberScrollState() })
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {

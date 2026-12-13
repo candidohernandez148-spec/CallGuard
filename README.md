@@ -338,7 +338,7 @@ Without `READ_CONTACTS`, Android may withhold calls from saved contacts before t
 - `cargo-ndk` (`cargo install cargo-ndk`).
 - Gradle **8.9** for the current CI workflow.
 
-The Android app uses `minSdk 29`, `targetSdk 35`, `versionName 0.1.0`, and `versionCode 1`.
+The Android app uses `minSdk 29`, `targetSdk 35`, `versionName 0.2.0`, and `versionCode 2`.
 
 The Gradle `preBuild` task invokes `scripts/build-rust.sh`, which builds the Rust library for **arm64-v8a**, **armeabi-v7a**, and **x86_64** and places the JNI libraries under `app/src/main/jniLibs`.
 

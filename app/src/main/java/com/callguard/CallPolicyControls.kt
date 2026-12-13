@@ -475,6 +475,12 @@ PolicyGroup(title = "Historial de llamadas", modifier = Modifier.fillMaxWidth())
                     )
                 }
                 val region = CountryCode.ownRegion(context)
+                val blockedIndex = remember(blockedNumbers, region) {
+                    blockedNumbers.mapNotNull { PhoneNumbers.toE164(it, region) }.toHashSet()
+                }
+                val savedIndex = remember(savedNumbers, region) {
+                    savedNumbers.mapNotNull { PhoneNumbers.toE164(it, region) }.toHashSet()
+                }
                 historyEntries.take(visible).forEach { entry ->
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
                     Column(
@@ -514,12 +520,12 @@ PolicyGroup(title = "Historial de llamadas", modifier = Modifier.fillMaxWidth())
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
-                        if (
-                            entry.phoneNumber != "Número privado" &&
-                            PhoneNumbers.isValidPhoneNumber(entry.phoneNumber, region)
-                        ) {
+                        val canonical = remember(entry.phoneNumber, region) {
+                            PhoneNumbers.toE164(entry.phoneNumber, region)
+                        }
+                        if (canonical != null) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                val blocked = blockedNumbers.any { PhoneNumbers.matches(it, entry.phoneNumber, region) }
+                                val blocked = canonical in blockedIndex
                                 if (blocked) {
                                     Text("En lista negra", style = MaterialTheme.typography.labelMedium)
                                 } else {
@@ -532,9 +538,9 @@ PolicyGroup(title = "Historial de llamadas", modifier = Modifier.fillMaxWidth())
                                         modifier = Modifier.weight(1f)
                                     ) { Text("Bloquear") }
                                 }
-                                if (!blocked && CallDecision.exceptionsEnabled(CallPolicy.AllowMode.values()[mode], strictContacts) && savedNumbers.none {
-                                        PhoneNumbers.matches(it, entry.phoneNumber, region)
-                                    }) {
+                                if (!blocked && canonical !in savedIndex &&
+                                    CallDecision.exceptionsEnabled(CallPolicy.AllowMode.values()[mode], strictContacts)
+                                ) {
                                     OutlinedButton(
                                         onClick = {
                                             if (allowlist.addAllowedNumber(entry.phoneNumber)) {
