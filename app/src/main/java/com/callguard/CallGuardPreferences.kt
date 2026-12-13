@@ -69,12 +69,11 @@ internal class CallGuardPreferences(context: Context) {
         val normalized = PhoneNumbers.toE164(number, region)
         if (normalized != null && normalized in entries) return true
         // Only legacy, non-canonical entries need a scan. Never sort during screening.
-        val legacy = entries.filterNot { it.startsWith('+') && it.drop(1).all(Char::isDigit) && !it.startsWith("+521") }
+        val legacy = vault.legacyNumbers(key)
         return legacy.isNotEmpty() && matcher.matches(number, legacy, region)
     }
 
     private companion object {
-        const val PREFERENCES_NAME = "callguard_private"
         const val KEY_ALLOWED_NUMBERS = "allowed_numbers"
         const val KEY_BLOCKED_NUMBERS = "blocked_numbers"
     }

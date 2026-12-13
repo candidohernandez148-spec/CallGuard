@@ -293,7 +293,7 @@ private fun CallGuardScreen(openActivityRequests: Int, vm: CallGuardViewModel, a
         onPauseOrDispose { clock.removeCallbacks(tick) }
     }
 
-    LaunchedEffect(pauseExpiry) {
+    LaunchedEffect(pauseExpiry, policy) {
         val remaining = pauseExpiry - System.currentTimeMillis()
         if (remaining > 0L) delay(remaining)
         protectionStatus = protectionStatusText(policy, roleGranted, contactsPermissionGranted)

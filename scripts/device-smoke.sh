@@ -5,7 +5,11 @@ test "${GITHUB_ACTIONS:-}" = true
 export PATH="$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$ANDROID_HOME/cmdline-tools/latest/bin:$PATH"
 mkdir -p measurements
 image='system-images;android-34;google_apis;x86_64'
-sdkmanager --install "emulator" "platform-tools" "$image" >/dev/null
+for try in 1 2 3; do
+  if sdkmanager --install "emulator" "platform-tools" "$image" >/dev/null; then break; fi
+  if [[ $try == 3 ]]; then exit 1; fi
+  sleep 6
+done
 export ANDROID_AVD_HOME="$HOME/.android/avd"
 mkdir -p "$ANDROID_AVD_HOME"
 echo no | avdmanager create avd --force --name guard --package "$image" --device pixel_6
@@ -45,8 +49,18 @@ wait_boot() {
 wait_boot
 adb shell wm size 1080x2340
 adb shell wm density 480
-adb install apk/*.apk
-for phase in first reboot; do
+phases=(first reboot)
+if [[ -f previous/app-release.apk ]]; then
+  adb install previous/app-release.apk
+  adb shell am start -W -n com.callguard/.MainActivity
+  sleep 5
+  python3 scripts/avd-ui.py first
+  adb install -r apk/*.apk
+  phases=(upgrade reboot)
+else
+  adb install apk/*.apk
+fi
+for phase in "${phases[@]}"; do
   if [[ $phase == reboot ]]; then
     adb reboot
     sleep 8
@@ -61,3 +75,14 @@ for phase in first reboot; do
   adb shell dumpsys gfxinfo com.callguard > "measurements/$phase-frames.txt"
   adb shell dumpsys batterystats com.callguard > "measurements/$phase-battery.txt"
 done
+
+python3 scripts/avd-calls.py
+adb shell am force-stop com.callguard
+adb shell am start -W -n com.callguard/.MainActivity
+sleep 4
+python3 scripts/avd-ui.py final
+adb shell input keyevent 3
+sleep 15
+adb shell dumpsys meminfo com.callguard > measurements/idle-memory.txt
+adb logcat -b crash -d > measurements/crash.log
+if grep -q 'Process: com.callguard' measurements/crash.log; then exit 1; fi

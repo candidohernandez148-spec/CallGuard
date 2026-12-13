@@ -36,6 +36,10 @@ internal class Vault private constructor(private val app: Context) :
     private val secret by lazy { keyProvider() }
     private var migrating = true
     private val cache = HashMap<String, Set<String>>()
+    private val legacy = HashMap<String, List<String>>()
+    @Synchronized fun legacyNumbers(name: String): List<String> = legacy.getOrPut(name) {
+        get(name).filterNot { it.startsWith('+') && it.drop(1).all(Char::isDigit) && !it.startsWith("+521") }
+    }
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE collections (name TEXT PRIMARY KEY, payload BLOB NOT NULL)")
         onUpgrade(db,1,2)
@@ -52,6 +56,7 @@ internal class Vault private constructor(private val app: Context) :
     ).use { if (it.moveToFirst()) it.getBlob(0) else null }
 
     @Synchronized fun verify() {
+        legacy.clear()
         check(readableDatabase.isDatabaseIntegrityOk)
         val names = readableDatabase.rawQuery("SELECT name FROM collections UNION SELECT name FROM mirror",null).use {
             buildList { while (it.moveToNext()) add(it.getString(0)) }
@@ -98,6 +103,7 @@ internal class Vault private constructor(private val app: Context) :
             app.getSharedPreferences("callguard_policy",0).edit().putBoolean("storage_error",true).apply()
             throw error
         } finally { db.endTransaction() }
+        data.keys.forEach { legacy.remove(it) }
         cache.putAll(data)
         if (migrating) return
         val edit = app.getSharedPreferences("callguard_policy", 0).edit()
@@ -134,12 +140,18 @@ internal class Vault private constructor(private val app: Context) :
         private var instance: Vault? = null
         @Synchronized fun of(context: Context): Vault {
             val app = context.applicationContext
-            return instance?.takeIf { it.app === app } ?: Vault(app).also {
-                it.verify()
-                it.migrate()
-                Backup.recover(app,it)
-                it.migrating = false
-                instance = it
+            instance?.takeIf { it.app === app }?.let { return it }
+            val next = Vault(app)
+            try {
+                next.verify()
+                next.migrate()
+                Backup.recover(app,next)
+                next.migrating = false
+                instance = next
+                return next
+            } catch (failure: Exception) {
+                next.close()
+                throw failure
             }
         }
     }

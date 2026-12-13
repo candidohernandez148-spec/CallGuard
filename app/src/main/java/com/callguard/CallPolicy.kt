@@ -194,10 +194,10 @@ internal class CallPolicy(context: Context, private val account: android.telecom
         if (days !in listOf(7,15,30)) return@synchronized
         val updates = mutableListOf<Pair<String, Set<String>>>()
         var changed = false
-        for (key in listOf(KEY_CALL_HISTORY, KEY_BLOCKED_HISTORY, KEY_RECENT_BLOCKED, KEY_OUTGOING)) {
+        for (key in listOf(KEY_CALL_HISTORY, KEY_BLOCKED_HISTORY, KEY_RECENT_BLOCKED, KEY_OUTGOING, "bursts")) {
             val entries = vault.get(key)
             val cutoff = now - when (key) {
-                KEY_RECENT_BLOCKED -> REPEAT_WINDOW_MS
+                KEY_RECENT_BLOCKED, "bursts" -> REPEAT_WINDOW_MS
                 KEY_OUTGOING -> CALLBACK_WINDOW_MS
                 else -> days * 86_400_000L
             }

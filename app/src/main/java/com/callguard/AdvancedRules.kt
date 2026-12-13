@@ -37,7 +37,10 @@ internal class AdvancedRules(context: Context) {
             CallDecision.isTimestampWithinWindow(time, now, 180000L)
         }
         val repeated = events.any { it.substringBefore('|') == number }
-        if (!preview && !repeated) replace("bursts", (events.sortedBy { it.substringAfterLast('|') }.takeLast(99) + "$number|$now").toSet())
+        if (!preview && (!repeated || rotating)) {
+            val remaining = events.filterNot { it.substringBefore('|') == number }
+            replace("bursts", (remaining.sortedBy { it.substringAfterLast('|') }.takeLast(99) + "$number|$now").toSet())
+        }
         val others = events.filter {
             CallDecision.isTimestampWithinWindow(it.substringAfterLast('|').toLong(), now, 90000L)
         }.map { it.substringBefore('|') }.toSet() - number
