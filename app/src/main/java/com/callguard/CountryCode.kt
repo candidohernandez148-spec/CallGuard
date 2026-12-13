@@ -9,8 +9,9 @@ import java.util.Locale
 internal object CountryCode {
     private val phoneUtil: PhoneNumberUtil by lazy { PhoneNumberUtil.getInstance() }
 
-    fun ownRegion(context: Context): String? = runCatching {
-        val telephony = context.getSystemService(TelephonyManager::class.java)
+    fun ownRegion(context: Context, account: android.telecom.PhoneAccountHandle? = null): String? = runCatching {
+        val base = context.getSystemService(TelephonyManager::class.java)
+        val telephony = account?.let { runCatching { base?.createForPhoneAccountHandle(it) }.getOrNull() } ?: base
         val simRegion = runCatching { telephony?.simCountryIso }.getOrNull()
         val networkRegion = runCatching { telephony?.networkCountryIso }.getOrNull()
         listOf(simRegion, networkRegion)

@@ -64,7 +64,20 @@ internal class CallGuardPreferences(context: Context) {
     }
 
     fun isBlockedNumber(number: String, matcher: NumberMatcher, region: String?): Boolean =
-        matcher.matches(number, getBlockedNumbers(), region)
+        matches(KEY_BLOCKED_NUMBERS, number, matcher, region)
+
+    fun isAllowedNumber(number: String, matcher: NumberMatcher, region: String?): Boolean =
+        matches(KEY_ALLOWED_NUMBERS, number, matcher, region)
+
+    private fun matches(key: String, number: String, matcher: NumberMatcher, region: String?): Boolean {
+        val entries = preferences.getStringSet(key, emptySet()).orEmpty()
+        if (entries.isEmpty()) return false
+        val normalized = PhoneNumbers.toE164(number, region)
+        if (normalized != null && normalized in entries) return true
+        // Only legacy, non-canonical entries need a scan. Never sort during screening.
+        val legacy = entries.filterNot { it.startsWith('+') && it.drop(1).all(Char::isDigit) && !it.startsWith("+521") }
+        return legacy.isNotEmpty() && matcher.matches(number, legacy, region)
+    }
 
     private companion object {
         const val PREFERENCES_NAME = "callguard_private"

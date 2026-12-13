@@ -37,7 +37,7 @@ class AdaptiveScreenTest {
 
     @Test fun threeColumnsAtStandardSize() {
         render(1f)
-        val columns = listOf("Contactos", "Bloqueos", "Estado").map {
+        val columns = listOf("Contactos", "Bloqueos hoy", "Estado").map {
             compose.onNodeWithText(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         }
         assertTrue(columns.zipWithNext().all { (a,b) -> a.right <= b.left && a.top == b.top })
@@ -46,7 +46,7 @@ class AdaptiveScreenTest {
 
     @Test fun enlargedTextStacksMetrics() {
         render(1.6f)
-        val rows = listOf("Contactos · 1234", "Bloqueos · 12", "Estado · Activa").map {
+        val rows = listOf("Contactos · 1234", "Bloqueos hoy · 12", "Estado · Activa").map {
             compose.onNodeWithText(it).assertIsDisplayed().fetchSemanticsNode().boundsInRoot
         }
         assertTrue(rows.zipWithNext().all { (a,b) -> a.bottom <= b.top })
@@ -96,5 +96,26 @@ class AdaptiveScreenTest {
         compose.onNodeWithText("Permitidas").performScrollTo().performClick()
         compose.onNodeWithText("Ejemplo B").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Ejemplo A").assertDoesNotExist()
+    }
+
+    @Test fun settingsSwitchThemeAndRequireRetentionConfirmation() {
+        val vm = CallGuardViewModel(org.robolectric.RuntimeEnvironment.getApplication())
+        compose.setContent {
+            CallGuardTheme(vm.theme) {
+                val scroll = androidx.compose.foundation.rememberScrollState()
+                androidx.compose.foundation.layout.Column(Modifier.width(328.dp).verticalScroll(scroll)) {
+                    SettingsScreen(vm, "Protección activa", true, true, true) {}
+                }
+            }
+        }
+        compose.onNodeWithText("Claro").performClick()
+        compose.runOnIdle { assertEquals(AppTheme.LIGHT, vm.theme) }
+        compose.onNodeWithText("7 días").performScrollTo().performClick()
+        compose.onNodeWithText("Cancelar").performClick()
+        compose.runOnIdle { assertEquals(0, vm.days) }
+        compose.onNodeWithText("15 días").performScrollTo().performClick()
+        compose.onNodeWithText("Aplicar").performClick()
+        compose.runOnIdle { assertEquals(15, vm.days) }
+        compose.onNodeWithText("Diagnóstico").performScrollTo().assertIsDisplayed()
     }
 }
