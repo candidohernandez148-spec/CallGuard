@@ -90,62 +90,49 @@ internal class CallPolicy(context: Context, private val account: android.telecom
     fun notificationsEnabled() = prefs.getBoolean("notify_blocked", false)
     fun setNotificationsEnabled(value: Boolean) { prefs.edit().putBoolean("notify_blocked", value).apply() }
 
-    /** A repeat caller gets through on the second attempt within three minutes. */
-    fun isRepeated(number: String, preview: Boolean = false): Boolean {
-        synchronized(storageLock) {
+    // Conventional 0.5.0 entries contain only a number and a time. They cannot
+    // safely identify a SIM or profile, so they expire without granting access.
+    fun scope(line: String?) = profile.name + ":" + line.orEmpty() + "|"
+
+    private fun recentKey(number: String, line: String?): String? {
+        val canonical = PhoneNumbers.toE164(number, ownRegion)
+        val raw = canonical ?: number.filter(Char::isDigit).takeIf {
+            it.length in 7..15 && number.all { c -> c.isDigit() || c in " -()." }
+        } ?: return null
+        return scope(line) + raw + "|"
+    }
+
+    private fun recent(key: String, prefix: String, window: Long, limit: Int,
+                       save: Boolean, refresh: Boolean): Boolean = synchronized(storageLock) {
+        val now = System.currentTimeMillis()
+        val entries = vault.get(key)
+        fun valid(entry: String) = entry.substringAfterLast('|').toLongOrNull()?.let {
+            CallDecision.isTimestampWithinWindow(it, now, window)
+        } == true
+        val found = entries.any { it.startsWith(prefix) && valid(it) }
+        if (save && (!found || refresh)) {
+            val kept = entries.filter { !it.startsWith(prefix) && valid(it) }
+                .sortedBy { it.substringAfterLast('|').toLong() }.takeLast(limit - 1)
+            vault.put(key to (kept + "$prefix$now").toSet())
+        }
+        found
+    }
+
+    fun isRepeated(number: String, preview: Boolean = false, line: String? = null): Boolean {
         if (privateMode() || !repeatedAllowed()) return false
-        val now = System.currentTimeMillis()
-        val entries = vault.get(KEY_RECENT_BLOCKED)
-        val match = entries.firstOrNull { entry ->
-            val split = entry.indexOf('|')
-            split > 0 && PhoneNumbers.matches(entry.substring(0, split), number, ownRegion) &&
-                entry.substring(split + 1).toLongOrNull()?.let { CallDecision.isTimestampWithinWindow(it, now, REPEAT_WINDOW_MS) } == true
-        }
-        if (match != null) return true
-        if (preview) return false
-        val updated = entries.filterTo(mutableSetOf()) { entry ->
-            val split = entry.indexOf('|')
-            split > 0 && entry.substring(split + 1).toLongOrNull()?.let { CallDecision.isTimestampWithinWindow(it, now, REPEAT_WINDOW_MS) } == true
-        }
-        val normalized = PhoneNumbers.toE164(number, ownRegion) ?: number
-        updated.add("$normalized|$now")
-        while (updated.size > MAX_RECENT_BLOCKED) {
-            updated.minByOrNull { it.substringAfterLast('|').toLongOrNull() ?: Long.MIN_VALUE }?.let(updated::remove)
-        }
-        vault.put(KEY_RECENT_BLOCKED to updated)
-        return false
-            }
+        return recent(KEY_RECENT_BLOCKED, recentKey(number, line) ?: return false,
+            REPEAT_WINDOW_MS, MAX_RECENT_BLOCKED, !preview, false)
     }
 
-    /** Remember numbers dialed by the user for seven days; outgoing call details are supplied by Telecom. */
-    fun rememberOutgoing(number: String) {
-        synchronized(storageLock) {
+    fun rememberOutgoing(number: String, line: String? = null) {
         if (privateMode() || !recentCallbacksAllowed()) return
-        val now = System.currentTimeMillis()
-        val entries = vault.get(KEY_OUTGOING)
-        val updated = entries.filterTo(mutableSetOf()) { entry ->
-            val split = entry.indexOf('|')
-            split > 0 && entry.substring(split + 1).toLongOrNull()?.let { CallDecision.isTimestampWithinWindow(it, now, CALLBACK_WINDOW_MS) } == true &&
-                !PhoneNumbers.matches(entry.substring(0, split), number, ownRegion)
-        }
-        val normalized = PhoneNumbers.toE164(number, ownRegion) ?: number
-        updated.add("$normalized|$now")
-        while (updated.size > MAX_OUTGOING) {
-            updated.minByOrNull { it.substringAfterLast('|').toLongOrNull() ?: Long.MIN_VALUE }?.let(updated::remove)
-        }
-        vault.put(KEY_OUTGOING to updated)
-            }
+        recent(KEY_OUTGOING, recentKey(number, line) ?: return, CALLBACK_WINDOW_MS, MAX_OUTGOING, true, true)
     }
 
-    fun wasRecentlyCalled(number: String): Boolean {
-        synchronized(storageLock) {
+    fun wasRecentlyCalled(number: String, line: String? = null): Boolean {
         if (privateMode() || !recentCallbacksAllowed()) return false
-        return vault.get(KEY_OUTGOING).any { entry ->
-            val split = entry.indexOf('|')
-            split > 0 && entry.substringAfterLast('|').toLongOrNull()?.let { CallDecision.isTimestampWithinWindow(it, System.currentTimeMillis(), CALLBACK_WINDOW_MS) } == true &&
-                PhoneNumbers.matches(entry.substring(0, split), number, ownRegion)
-        }
-            }
+        return recent(KEY_OUTGOING, recentKey(number, line) ?: return false,
+            CALLBACK_WINDOW_MS, MAX_OUTGOING, false, false)
     }
 
     /** Store a normal incoming or outgoing call without changing the screening decision. */

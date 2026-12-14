@@ -36,13 +36,15 @@ for i in range(8):
 shell('input','keyevent','224')
 shell('input','keyevent','82')
 (folder/'calls.json').write_text(json.dumps(results))
-assert results and any('Lista negra' in row['reason'] for row in results)
+assert len(results) == 8, results
+assert "Lista negra" in results[0]["reason"]
+assert all("Fuera de contactos" in row["reason"] for row in results[1:]), results
 assert any(row['index'] >= 4 for row in results)
 print('Calls screened:',len(results),'median (ms):',statistics.median(r['ms'] for r in results))
 shell('am','start','-W','-n','com.callguard/.MainActivity')
-for i in range(12):
+for i in range(30):
     shell('input','keyevent','3')
     shell('am','start','-W','-n','com.callguard/.MainActivity')
-    if i in (0,5,11):
+    if i in (0,5,11,20,29):
         (folder/f'cycle-{i}.txt').write_text(shell('dumpsys','meminfo',pkg))
     time.sleep(1)

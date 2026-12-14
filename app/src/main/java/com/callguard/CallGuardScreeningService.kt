@@ -59,7 +59,8 @@ class CallGuardScreeningService : CallScreeningService() {
         guard: ScreeningGuard,
         signal: CancellationSignal
     ) {
-        val policy = CallPolicy(this, runCatching { details.accountHandle }.getOrNull())
+        val account = runCatching { details.accountHandle }.getOrNull()
+        val policy = CallPolicy(this, account)
         var numberReadFailed = false
         val number = try {
             phoneNumber(details)
@@ -74,8 +75,13 @@ class CallGuardScreeningService : CallScreeningService() {
         if (details.callDirection == Call.Details.DIRECTION_OUTGOING) {
             runCatching {
                 if (numberReadFailed || policy.privateMode()) return@runCatching
-                if (number != null && CallDecision.exceptionsEnabled(policy.allowMode(), policy.strictContacts())) {
-                    policy.rememberOutgoing(number)
+                if (number != null && policy.recentCallbacksAllowed()) {
+                    val rules = AdvancedRules(this)
+                    val line = rules.line(account, false)
+                    val mode = line?.let(rules::mode) ?: policy.allowMode()
+                    if (CallDecision.exceptionsEnabled(mode, policy.strictContacts())) {
+                        policy.rememberOutgoing(number, line)
+                    }
                 }
                 val displayName = if (
                     number != null &&
@@ -93,10 +99,12 @@ class CallGuardScreeningService : CallScreeningService() {
         }
         if (details.callDirection != Call.Details.DIRECTION_INCOMING) return
 
+        var detectedLine: String? = null
         val verdict = try {
             if (numberReadFailed) Verdict(true, "Datos no disponibles") else {
                 val rules = AdvancedRules(this)
-                val line = rules.line(runCatching { details.accountHandle }.getOrNull(), !policy.privateMode())
+                val line = rules.line(account, false)
+                detectedLine = line
                 rules.decide(this, policy, number, signal, line)
             }
         } catch (error: Exception) {
@@ -124,16 +132,20 @@ class CallGuardScreeningService : CallScreeningService() {
         // Measure the synchronous decision path before responding; Android requires a
         // response within five seconds. Optional persistence runs only after this point.
         val decisionElapsedMs = SystemClock.elapsedRealtime() - screeningStartedAt
-        if (!policy.privateMode()) Log.i(TAG, "Call decision: $reason (${decisionElapsedMs}ms)")
+
         // The system response is sent before optional persistence or notifications.
         if (!guard.claim()) return
         respondToCall(details, response)
-        if (!policy.privateMode()) Diagnostics.record(this, decisionElapsedMs, reason)
+        if (!policy.privateMode()) {
+            Log.i(TAG, "Call decision: $reason (${decisionElapsedMs}ms)")
+            Diagnostics.record(this, decisionElapsedMs, reason)
+        }
 
         // The call-screening response has already been sent. Contact lookup and persistence
         // are optional post-response work and cannot delay the incoming call.
         runCatching {
             if (numberReadFailed || policy.privateMode()) return@runCatching
+            detectedLine?.let { id -> runCatching { AdvancedRules(this).rememberLine(id) } }
             val timestamp = details.creationTimeMillis.takeIf { it > 0L } ?: System.currentTimeMillis()
             val displayName = if (caller != null) caller.name else if (
                 number != null && !signal.isCanceled &&
@@ -173,7 +185,11 @@ class CallGuardScreeningService : CallScreeningService() {
 
     private companion object {
         const val TAG = "CallGuardScreening"
-        val timer = ScheduledThreadPoolExecutor(2).apply { setRemoveOnCancelPolicy(true) }
+        val timer = ScheduledThreadPoolExecutor(2).apply {
+            setRemoveOnCancelPolicy(true)
+            setKeepAliveTime(30L, TimeUnit.SECONDS)
+            allowCoreThreadTimeOut(true)
+        }
         val workers = ThreadPoolExecutor(
             3, 3, 30L, TimeUnit.SECONDS, ArrayBlockingQueue<Runnable>(8)
         ).apply { allowCoreThreadTimeOut(true) }

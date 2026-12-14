@@ -94,7 +94,7 @@ internal fun ProtectionScreen() {
                     icon = Icons.Rounded.Contacts,
                     accent = AccentGreen,
                     title = "Solo contactos",
-                    subtitle = "Sin lista, repeticiones ni devoluciones",
+                    subtitle = "Sin Mi lista, repeticiones ni devoluciones",
                     checked = strictContacts,
                     onCheckedChange = { strictContacts = it; policy.setStrictContacts(it) }
                 )
@@ -112,7 +112,7 @@ internal fun ProtectionScreen() {
                         modifier = inputModifier,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true,
                         isError = numberInputError != null,
-                        supportingText = { numberInputError?.let { Text(it) } },
+                        supportingText = numberInputError?.let { error -> { Text(error) } },
                         shape = RoundedCornerShape(15.dp)
                     )
                     Button(

@@ -19,7 +19,7 @@ internal class CallGuardPreferences(context: Context) {
 
         val current = vault.get(KEY_ALLOWED_NUMBERS)
             .toMutableSet()
-        val alreadyExists = current.any { PhoneNumbers.matches(it, canonical, region) }
+        val alreadyExists = canonical in current || vault.legacyNumbers(KEY_ALLOWED_NUMBERS).any { PhoneNumbers.matches(it, canonical, region) }
         if (alreadyExists) return false
 
         current.add(canonical)
@@ -41,10 +41,11 @@ internal class CallGuardPreferences(context: Context) {
             .sorted()
 
     fun addBlockedNumber(number: String): Boolean {
-        val canonical = PhoneNumbers.toE164(number, CountryCode.ownRegion(appContext)) ?: return false
+        val region = CountryCode.ownRegion(appContext)
+        val canonical = PhoneNumbers.toE164(number, region) ?: return false
         val current = vault.get(KEY_BLOCKED_NUMBERS)
             .toMutableSet()
-        if (current.any { PhoneNumbers.matches(it, canonical, CountryCode.ownRegion(appContext)) }) return false
+        if (canonical in current || vault.legacyNumbers(KEY_BLOCKED_NUMBERS).any { PhoneNumbers.matches(it, canonical, region) }) return false
         current.add(canonical)
         vault.put(KEY_BLOCKED_NUMBERS to current)
         return true
@@ -57,16 +58,17 @@ internal class CallGuardPreferences(context: Context) {
         vault.put(KEY_BLOCKED_NUMBERS to current)
     }
 
-    fun isBlockedNumber(number: String, matcher: NumberMatcher, region: String?): Boolean =
-        matches(KEY_BLOCKED_NUMBERS, number, matcher, region)
+    fun isBlockedNumber(number: String, matcher: NumberMatcher, region: String?,
+                        normalized: String? = PhoneNumbers.toE164(number, region)): Boolean =
+        matches(KEY_BLOCKED_NUMBERS, number, matcher, region, normalized)
 
-    fun isAllowedNumber(number: String, matcher: NumberMatcher, region: String?): Boolean =
-        matches(KEY_ALLOWED_NUMBERS, number, matcher, region)
+    fun isAllowedNumber(number: String, matcher: NumberMatcher, region: String?,
+                        normalized: String? = PhoneNumbers.toE164(number, region)): Boolean =
+        matches(KEY_ALLOWED_NUMBERS, number, matcher, region, normalized)
 
-    private fun matches(key: String, number: String, matcher: NumberMatcher, region: String?): Boolean {
+    private fun matches(key: String, number: String, matcher: NumberMatcher, region: String?, normalized: String?): Boolean {
         val entries = vault.get(key)
         if (entries.isEmpty()) return false
-        val normalized = PhoneNumbers.toE164(number, region)
         if (normalized != null && normalized in entries) return true
         // Only legacy, non-canonical entries need a scan. Never sort during screening.
         val legacy = vault.legacyNumbers(key)

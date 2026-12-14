@@ -2,6 +2,10 @@
 
 CallGuard is an Android-native call identification and screening app built with **Kotlin, Jetpack Compose, Android Telecom, and a small Rust number-matching library**. Its screening rules, allowlist, contact lookups, and histories are processed and stored locally on the device.
 
+## Version 0.5.1
+
+Callback, repeat and burst tracking uses the active profile and the phone account supplied by Android. When the account is unavailable, the app uses a separate per-profile bucket. The prior version stored these short-lived exceptions without identifying their line or profile. They no longer grant access after updating. Existing call history, permanent lists and explicitly granted temporary permissions remain available.
+
 ## Version 0.5.0
 
 Casa keeps the 0.4 settings. Trabajo and Descanso keep independent modes, schedules, favorites, contacts-only flags, repeat and callback rules, international filtering, silencing and rotating-number protection. Descanso starts with silencing enabled. Lists, line overrides, pause and the master switch remain shared.
@@ -10,7 +14,7 @@ With screening active, Nadie and the manual blocklist take precedence. Emergency
 
 The encrypted mirror repairs a single damaged collection if its other copy is readable. Both copies share the database and Android Keystore key. Loss of the key or severe file damage requires a separate backup. The import journal restores old preferences after an interrupted import. Export verifies the written bytes.
 
-Android 14 emulator tests run on synthetic numbers only. The signed upgrade uses the 0.4.0 artifact while retained. Robolectric tests cover API 29–36. Performance results on a virtual device are not physical-device guarantees.
+Android 14 emulator tests run on synthetic numbers only. The signed upgrade uses the 0.5.0 artifact while retained. Robolectric tests cover API 29–36. Performance results on a virtual device are not physical-device guarantees.
 
 ## Version 0.4.0
 
@@ -367,7 +371,7 @@ Without `READ_CONTACTS`, Android may withhold calls from saved contacts before t
 - `cargo-ndk` (`cargo install cargo-ndk`).
 - Gradle **8.9** for the current CI workflow.
 
-The Android app uses `minSdk 29`, `targetSdk 35`, `versionName 0.5.0`, and `versionCode 6`.
+The Android app uses `minSdk 29`, `targetSdk 35`, `versionName 0.5.1`, and `versionCode 7`.
 
 The Gradle `preBuild` task invokes `scripts/build-rust.sh`, which builds the Rust library for **arm64-v8a**, **armeabi-v7a**, and **x86_64** and places the JNI libraries under `app/src/main/jniLibs`.
 

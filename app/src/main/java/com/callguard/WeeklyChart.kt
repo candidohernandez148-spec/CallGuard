@@ -17,20 +17,33 @@ internal fun dailyCounts(rows: List<CallHistoryEntry>, zone: ZoneId, today: Loca
 
 @Composable
 internal fun WeeklyChart(rows: List<CallHistoryEntry>) {
-    val zone = ZoneId.systemDefault()
-    val today = LocalDate.now(zone)
+    var zone by remember { mutableStateOf(ZoneId.systemDefault()) }
+    var today by remember { mutableStateOf(LocalDate.now(zone)) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        val refresh = object : Runnable {
+            override fun run() {
+                zone = ZoneId.systemDefault()
+                today = LocalDate.now(zone)
+                val midnight = today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli()
+                handler.postDelayed(this, (midnight - System.currentTimeMillis()).coerceAtLeast(1L))
+            }
+        }
+        refresh.run()
+        onPauseOrDispose { handler.removeCallbacks(refresh) }
+    }
     val counts = remember(rows,zone,today) { dailyCounts(rows,zone,today) }
     val week = (6L downTo 0L).map { today.minusDays(it) }
     val max = week.maxOf { counts[it] ?: 0 }.coerceAtLeast(1)
     val month = counts.filterKeys { it >= today.withDayOfMonth(1) }.values.sum()
-    Text("Bloqueadas y silenciadas · Historial disponible",style = MaterialTheme.typography.labelMedium)
+    Text("Bloqueadas y silenciadas",style = MaterialTheme.typography.labelMedium)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
         week.forEach { date ->
             val n = counts[date] ?: 0
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
                 Text(n.toString(),style = MaterialTheme.typography.labelSmall)
                 Box(Modifier.height(46.dp),contentAlignment = Alignment.BottomCenter) {
-                    Box(Modifier.width(14.dp).height((2f+44f*n/max).dp)
+                    Box(Modifier.width(14.dp).height((46f*n/max).dp)
                         .background(MaterialTheme.colorScheme.primary,RoundedCornerShape(4.dp)))
                 }
                 Text(date.dayOfMonth.toString(),style = MaterialTheme.typography.labelSmall)
