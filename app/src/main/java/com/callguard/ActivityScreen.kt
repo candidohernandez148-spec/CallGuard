@@ -39,8 +39,8 @@ import androidx.lifecycle.LifecycleOwner
 internal fun ActivityScreen() {
     val context = LocalContext.current
     val policy = remember { CallPolicy(context) }
-    var mode by remember { mutableIntStateOf(policy.allowMode().ordinal) }
-    var strictContacts by remember { mutableStateOf(policy.strictContacts()) }
+    val mode = policy.allowMode()
+    val strictContacts = policy.strictContacts()
     var historyEntries by remember { mutableStateOf(policy.callHistory()) }
     DisposableEffect(context, policy) {
         val preferences = context.getSharedPreferences("callguard_policy", android.content.Context.MODE_PRIVATE)
@@ -54,7 +54,6 @@ internal fun ActivityScreen() {
             if (event == Lifecycle.Event.ON_RESUME) {
 
                 refreshHistory()
-
             }
         }
         preferences.registerOnSharedPreferenceChangeListener(preferencesListener)
@@ -73,16 +72,11 @@ internal fun ActivityScreen() {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                 Spacer(Modifier.size(8.dp))
-                Text("Eventos registrados", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
+                Text("Total registrado", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
                 Text(historyEntries.size.toString(), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             }
             if (historyEntries.isNotEmpty()) {
                 WeeklyChart(historyEntries)
-                val rejected = historyEntries.count { it.outcome == CallHistoryOutcome.BLOCKED }
-                val silent = historyEntries.count { it.outcome == CallHistoryOutcome.SILENCED }
-                val outgoing = historyEntries.count { it.direction == CallHistoryDirection.OUTGOING }
-                Text("$rejected bloqueadas · $silent silenciadas · $outgoing salientes",
-                    style = MaterialTheme.typography.bodySmall)
             }
             if (historyEntries.isEmpty()) {
                 Text(
@@ -116,7 +110,7 @@ internal fun ActivityScreen() {
                         dismissButton = { OutlinedButton(onClick = { confirmClear = false }) { Text("Cancelar") } }
                     )
                 }
-                val region = CountryCode.ownRegion(context)
+                val region = policy.ownRegion
                 val blockedIndex = remember(blockedNumbers, region) {
                     blockedNumbers.mapNotNull { PhoneNumbers.toE164(it, region) }.toHashSet()
                 }
@@ -153,7 +147,7 @@ internal fun ActivityScreen() {
                         valid = canonical != null,
                         blocked = canonical != null && canonical in blockedIndex,
                         canAllow = canonical != null && canonical !in savedIndex &&
-                            CallDecision.exceptionsEnabled(CallPolicy.AllowMode.values()[mode], strictContacts),
+                            CallDecision.exceptionsEnabled(mode, strictContacts),
                         onBlock = {
                             if (allowlist.addBlockedNumber(entry.phoneNumber)) blockedNumbers = allowlist.getBlockedNumbers()
                         },

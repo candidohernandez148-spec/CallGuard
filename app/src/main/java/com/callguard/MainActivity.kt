@@ -203,6 +203,7 @@ private fun CallGuardScreen(openActivityRequests: Int, vm: CallGuardViewModel, a
     }
     var contactsRequired by remember(policy) { mutableStateOf(policy.needsContacts()) }
     var protectionEnabled by remember { mutableStateOf(policy.isEnabled()) }
+    var scheduled by remember(policy) { mutableStateOf(policy.isScheduleEnabled()) }
     var pauseExpiry by remember { mutableLongStateOf(policy.pausedUntil()) }
     var blockedCount by remember { mutableStateOf(policy.todayBlocked()) }
     var protectionStatus by remember(policy) {
@@ -227,7 +228,10 @@ private fun CallGuardScreen(openActivityRequests: Int, vm: CallGuardViewModel, a
         val policyPreferences = context.getSharedPreferences("callguard_policy", Context.MODE_PRIVATE)
         val policyListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == "changed_blocked_history") blockedCount = policy.todayBlocked()
+            if (key?.startsWith("changed_") == true || key == "latency" || key == "errors")
+                return@OnSharedPreferenceChangeListener
             protectionEnabled = policy.isEnabled()
+            scheduled = policy.isScheduleEnabled()
             contactsRequired = policy.needsContacts()
             pauseExpiry = policy.pausedUntil()
             protectionStatus = protectionStatusText(policy, roleGranted, contactsPermissionGranted)
@@ -255,38 +259,42 @@ private fun CallGuardScreen(openActivityRequests: Int, vm: CallGuardViewModel, a
         protectionStatus = protectionStatusText(policy, roleGranted, contactsPermissionGranted)
     }
 
-    LaunchedEffect(contactsPermissionGranted, contactCountRefreshKey) {
-        contactNumberCount = if (contactsPermissionGranted) {
-            withContext(Dispatchers.IO) { ContactsRepository.getContactCount(context) }
-        } else 0
-    }
-
-    androidx.lifecycle.compose.LifecycleResumeEffect(contactsPermissionGranted) {
-        val handler = android.os.Handler(android.os.Looper.getMainLooper())
-        val refresh = Runnable { contactCountRefreshKey++ }
-        val observer = object : android.database.ContentObserver(handler) {
-            override fun onChange(selfChange: Boolean) {
+    val dashboardVisible = !settings && selectedSection == CallGuardSection.PROTECTION
+    if (dashboardVisible && contactsPermissionGranted) {
+        LaunchedEffect(contactCountRefreshKey) {
+            contactNumberCount = withContext(Dispatchers.IO) { ContactsRepository.getContactCount(context) }
+        }
+        androidx.lifecycle.compose.LifecycleResumeEffect(context) {
+            val handler = android.os.Handler(android.os.Looper.getMainLooper())
+            val refresh = Runnable { contactCountRefreshKey++ }
+            val observer = object : android.database.ContentObserver(handler) {
+                override fun onChange(selfChange: Boolean) {
+                    handler.removeCallbacks(refresh)
+                    handler.postDelayed(refresh, 400L)
+                }
+            }
+            val registered = runCatching {
+                context.contentResolver.registerContentObserver(android.provider.ContactsContract.Contacts.CONTENT_URI, true, observer)
+            }.isSuccess
+            onPauseOrDispose {
                 handler.removeCallbacks(refresh)
-                handler.postDelayed(refresh, 400L)
+                if (registered) context.contentResolver.unregisterContentObserver(observer)
             }
         }
-        if (contactsPermissionGranted) runCatching {
-            context.contentResolver.registerContentObserver(android.provider.ContactsContract.Contacts.CONTENT_URI, true, observer)
-        }
-        onPauseOrDispose {
-            handler.removeCallbacks(refresh)
-            context.contentResolver.unregisterContentObserver(observer)
-        }
     }
 
-    // Refresh at minute boundaries while the screen is visible, even with no preference change.
-    androidx.lifecycle.compose.LifecycleResumeEffect(policy) {
+    if (dashboardVisible || settings) androidx.lifecycle.compose.LifecycleResumeEffect(policy, dashboardVisible, scheduled) {
         val clock = android.os.Handler(android.os.Looper.getMainLooper())
         val tick = object : Runnable {
             override fun run() {
                 protectionStatus = protectionStatusText(policy, roleGranted, contactsPermissionGranted)
-                blockedCount = policy.todayBlocked()
-                clock.postDelayed(this, 60_000L - System.currentTimeMillis() % 60_000L)
+                if (dashboardVisible) blockedCount = policy.todayBlocked()
+                val now = System.currentTimeMillis()
+                val next = if (policy.isScheduleEnabled()) 60_000L - now % 60_000L else {
+                    val zone = java.time.ZoneId.systemDefault()
+                    java.time.LocalDate.now(zone).plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() - now
+                }
+                clock.postDelayed(this, next.coerceAtLeast(1L))
             }
         }
         tick.run()
@@ -366,7 +374,7 @@ private fun CallGuardScreen(openActivityRequests: Int, vm: CallGuardViewModel, a
                 }
                 }
 
-                if (!settings && selectedSection == CallGuardSection.PROTECTION) {
+                if (dashboardVisible) {
                     ProfileSelector(vm)
                     Dashboard(
                         protectionStatus,

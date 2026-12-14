@@ -22,13 +22,16 @@ internal class AdvancedRules(context: Context) {
         val raw = account?.id?.takeIf { it.isNotBlank() } ?: return null
         val id = MessageDigest.getInstance("SHA-256").digest((account.componentName.flattenToString()+raw).toByteArray())
             .take(6).joinToString("") { "%02x".format(it) }
-        if (remember) synchronized(vault) {
-            if (id !in accounts() && accounts().size < 8) replace("accounts", accounts().toSet() + id)
-        }
+        if (remember) rememberLine(id)
         return id
     }
 
-    private fun burst(number: String, preview: Boolean, rotating: Boolean): String? = synchronized(vault) {
+    fun rememberLine(id: String) = synchronized(vault) {
+        val lines = vault.get("accounts")
+        if (id !in lines && lines.size < 8) replace("accounts", lines + id)
+    }
+
+    private fun burst(number: String, preview: Boolean, rotating: Boolean, scope: String): String? = synchronized(vault) {
         val same = prefs.getBoolean("anti_burst", false)
         if ((!same && !rotating) || prefs.getBoolean("private_mode", false)) return null
         val now = System.currentTimeMillis()
@@ -36,14 +39,16 @@ internal class AdvancedRules(context: Context) {
             val time = it.substringAfterLast('|').toLongOrNull() ?: return@filter false
             CallDecision.isTimestampWithinWindow(time, now, 180000L)
         }
-        val repeated = events.any { it.substringBefore('|') == number }
+        val scoped = events.filter { it.startsWith(scope) }
+        val prefix = "$scope$number|"
+        val repeated = scoped.any { it.startsWith(prefix) }
         if (!preview && (!repeated || rotating)) {
-            val remaining = events.filterNot { it.substringBefore('|') == number }
-            replace("bursts", (remaining.sortedBy { it.substringAfterLast('|') }.takeLast(99) + "$number|$now").toSet())
+            val remaining = events.filterNot { it.startsWith(prefix) }
+            replace("bursts", (remaining.sortedBy { it.substringAfterLast('|') }.takeLast(99) + "$prefix$now").toSet())
         }
-        val others = events.filter {
+        val others = scoped.filter {
             CallDecision.isTimestampWithinWindow(it.substringAfterLast('|').toLong(), now, 90000L)
-        }.map { it.substringBefore('|') }.toSet() - number
+        }.map { it.removePrefix(scope).substringBefore('|') }.toSet() - number
         when {
             rotating && others.size >= 2 -> "Ráfaga de números distintos"
             same && repeated -> "Llamada insistente"
@@ -64,28 +69,28 @@ internal class AdvancedRules(context: Context) {
         val region = policy.ownRegion
         val normalized = PhoneNumbers.toE164(number, region)
         val lists = CallGuardPreferences(ctx)
-        if (lists.isBlockedNumber(number, matcher, region)) return Verdict(false, "Lista negra")
+        if (lists.isBlockedNumber(number, matcher, region, normalized)) return Verdict(false, "Lista negra")
         if (normalized != null && normalized in vault.get("emergency")) return Verdict(true, "Contacto de emergencia")
         if (normalized != null && vault.get("patterns").any { NumberRule.matches(it, normalized) })
             return Verdict(false, "Patrón o rango")
         if (normalized != null && prefixes().any { normalized.startsWith(it) }) return Verdict(false, "Prefijo bloqueado")
-        if (normalized != null && temporary().any { it.substringBefore('|') == normalized }) return Verdict(true, "Permiso temporal")
+        if (normalized != null && vault.get("temporary").any { it.startsWith("$normalized|") && active(it,System.currentTimeMillis()) }) return Verdict(true, "Permiso temporal")
         val exceptions = CallDecision.exceptionsEnabled(mode, policy.strictContacts())
-        if (exceptions && lists.isAllowedNumber(number, matcher, region)) return Verdict(true, "Mi lista")
+        if (exceptions && lists.isAllowedNumber(number, matcher, region, normalized)) return Verdict(true, "Mi lista")
         val permission = ctx.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) == android.content.pm.PackageManager.PERMISSION_GRANTED
         val favorites = policy.favoritesOnlyEnabled() && permission
-        val check = policy.rotatingProtection() || CallDecision.requiresContactsPermission(mode, policy.blockForeignEnabled(), favorites)
+        val check = prefs.getBoolean("anti_burst",false) || policy.rotatingProtection() || CallDecision.requiresContactsPermission(mode, policy.blockForeignEnabled(), favorites)
         val caller = if (permission && check) ContactsRepository.lookupMatch(ctx, number, signal) else null
         signal.throwIfCanceled()
         val contact = caller != null && caller.match != ContactMatch.NONE
         val favorite = caller?.match == ContactMatch.FAVORITE
-        val recent = exceptions && policy.wasRecentlyCalled(number)
+        val recent = exceptions && policy.wasRecentlyCalled(number, lineId)
         val foreign = !contact && !recent && policy.blockForeignEnabled() && region != null && CountryCode.isForeign(number, region)
         val burstReason = if (!contact && normalized != null)
-            burst(normalized, preview, policy.rotatingProtection() && permission) else null
+            burst(normalized, preview, policy.rotatingProtection() && permission, policy.scope(lineId)) else null
         val burst = burstReason != null
         val repeated = !burst && !foreign && (!favorites || favorite) && exceptions &&
-            CallDecision.isRepeatExceptionApplicable(mode,true,true,false,contact,recent) && policy.isRepeated(number,preview)
+            CallDecision.isRepeatExceptionApplicable(mode,true,true,false,contact,recent) && policy.isRepeated(number,preview,lineId)
         val allowed = !burst && CallDecision.shouldAllowWithLists(mode,true,true,false,false,
             favorites && !favorite,foreign,contact,recent,repeated)
         val why = when {

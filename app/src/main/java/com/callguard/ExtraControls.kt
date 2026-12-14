@@ -61,6 +61,7 @@ internal fun ExtraControls() {
     var minutes by remember { mutableIntStateOf(15) }
     var burst by remember { mutableStateOf(prefs.getBoolean("anti_burst",false)) }
     var message by remember { mutableStateOf("") }
+    var runId by remember { mutableIntStateOf(0) }
     val scope = rememberCoroutineScope()
     val region = policy.ownRegion
     val lines = rules.accounts()
@@ -99,15 +100,16 @@ internal fun ExtraControls() {
         }
     }
     PolicyGroup("Simular y permitir") {
-        OutlinedTextField(number,{ number = it; message = "" },label = { Text("Número") },singleLine = true)
+        OutlinedTextField(number,{ number = it; message = ""; runId++ },label = { Text("Número") },singleLine = true)
         if (lines.isNotEmpty()) FlowRow {
-            FilterChip(selected == null,{selected = null},label = { Text("General") })
-            lines.forEach { id -> FilterChip(selected == id,{selected = id},label = { Text(id.takeLast(4)) }) }
+            FilterChip(selected == null,{selected = null; message = ""; runId++},label = { Text("General") })
+            lines.forEach { id -> FilterChip(selected == id,{selected = id; message = ""; runId++},label = { Text(id.takeLast(4)) }) }
         }
         val valid = PhoneNumbers.toE164(number,region)
         Button({
             val input = valid ?: return@Button
             val line = selected
+            val request = ++runId
             scope.launch {
                 val output = withContext(Dispatchers.IO) {
                     runCatching {
@@ -116,11 +118,11 @@ internal fun ExtraControls() {
                         "$action · ${result.reason}"
                     }.getOrDefault("No se pudo consultar la regla")
                 }
-                if (valid == input) message = output
+                if (runId == request) message = output
             }
         },enabled = valid != null) { Text("Simular sin llamar") }
         if (message.isNotEmpty()) Text(message)
-        Text("El permiso temporal incluye Solo contactos. Nadie, prefijos y lista negra tienen prioridad.",
+        Text("Nadie, lista negra, prefijos y patrones prevalecen sobre el permiso temporal.",
             style = MaterialTheme.typography.bodySmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             listOf(15,30,60,240,1440).forEach { n ->
@@ -132,6 +134,7 @@ internal fun ExtraControls() {
                 val expiry = System.currentTimeMillis() + minutes * 60000L
                 rules.replace("temporary",rules.temporary().filterNot { it.startsWith("$valid|") }.toSet() + "$valid|$expiry")
                 temporary = rules.temporary()
+                runId++
                 number = ""
                 message = ""
             }

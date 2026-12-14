@@ -63,6 +63,7 @@ internal fun RulesScreen() {
     var startMinute by remember { mutableIntStateOf(policy.scheduleStart()) }
     var endMinute by remember { mutableIntStateOf(policy.scheduleEnd()) }
     val allowlist = remember { CallGuardPreferences(context) }
+    val regionForInput = policy.ownRegion
     var blockedInput by remember { mutableStateOf("") }
     var blockedInputError by remember { mutableStateOf<String?>(null) }
     var blockedNumbers by remember { mutableStateOf(allowlist.getBlockedNumbers()) }
@@ -98,12 +99,12 @@ internal fun RulesScreen() {
                     modifier = inputModifier,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone), singleLine = true,
                     isError = blockedInputError != null,
-                    supportingText = { blockedInputError?.let { Text(it) } },
+                    supportingText = blockedInputError?.let { error -> { Text(error) } },
                     shape = RoundedCornerShape(15.dp)
                 )
                 Button(
                     onClick = {
-                        if (!PhoneNumbers.isValidPhoneNumber(blockedInput, CountryCode.ownRegion(context))) {
+                        if (!PhoneNumbers.isValidPhoneNumber(blockedInput, regionForInput)) {
                             blockedInputError = "Introduce un número válido"
                         } else if (allowlist.addBlockedNumber(blockedInput)) {
                             blockedNumbers = allowlist.getBlockedNumbers()

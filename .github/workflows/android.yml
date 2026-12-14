@@ -147,9 +147,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16690316258" --jq .expired | grep -qx false; then
-            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16690316258/zip" > previous.zip
-            echo 'b2b7e4a504a712a279d399774b04731370ca86c99cbed12534369d9db44949bb  previous.zip' | sha256sum -c
+          if gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16692685679" --jq .expired | grep -qx false; then
+            gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/16692685679/zip" > previous.zip
+            echo '3c98352d67d9e97656b11b42ba5ed1b39b7723df876cfdf5a9d84e9e85dc3753  previous.zip' | sha256sum -c
             unzip -q previous.zip app-release.apk -d previous
           fi
       - name: Check launch, encrypted list and reboot on Android 14
