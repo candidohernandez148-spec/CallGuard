@@ -6,19 +6,44 @@ phase = sys.argv[1]
 def adb(*args):
     return subprocess.check_output(["adb", "shell", *args], timeout=25)
 
+def tap_node(node):
+    x, y, r, b = map(int, re.findall(r"\d+", node.get("bounds")))
+    adb("input", "tap", str((x+r)//2), str((y+b)//2))
+
 def find(label, tap=False):
-    for _ in range(4):
+    waited = False
+    for _ in range(8):
         time.sleep(1)
-        adb("uiautomator", "dump", "/sdcard/guard.xml")
-        xml = adb("cat", "/sdcard/guard.xml")
+        # A failed dump can leave the previous screen on disk, even with exit code 0.
+        path = "/sdcard/guard.xml"
+        adb("rm", "-f", path)
+        adb("uiautomator", "dump", path)
+        xml = adb(f"if test -s {path}; then cat {path}; fi")
+        if not xml.strip():
+            continue
+        root = ET.fromstring(xml)
         with open("measurements/" + phase + ".xml", "wb") as f:
             f.write(xml)
-        for node in ET.fromstring(xml).iter("node"):
+        wait = root.find(".//node[@resource-id='android:id/aerr_wait']")
+        if wait is not None:
+            title = root.find(".//node[@resource-id='android:id/alertTitle']")
+            message = title.get("text", "") if title is not None else ""
+            if phase != "reboot" or waited or message != "System UI isn't responding":
+                raise AssertionError("Android ANR: " + message)
+            with open("measurements/reboot-system-ui.xml", "wb") as f:
+                f.write(xml)
+            print("Waiting once for Android System UI after reboot", flush=True)
+            tap_node(wait)
+            waited = True
+            time.sleep(3)
+            continue
+        for node in root.iter("node"):
             attrs = node.attrib
+            if attrs.get("package") != "com.callguard":
+                continue
             if label in [attrs.get("text"), attrs.get("content-desc"), attrs.get("class")]:
                 if tap:
-                    x,y,r,b = map(int, re.findall(r"\d+",attrs["bounds"]))
-                    adb("input","tap",str((x+r)//2),str((y+b)//2))
+                    tap_node(node)
                 return
     raise AssertionError(label)
 
