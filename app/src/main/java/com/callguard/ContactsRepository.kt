@@ -27,12 +27,15 @@ internal object ContactsRepository {
         return generation
     }
 
+    private fun lookupNumber(number: String): String =
+        if (number.startsWith("+521")) PhoneNumbers.toE164(number, "MX") ?: number else number
+
     fun lookupMatch(context: Context, number: String, signal: android.os.CancellationSignal): Caller {
         val version = runCatching { watch(context) }.getOrNull()
         val now = android.os.SystemClock.elapsedRealtime()
         val privateMode = context.getSharedPreferences("callguard_policy",0).getBoolean("private_mode", false)
         if (version != null && !privateMode) cache.get(number)?.let { if (now - it.first in 0..15000L) return it.second }
-        val lookup = if (number.startsWith("+521")) PhoneNumbers.toE164(number, "MX") ?: number else number
+        val lookup = lookupNumber(number)
         val uri = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode(lookup))
         val cursor = context.contentResolver.query(
             uri, arrayOf(ContactsContract.PhoneLookup.STARRED, ContactsContract.PhoneLookup.DISPLAY_NAME), null, null, null, signal
@@ -60,7 +63,7 @@ internal object ContactsRepository {
         if (number.isBlank()) return null
         val lookupUri = Uri.withAppendedPath(
             ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
-            Uri.encode(number)
+            Uri.encode(lookupNumber(number))
         )
         return runCatching {
             context.contentResolver.query(

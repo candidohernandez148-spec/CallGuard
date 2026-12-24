@@ -12,6 +12,11 @@ import androidx.compose.ui.unit.dp
 internal fun SettingsScreen(vm: CallGuardViewModel, status: String, role: Boolean, contacts: Boolean,
                             required: Boolean, authenticate: (Boolean) -> Unit) {
     var pending by remember { mutableIntStateOf(0) }
+    PolicyGroup("Identificación de llamadas") {
+        IdentityControl()
+        if (!role) Text("Activa el filtro en Protección.")
+        if (!contacts) Text("Permite el acceso a contactos para mostrar nombres.")
+    }
     PolicyGroup("Apariencia") {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             AppTheme.entries.forEach { theme ->

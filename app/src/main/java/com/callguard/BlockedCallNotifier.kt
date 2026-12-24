@@ -26,6 +26,7 @@ internal object BlockedCallNotifier {
     }
 
     fun clear(context: Context) {
+        CallIdentity.clear(context)
         context.getSystemService(NotificationManager::class.java)?.cancel(NOTIFICATION_ID)
     }
 

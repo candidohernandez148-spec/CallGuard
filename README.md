@@ -1,6 +1,6 @@
 # CallGuard
 
-CallGuard is an Android-native call identification and screening app built with **Kotlin, Jetpack Compose, Android Telecom, and a small Rust number-matching library**. Its screening rules, allowlist, contact lookups, and histories are processed and stored locally on the device.
+CallGuard is an Android-native call identification and screening app built with **Kotlin, Jetpack Compose, Android Telecom, and a Rust library for number matching and call identification**. Its screening rules, allowlist, contact lookups, and histories are processed and stored locally on the device.
 
 ## Version 0.5.1
 
@@ -89,7 +89,7 @@ flowchart TB
     end
 
     subgraph Native["Native library"]
-        Rust["rust/src/lib.rs<br/>exact digit normalization and match"]
+        Rust["rust/src/lib.rs + identity.rs<br/>matching, classification and alert privacy"]
         JNI["libcallguard_native.so"]
     end
 
@@ -336,7 +336,23 @@ A worker evaluates incoming calls. If the decision is still pending after 3.5 se
 - **Silenciar bloqueadas:** suppress the ringtone instead of rejecting the call. The call remains available in the phone app; silence is not a hard block.
 - **Avisos de bloqueo:** optionally show one quiet, updating local notification for rejected calls. Android 13 and later require notification permission for these alerts.
 
+## Rust and Kotlin identification
+
+Rust classifies current and legacy history outcomes and chooses whether an identification alert may show a contact name, a number, a generic label or nothing. Kotlin passes only status codes and availability flags for these decisions. It keeps contact details, permissions, Android Telecom and Compose on the Android side. The Kotlin fallback preserves privacy if the library is unavailable.
+
+To exercise the JNI entry points directly on a development host with JDK 21, run the following from the repository root. The host library is for JVM tests only. Android packaging builds its own libraries for all three supported ABIs.
+
+```bash
+cargo build --manifest-path rust/Cargo.toml
+CALLGUARD_REQUIRE_JNI=1 JAVA_TOOL_OPTIONS="-Djava.library.path=$PWD/rust/target/debug" \
+  gradle :app:testDebugUnitTest --tests '*NativeBridgeTest' --rerun-tasks -x buildRust
+```
+
 ## Activity and local history
+
+In **Protección**, select CallGuard as the Android screening app. Contact access is optional for identification by name. In **Ajustes → Identificar llamadas**, enable a silent 30-second notification for allowed incoming and detected outgoing calls. It shows a saved name or the available number. This setting is off by default. Private mode suppresses these alerts, and app lock or number masking hides caller details. Android controls which calls are delivered and when notifications appear.
+
+**Entrantes** includes allowed, rejected and silenced events. **Salientes** includes outgoing events. The two totals cover the retained history. **Agrupar** keeps different directions and outcomes separate.
 
 - **Ver más** shows another 20 events. **Borrar historial** clears both local histories and recent exception records after confirmation. It preserves manual lists and the system call log.
 - **Actividad** stores up to 200 incoming and outgoing screening events, sorted newest first.
@@ -354,7 +370,7 @@ The manifest declares only:
 - `RECEIVE_BOOT_COMPLETED` lets Android persist the optional daily cleanup job across reboots.
 
 - `READ_CONTACTS`: optional. Requested only when the active policy needs contact matching or contact exceptions; also used for the contact count and resolving a caller's saved display name.
-- `POST_NOTIFICATIONS`: optional. Used for local filtered-call notifications on Android versions that require it.
+- `POST_NOTIFICATIONS`: optional. Used for local call identification and filtered-call notifications on Android versions that require it.
 
 CallGuard does **not** declare SMS permissions, `READ_CALL_LOG`, Accessibility, or notification-listener permissions. It does not become the default dialer or default SMS app.
 

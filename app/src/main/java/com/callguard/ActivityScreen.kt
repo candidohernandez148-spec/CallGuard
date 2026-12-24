@@ -5,9 +5,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.automirrored.rounded.CallMade
+import androidx.compose.material.icons.automirrored.rounded.CallReceived
+import androidx.compose.material3.Surface
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.Button
@@ -76,11 +80,17 @@ internal fun ActivityScreen() {
                 Text(historyEntries.size.toString(), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             }
             if (historyEntries.isNotEmpty()) {
+                val incoming = historyEntries.count { HistoryFilter.INCOMING.accepts(it.outcome) }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    DirectionTotal("Entrantes", incoming, true)
+                    DirectionTotal("Salientes", historyEntries.size - incoming, false)
+                }
                 WeeklyChart(historyEntries)
             }
             if (historyEntries.isEmpty()) {
                 Text(
-                    "Todavía no hay llamadas registradas",
+                    "Sin llamadas registradas. Activa el filtro en Protección y permite el acceso a contactos para ver nombres. El modo privado pausa el historial.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -175,6 +185,23 @@ internal fun historyGroups(entries: List<CallHistoryEntry>, filter: HistoryFilte
     }
     if (!grouped) return matches.map { listOf(it) }
     return matches.withIndex().groupBy { (index, entry) ->
-        PhoneNumbers.toE164(entry.phoneNumber, region) ?: "unknown-$index"
+        val number = PhoneNumbers.toE164(entry.phoneNumber, region) ?: "unknown-$index"
+        Triple(number, entry.direction, CallClassification.category(entry.outcome))
     }.values.map { group -> group.map { it.value } }
+}
+
+@Composable
+private fun DirectionTotal(label: String, count: Int, incoming: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    Surface(shape = MaterialTheme.shapes.medium,
+        color = if (incoming) colors.primaryContainer else colors.secondaryContainer) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Icon(if (incoming) Icons.AutoMirrored.Rounded.CallReceived else Icons.AutoMirrored.Rounded.CallMade,
+                contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(label, style = MaterialTheme.typography.labelLarge)
+            Text(count.toString(), fontWeight = FontWeight.Bold)
+        }
+    }
 }

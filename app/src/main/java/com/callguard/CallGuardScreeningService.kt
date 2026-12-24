@@ -75,18 +75,19 @@ class CallGuardScreeningService : CallScreeningService() {
         if (details.callDirection == Call.Details.DIRECTION_OUTGOING) {
             runCatching {
                 if (numberReadFailed || policy.privateMode()) return@runCatching
-                if (number != null && policy.recentCallbacksAllowed()) {
+                if (number != null && policy.recentCallbacksAllowed()) runCatching {
                     val rules = AdvancedRules(this)
                     val line = rules.line(account, false)
                     val mode = line?.let(rules::mode) ?: policy.allowMode()
                     if (CallDecision.exceptionsEnabled(mode, policy.strictContacts())) {
                         policy.rememberOutgoing(number, line)
                     }
-                }
+                }.onFailure { Log.w(TAG, "Unable to save callback exception", it) }
                 val displayName = if (
                     number != null &&
                     checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
                 ) ContactsRepository.lookupDisplayName(this, number) else null
+                runCatching { CallIdentity.show(this, policy, CallHistoryDirection.OUTGOING, displayName, number) }
                 policy.recordCall(
                     timestamp = details.creationTimeMillis.takeIf { it > 0L } ?: System.currentTimeMillis(),
                     number = number,
@@ -151,6 +152,7 @@ class CallGuardScreeningService : CallScreeningService() {
                 number != null && !signal.isCanceled &&
                 checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
             ) ContactsRepository.lookupDisplayName(this, number) else null
+            if (allow) runCatching { CallIdentity.show(this, policy, CallHistoryDirection.INCOMING, displayName, number) }
             policy.recordCall(
                 timestamp = timestamp,
                 number = number,
