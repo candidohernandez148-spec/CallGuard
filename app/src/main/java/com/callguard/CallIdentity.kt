@@ -35,8 +35,19 @@ internal object CallIdentity {
 
     fun show(context: Context, policy: CallPolicy, direction: CallHistoryDirection,
              name: String?, number: String?) {
-        if (!context.getSharedPreferences("callguard_policy", 0).getBoolean(KEY, false) ||
-            policy.privateMode() || !available(context)) return
+        val content = CallClassification.alert(
+            context.getSharedPreferences("callguard_policy", 0).getBoolean(KEY, false),
+            policy.privateMode(), policy.mask() || policy.lockEnabled(),
+            !name.isNullOrBlank(), !number.isNullOrBlank()
+        )
+        val body = when (content) {
+            AlertContent.SUPPRESS -> return
+            AlertContent.GENERIC -> "CallGuard"
+            AlertContent.CONTACT -> name?.trim() ?: return
+            AlertContent.NUMBER -> number ?: return
+            AlertContent.WITHHELD -> "Número privado"
+        }
+        if (!available(context)) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         manager.createNotificationChannel(NotificationChannel(
             CHANNEL, "Identificación de llamadas", NotificationManager.IMPORTANCE_LOW
@@ -45,8 +56,6 @@ internal object CallIdentity {
             .putExtra(MainActivity.EXTRA_OPEN_ACTIVITY, true)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
         val title = if (direction == CallHistoryDirection.INCOMING) "Llamada entrante" else "Llamada saliente"
-        val body = if (policy.mask() || policy.lockEnabled()) "CallGuard"
-            else name?.trim()?.takeIf { it.isNotEmpty() } ?: number ?: "Número privado"
         manager.notify(ID, Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_callguard)
             .setContentTitle(title)

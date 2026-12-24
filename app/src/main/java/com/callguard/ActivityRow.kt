@@ -27,12 +27,15 @@ import androidx.compose.ui.graphics.luminance
 internal enum class HistoryFilter(val label: String) {
     ALL("Todas"), INCOMING("Entrantes"), OUTGOING("Salientes"), BLOCKED("Bloqueadas"), ALLOWED("Permitidas");
 
-    fun accepts(outcome: CallHistoryOutcome): Boolean = when (this) {
-        ALL -> true
-        OUTGOING -> outcome == CallHistoryOutcome.PLACED || outcome == CallHistoryOutcome.OUTGOING_DETECTED
-        INCOMING -> !OUTGOING.accepts(outcome)
-        BLOCKED -> outcome == CallHistoryOutcome.BLOCKED || outcome == CallHistoryOutcome.SILENCED
-        ALLOWED -> outcome == CallHistoryOutcome.ALLOWED || outcome == CallHistoryOutcome.INCOMING_DETECTED
+    fun accepts(outcome: CallHistoryOutcome): Boolean {
+        val category = CallClassification.category(outcome)
+        return when (this) {
+            ALL -> true
+            OUTGOING -> category == CallCategory.OUTGOING
+            INCOMING -> category != CallCategory.OUTGOING
+            BLOCKED -> category == CallCategory.BLOCKED || category == CallCategory.SILENCED
+            ALLOWED -> category == CallCategory.INCOMING
+        }
     }
 }
 
@@ -42,12 +45,12 @@ internal fun ActivityRow(
     onBlock: () -> Unit, onAllow: () -> Unit
 ) {
     val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
-    val (label, icon, tint) = when (entry.outcome) {
-        CallHistoryOutcome.BLOCKED -> Triple("Entrante · Bloqueada", Icons.Rounded.PhoneDisabled, if (light) Color(0xFFA21C31) else Color(0xFFFF929B))
-        CallHistoryOutcome.SILENCED -> Triple("Entrante · Silenciada", Icons.AutoMirrored.Rounded.VolumeOff, if (light) Color(0xFF804900) else Color(0xFFFFCD80))
-        CallHistoryOutcome.PLACED, CallHistoryOutcome.OUTGOING_DETECTED ->
+    val (label, icon, tint) = when (CallClassification.category(entry.outcome)) {
+        CallCategory.BLOCKED -> Triple("Entrante · Bloqueada", Icons.Rounded.PhoneDisabled, if (light) Color(0xFFA21C31) else Color(0xFFFF929B))
+        CallCategory.SILENCED -> Triple("Entrante · Silenciada", Icons.AutoMirrored.Rounded.VolumeOff, if (light) Color(0xFF804900) else Color(0xFFFFCD80))
+        CallCategory.OUTGOING ->
             Triple("Saliente", Icons.AutoMirrored.Rounded.CallMade, if (light) Color(0xFF1552A0) else Color(0xFF97C7FF))
-        else -> Triple("Entrante", Icons.AutoMirrored.Rounded.CallReceived, if (light) Color(0xFF00634C) else Color(0xFF71E5B1))
+        CallCategory.INCOMING -> Triple("Entrante", Icons.AutoMirrored.Rounded.CallReceived, if (light) Color(0xFF00634C) else Color(0xFF71E5B1))
     }
     val context = LocalContext.current
     val prefs = context.getSharedPreferences("callguard_policy",0)

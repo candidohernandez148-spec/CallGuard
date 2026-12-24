@@ -80,7 +80,7 @@ internal fun ActivityScreen() {
                 Text(historyEntries.size.toString(), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
             }
             if (historyEntries.isNotEmpty()) {
-                val incoming = historyEntries.count { it.direction == CallHistoryDirection.INCOMING }
+                val incoming = historyEntries.count { HistoryFilter.INCOMING.accepts(it.outcome) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     DirectionTotal("Entrantes", incoming, true)
@@ -186,7 +186,7 @@ internal fun historyGroups(entries: List<CallHistoryEntry>, filter: HistoryFilte
     if (!grouped) return matches.map { listOf(it) }
     return matches.withIndex().groupBy { (index, entry) ->
         val number = PhoneNumbers.toE164(entry.phoneNumber, region) ?: "unknown-$index"
-        Triple(number, entry.direction, entry.outcome)
+        Triple(number, entry.direction, CallClassification.category(entry.outcome))
     }.values.map { group -> group.map { it.value } }
 }
 

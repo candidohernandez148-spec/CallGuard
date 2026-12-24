@@ -19,9 +19,9 @@ class CallIdentityTest {
                 if (outgoing) CallHistoryDirection.OUTGOING else CallHistoryDirection.INCOMING, outcome)
         }
         fun groups(filter: HistoryFilter) = historyGroups(rows + rows, filter, "ana", true, "MX")
-        assertEquals(4, groups(HistoryFilter.INCOMING).size)
-        assertEquals(2, groups(HistoryFilter.OUTGOING).size)
-        assertTrue(groups(HistoryFilter.ALL).all { it.size == 2 })
+        assertEquals(3, groups(HistoryFilter.INCOMING).size)
+        assertEquals(1, groups(HistoryFilter.OUTGOING).size)
+        assertEquals(listOf(2, 2, 4, 4), groups(HistoryFilter.ALL).map { it.size }.sorted())
         assertTrue(groups(HistoryFilter.OUTGOING).all { it.first().direction == CallHistoryDirection.OUTGOING })
     }
 

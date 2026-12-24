@@ -1,6 +1,6 @@
 # CallGuard
 
-CallGuard is an Android-native call identification and screening app built with **Kotlin, Jetpack Compose, Android Telecom, and a small Rust number-matching library**. Its screening rules, allowlist, contact lookups, and histories are processed and stored locally on the device.
+CallGuard is an Android-native call identification and screening app built with **Kotlin, Jetpack Compose, Android Telecom, and a Rust library for number matching and call identification**. Its screening rules, allowlist, contact lookups, and histories are processed and stored locally on the device.
 
 ## Version 0.5.1
 
@@ -89,7 +89,7 @@ flowchart TB
     end
 
     subgraph Native["Native library"]
-        Rust["rust/src/lib.rs<br/>exact digit normalization and match"]
+        Rust["rust/src/lib.rs + identity.rs<br/>matching, classification and alert privacy"]
         JNI["libcallguard_native.so"]
     end
 
@@ -335,6 +335,18 @@ A worker evaluates incoming calls. If the decision is still pending after 3.5 se
 - **Números internacionales:** optionally reject valid numbers classified as belonging to another country. The call SIM country is preferred when available; network country is used only as a fallback. Unknown, invalid, or unclassifiable numbers are not guessed to be foreign. Known contacts, saved allowlist entries, and recent callbacks remain exceptions. On dual-SIM devices, the device region may not represent the SIM used for a particular call.
 - **Silenciar bloqueadas:** suppress the ringtone instead of rejecting the call. The call remains available in the phone app; silence is not a hard block.
 - **Avisos de bloqueo:** optionally show one quiet, updating local notification for rejected calls. Android 13 and later require notification permission for these alerts.
+
+## Rust and Kotlin identification
+
+Rust classifies current and legacy history outcomes and chooses whether an identification alert may show a contact name, a number, a generic label or nothing. Kotlin passes only status codes and availability flags for these decisions. It keeps contact details, permissions, Android Telecom and Compose on the Android side. The Kotlin fallback preserves privacy if the library is unavailable.
+
+To exercise the JNI entry points directly on a development host with JDK 21, run the following from the repository root. The host library is for JVM tests only. Android packaging builds its own libraries for all three supported ABIs.
+
+```bash
+cargo build --manifest-path rust/Cargo.toml
+CALLGUARD_REQUIRE_JNI=1 JAVA_TOOL_OPTIONS="-Djava.library.path=$PWD/rust/target/debug" \
+  gradle :app:testDebugUnitTest --tests '*NativeBridgeTest' --rerun-tasks -x buildRust
+```
 
 ## Activity and local history
 

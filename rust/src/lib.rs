@@ -1,3 +1,5 @@
+mod identity;
+
 use jni::objects::{JObject, JObjectArray, JString};
 use jni::sys::{jboolean, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
