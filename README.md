@@ -338,6 +338,10 @@ A worker evaluates incoming calls. If the decision is still pending after 3.5 se
 
 ## Activity and local history
 
+In **Protección**, select CallGuard as the Android screening app. Contact access is optional for identification by name. In **Ajustes → Identificar llamadas**, enable a silent 30-second notification for allowed incoming and detected outgoing calls. It shows a saved name or the available number. This setting is off by default. Private mode suppresses these alerts, and app lock or number masking hides caller details. Android controls which calls are delivered and when notifications appear.
+
+**Entrantes** includes allowed, rejected and silenced events. **Salientes** includes outgoing events. The two totals cover the retained history. **Agrupar** keeps different directions and outcomes separate.
+
 - **Ver más** shows another 20 events. **Borrar historial** clears both local histories and recent exception records after confirmation. It preserves manual lists and the system call log.
 - **Actividad** stores up to 200 incoming and outgoing screening events, sorted newest first.
 - Entries show the available contact display name, phone number, direction, event label, and timestamp. If Android supplies no caller number, the entry uses **Número privado**.
@@ -354,7 +358,7 @@ The manifest declares only:
 - `RECEIVE_BOOT_COMPLETED` lets Android persist the optional daily cleanup job across reboots.
 
 - `READ_CONTACTS`: optional. Requested only when the active policy needs contact matching or contact exceptions; also used for the contact count and resolving a caller's saved display name.
-- `POST_NOTIFICATIONS`: optional. Used for local filtered-call notifications on Android versions that require it.
+- `POST_NOTIFICATIONS`: optional. Used for local call identification and filtered-call notifications on Android versions that require it.
 
 CallGuard does **not** declare SMS permissions, `READ_CALL_LOG`, Accessibility, or notification-listener permissions. It does not become the default dialer or default SMS app.
 

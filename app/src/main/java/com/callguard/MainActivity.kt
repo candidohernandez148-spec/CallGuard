@@ -390,7 +390,7 @@ private fun CallGuardScreen(openActivityRequests: Int, vm: CallGuardViewModel, a
                 // La recuperación de permisos permanece disponible en Protección.
                 val contactsPermissionRequired = contactsRequired
                 val showPermissionSetup = !settings && selectedSection == CallGuardSection.PROTECTION &&
-                    (!roleGranted || (!contactsPermissionGranted && contactsPermissionRequired))
+                    (!roleGranted || !contactsPermissionGranted)
 
                 if (showPermissionSetup) {
                     Text(
@@ -404,7 +404,7 @@ private fun CallGuardScreen(openActivityRequests: Int, vm: CallGuardViewModel, a
                         modifier = Modifier.fillMaxWidth(),
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        if (!contactsPermissionGranted && contactsPermissionRequired) {
+                        if (!contactsPermissionGranted) {
                             Card(
                                 modifier = Modifier.fillMaxWidth(),
                                 shape = RoundedCornerShape(22.dp),
@@ -413,7 +413,7 @@ private fun CallGuardScreen(openActivityRequests: Int, vm: CallGuardViewModel, a
                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                     Text("CONTACTOS", fontSize = 11.sp, fontWeight = FontWeight.Bold,
                                         color = MaterialTheme.colorScheme.primary)
-                                    Text("Permite reconocer tus contactos", fontWeight = FontWeight.SemiBold)
+                                    Text(if (contactsPermissionRequired) "Permite reconocer tus contactos" else "Opcional · Mostrar nombres en llamadas entrantes y salientes", fontWeight = FontWeight.SemiBold)
                                     Button(
                                         onClick = {
                                             if (contactsPromptAttempted) {

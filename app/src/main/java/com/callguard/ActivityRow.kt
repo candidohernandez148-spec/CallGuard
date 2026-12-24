@@ -4,7 +4,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.CallMade
 import androidx.compose.material.icons.automirrored.rounded.VolumeOff
-import androidx.compose.material.icons.rounded.Call
+import androidx.compose.material.icons.automirrored.rounded.CallReceived
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PhoneDisabled
 import androidx.compose.material3.*
@@ -25,10 +25,12 @@ import kotlinx.coroutines.*
 import androidx.compose.ui.graphics.luminance
 
 internal enum class HistoryFilter(val label: String) {
-    ALL("Todas"), BLOCKED("Bloqueadas"), ALLOWED("Permitidas");
+    ALL("Todas"), INCOMING("Entrantes"), OUTGOING("Salientes"), BLOCKED("Bloqueadas"), ALLOWED("Permitidas");
 
-    fun accepts(outcome: CallHistoryOutcome) = when (this) {
+    fun accepts(outcome: CallHistoryOutcome): Boolean = when (this) {
         ALL -> true
+        OUTGOING -> outcome == CallHistoryOutcome.PLACED || outcome == CallHistoryOutcome.OUTGOING_DETECTED
+        INCOMING -> !OUTGOING.accepts(outcome)
         BLOCKED -> outcome == CallHistoryOutcome.BLOCKED || outcome == CallHistoryOutcome.SILENCED
         ALLOWED -> outcome == CallHistoryOutcome.ALLOWED || outcome == CallHistoryOutcome.INCOMING_DETECTED
     }
@@ -39,18 +41,19 @@ internal fun ActivityRow(
     entry: CallHistoryEntry, count: Int, onUnblock: () -> Unit, valid: Boolean, blocked: Boolean, canAllow: Boolean,
     onBlock: () -> Unit, onAllow: () -> Unit
 ) {
+    val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
     val (label, icon, tint) = when (entry.outcome) {
-        CallHistoryOutcome.BLOCKED -> Triple("Bloqueada", Icons.Rounded.PhoneDisabled, Color(0xFFFF929B))
-        CallHistoryOutcome.SILENCED -> Triple("Silenciada", Icons.AutoMirrored.Rounded.VolumeOff, Color(0xFFFFCD80))
+        CallHistoryOutcome.BLOCKED -> Triple("Entrante · Bloqueada", Icons.Rounded.PhoneDisabled, if (light) Color(0xFFA21C31) else Color(0xFFFF929B))
+        CallHistoryOutcome.SILENCED -> Triple("Entrante · Silenciada", Icons.AutoMirrored.Rounded.VolumeOff, if (light) Color(0xFF804900) else Color(0xFFFFCD80))
         CallHistoryOutcome.PLACED, CallHistoryOutcome.OUTGOING_DETECTED ->
-            Triple("Saliente", Icons.AutoMirrored.Rounded.CallMade, Color(0xFF97C7FF))
-        else -> Triple("Entrante", Icons.Rounded.Call, Color(0xFF71E5B1))
+            Triple("Saliente", Icons.AutoMirrored.Rounded.CallMade, if (light) Color(0xFF1552A0) else Color(0xFF97C7FF))
+        else -> Triple("Entrante", Icons.AutoMirrored.Rounded.CallReceived, if (light) Color(0xFF00634C) else Color(0xFF71E5B1))
     }
     val context = LocalContext.current
     val prefs = context.getSharedPreferences("callguard_policy",0)
     val masked = prefs.getBoolean("mask",false)
-    val name = entry.displayName ?: entry.phoneNumber.masked(masked)
-    val photo by produceState<android.graphics.Bitmap?>(null, entry.phoneNumber) {
+    val name = entry.displayName?.takeUnless { masked } ?: entry.phoneNumber.masked(masked)
+    val photo by produceState<android.graphics.Bitmap?>(null, entry.phoneNumber, masked) {
         value = null
         if (valid && !masked && prefs.getBoolean("photos",false)) {
             value = withContext(Dispatchers.IO) { contactPhoto(context, entry.phoneNumber) }
@@ -72,17 +75,20 @@ internal fun ActivityRow(
     }
     Row(Modifier.fillMaxWidth().then(swipe), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        photo?.let {
+        photo?.takeUnless { masked }?.let {
             androidx.compose.foundation.Image(it.asImageBitmap(),null,
                 Modifier.size(34.dp).clip(androidx.compose.foundation.shape.CircleShape))
-        } ?: Icon(icon, null, tint = tint, modifier = Modifier.size(22.dp))
+        } ?: Surface(shape = androidx.compose.foundation.shape.CircleShape, color = tint.copy(alpha = 0.12f)) {
+            Icon(icon, null, tint = tint, modifier = Modifier.padding(9.dp).size(22.dp))
+        }
         Column(Modifier.weight(1f)) {
             Text(if (count > 1) "$name · $count llamadas" else name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.bodyMedium)
-            if (entry.displayName != null && entry.phoneNumber != "Número privado") {
+            if (!masked && entry.displayName != null && entry.phoneNumber != "Número privado") {
                 Text(entry.phoneNumber.masked(masked), style = MaterialTheme.typography.bodySmall)
             }
             val date = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(entry.timestamp))
-            Text("$label · $date", color = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) Color(0xFF32455E) else tint, style = MaterialTheme.typography.labelMedium)
+            Text(label, color = tint, style = MaterialTheme.typography.labelMedium)
+            Text(date, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             if (entry.reason.isNotEmpty()) Text(entry.reason, style = MaterialTheme.typography.labelSmall)
             if (blocked) Text("En lista negra", style = MaterialTheme.typography.labelSmall)
         }
