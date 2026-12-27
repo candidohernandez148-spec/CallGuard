@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     outputs:
-      apk: ${{ steps.choose.outputs.apk }}
+      signed: ${{ steps.choose.outputs.signed }}
     env:
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
       ANDROID_HOME: /usr/local/lib/android/sdk
@@ -122,9 +122,9 @@ jobs:
         id: choose
         run: |
           if [ "${RELEASE_SIGNING:-false}" = true ]; then
-            echo 'apk=CallGuard-release-signed' >> "$GITHUB_OUTPUT"
+            echo 'signed=true' >> "$GITHUB_OUTPUT"
           else
-            echo 'apk=CallGuard-debug' >> "$GITHUB_OUTPUT"
+            echo 'signed=false' >> "$GITHUB_OUTPUT"
           fi
 
       - name: Upload debug APK
@@ -155,10 +155,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ needs.build.outputs.apk }}
+          name: ${{ needs.build.outputs.signed == 'true' && 'CallGuard-release-signed' || 'CallGuard-debug' }}
           path: apk
       - name: Obtain previous signed release for upgrade testing when available
-        if: github.event_name == 'push' && needs.build.outputs.apk == 'CallGuard-release-signed'
+        if: github.event_name == 'push' && needs.build.outputs.signed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
