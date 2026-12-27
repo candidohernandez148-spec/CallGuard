@@ -23,7 +23,7 @@ internal object CallIdentity {
     const val CHANNEL = "callguard_identity"
     private const val ID = 4103
 
-    fun clear(context: Context) {
+    @Synchronized fun clear(context: Context) {
         context.getSystemService(NotificationManager::class.java)?.cancel(ID)
     }
 
@@ -33,7 +33,7 @@ internal object CallIdentity {
             manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
     }
 
-    fun show(context: Context, policy: CallPolicy, direction: CallHistoryDirection,
+    @Synchronized fun show(context: Context, policy: CallPolicy, direction: CallHistoryDirection,
              name: String?, number: String?) {
         val content = CallClassification.alert(
             context.getSharedPreferences("callguard_policy", 0).getBoolean(KEY, false),

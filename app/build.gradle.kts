@@ -27,8 +27,8 @@ android {
         applicationId = "com.callguard"
         minSdk = 29
         targetSdk = 35
-        versionCode = 7
-        versionName = "0.5.1"
+        versionCode = 8
+        versionName = "0.5.2"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -69,6 +69,9 @@ android {
             it.maxHeapSize = "2g"
             it.testLogging { exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL; events("failed", "skipped", "passed") }
             it.useJUnit()
+            if (System.getenv("CALLGUARD_REQUIRE_JNI") == "1") {
+                it.systemProperty("java.library.path", rootProject.file("rust/target/debug").absolutePath)
+            }
             it.systemProperty("robolectric.dependency.repo.url", System.getenv("ANDROID_TEST_MAVEN") ?: "https://repo.maven.apache.org/maven2")
         }
     }

@@ -52,7 +52,7 @@ internal object CountryCode {
         return runCatching {
             // parse() understands region-specific international dialing prefixes (e.g. 011 in
             // the NANP and 00 in Mexico) without relying on package-private metadata APIs.
-            val parsed = phoneUtil.parse(raw, region)
+            val parsed = phoneUtil.parse(PhoneNumbers.normalizeMexico(raw), region)
             val parsedRegion = phoneUtil.getRegionCodeForNumber(parsed)
             phoneUtil.isValidNumber(parsed) && parsedRegion != null &&
                 parsedRegion != "ZZ" && !isSameDomesticArea(parsedRegion, region)

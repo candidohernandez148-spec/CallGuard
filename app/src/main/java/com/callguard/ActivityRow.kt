@@ -56,10 +56,10 @@ internal fun ActivityRow(
     val prefs = context.getSharedPreferences("callguard_policy",0)
     val masked = prefs.getBoolean("mask",false)
     val name = entry.displayName?.takeUnless { masked } ?: entry.phoneNumber.masked(masked)
-    val photo by produceState<android.graphics.Bitmap?>(null, entry.phoneNumber, masked) {
+    val photo by produceState<android.graphics.Bitmap?>(null, entry.phoneNumber, entry.canonicalNumber, masked) {
         value = null
         if (valid && !masked && prefs.getBoolean("photos",false)) {
-            value = withContext(Dispatchers.IO) { contactPhoto(context, entry.phoneNumber) }
+            value = withContext(Dispatchers.IO) { contactPhoto(context, entry.canonicalNumber ?: entry.phoneNumber) }
         }
     }
     var confirm by remember(entry,blocked) { mutableStateOf(false) }

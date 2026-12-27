@@ -8,6 +8,10 @@ class NativeBridgeTest {
         // Set CALLGUARD_REQUIRE_JNI=1 when testing with the host Rust library.
         // Direct calls must then succeed even if Kotlin could recover from a missing symbol.
         val native = if (System.getenv("CALLGUARD_REQUIRE_JNI") == "1") NativeFilter() else null
+        if (native != null) {
+            assertEquals(true, native.nativeShouldAllow("+529981234567", arrayOf("+52 998 123 4567")))
+            assertEquals(false, native.nativeShouldAllow("+529981234567", arrayOf("+52 999 123 4567")))
+        }
         val outcomes = listOf(CallHistoryOutcome.INCOMING_DETECTED, CallHistoryOutcome.OUTGOING_DETECTED,
             CallHistoryOutcome.BLOCKED, CallHistoryOutcome.SILENCED, CallHistoryOutcome.ALLOWED,
             CallHistoryOutcome.PLACED)

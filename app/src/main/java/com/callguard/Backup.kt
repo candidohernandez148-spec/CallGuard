@@ -39,7 +39,7 @@ internal object Backup {
         check(CipherBox.open(key,"CallGuard-1",encrypted).contentEquals(bytes))
         return salt + encrypted
     }
-    fun restore(ctx: Context, pass: String, bytes: ByteArray) {
+    fun restore(ctx: Context, pass: String, bytes: ByteArray, recoverDamaged: Boolean = false) {
         require(bytes.size in 44..4_000_044)
         val data = JSONObject(String(CipherBox.open(derive(pass,bytes.copyOf(16)),"CallGuard-1",
             bytes.copyOfRange(16,bytes.size)), Charsets.UTF_8))
@@ -66,7 +66,20 @@ internal object Backup {
                 value
             }
         }
-        val vault = Vault.of(ctx)
+        if (recoverDamaged) {
+            Vault.recoverIntoNewDatabase(ctx, changes, edit)
+        } else {
+            applyImport(ctx, Vault.of(ctx), edit, prefs, changes)
+        }
+        BlockedCallNotifier.clear(ctx)
+        ContactsRepository.invalidate()
+        GuardWidget.refresh(ctx)
+    }
+
+    private fun applyImport(ctx: Context, vault: Vault,
+                            edit: android.content.SharedPreferences.Editor,
+                            prefs: android.content.SharedPreferences,
+                            changes: List<Pair<String, Set<String>>>) {
         synchronized(vault) {
             // The SQLite marker and restored collections commit together. An interrupted
             // import with no matching marker must roll preferences back on next open.
@@ -81,9 +94,6 @@ internal object Backup {
                 recover(ctx,vault)
             }
         }
-        BlockedCallNotifier.clear(ctx)
-        ContactsRepository.invalidate()
-        GuardWidget.refresh(ctx)
     }
 
     fun recover(ctx: Context, vault: Vault) {
@@ -106,7 +116,7 @@ internal object Backup {
 }
 
 @Composable
-internal fun BackupControls(vm: CallGuardViewModel) {
+internal fun BackupControls(vm: CallGuardViewModel, recoverDamaged: Boolean = false) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     var pass by remember { mutableStateOf("") }
@@ -133,7 +143,7 @@ internal fun BackupControls(vm: CallGuardViewModel) {
                             }
                             result.toByteArray()
                         }
-                        Backup.restore(ctx,password,bytes)
+                        Backup.restore(ctx,password,bytes,recoverDamaged)
                     } else {
                         val bytes = Backup.export(ctx,password)
                         checkNotNull(ctx.contentResolver.openOutputStream(uri,"wt")).use { it.write(bytes) }
@@ -152,10 +162,7 @@ internal fun BackupControls(vm: CallGuardViewModel) {
                 }
                 vm.pendingFile = null
                 if (importing) {
-                    val prefs = ctx.getSharedPreferences("callguard_policy",0)
-                    vm.select(AppTheme.valueOf(prefs.getString("theme","AMOLED")!!))
-                    vm.switchProfile(Profile.read(prefs.getString("profile",null)))
-                    vm.setAccentColor(prefs.getInt("accent",0))
+                    vm.reloadPreferences()
                     (ctx as? MainActivity)?.recreate()
                     "Configuración restaurada"
                 } else "Copia cifrada guardada"
@@ -163,11 +170,11 @@ internal fun BackupControls(vm: CallGuardViewModel) {
             busy = false
         }
     }
-    val file = vm.pendingFile
+    val file = vm.pendingFile?.takeIf { !recoverDamaged || it.second }
     PolicyGroup("Copia cifrada") {
         Text("Guarda reglas generales, tema y listas. No incluye historial, bloqueo de acceso, líneas ni permisos temporales.")
         if (file == null) {
-            OutlinedButton({ (ctx as? MainActivity)?.pickBackup(false) },enabled = !busy) { Text("Exportar") }
+            if (!recoverDamaged) OutlinedButton({ (ctx as? MainActivity)?.pickBackup(false) },enabled = !busy) { Text("Exportar") }
             OutlinedButton({ (ctx as? MainActivity)?.pickBackup(true) },enabled = !busy) { Text("Importar") }
         } else {
             OutlinedTextField(pass,{pass = it},label = { Text("Clave de 12 caracteres o más") },
@@ -181,7 +188,9 @@ internal fun BackupControls(vm: CallGuardViewModel) {
         if (status.isNotEmpty()) Text(status)
     }
     if (confirm) AlertDialog(onDismissRequest = {confirm = false},title = {Text("¿Reemplazar listas y reglas generales?")},
-        text = {Text("Los cambios se aplicarán al abrir una copia válida.")},
+        text = {Text(if (recoverDamaged)
+            "Se verificará la copia y se abrirá una base nueva. La base anterior se conservará aparte. No se recuperarán el historial, las líneas ni los permisos temporales."
+            else "Los cambios se aplicarán al abrir una copia válida.")},
         confirmButton = {Button({confirm = false; transfer(file?.first,true)}) { Text("Reemplazar") }},
         dismissButton = {TextButton({confirm = false}) {Text("Cancelar")}})
 }

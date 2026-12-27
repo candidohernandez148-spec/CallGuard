@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.*
 
 internal fun String.masked(hide: Boolean) =
-    if (hide && count(Char::isDigit) >= 5) "••• " + filter(Char::isDigit).takeLast(3) else this
+    if (hide && count(Char::isDigit) > 3) "••• " + filter(Char::isDigit).takeLast(3) else this
 
 internal object Diagnostics {
     fun record(ctx: Context, ms: Long, reason: String) {
@@ -82,7 +82,7 @@ internal fun ExtraControls() {
             prefix = ""
         },enabled = prefix.matches(Regex("[+][1-9][0-9]{1,11}"))) { Text("Bloquear prefijo") }
         prefixes.forEach { item ->
-            TextButton({ prefixes = prefixes - item; rules.replace("prefixes",prefixes) }) { Text("Quitar $item") }
+            TextButton({ prefixes = prefixes - item; rules.replace("prefixes",prefixes) }) { Text("Quitar " + item.masked(policy.mask())) }
         }
     }
     Fold("Líneas detectadas") {

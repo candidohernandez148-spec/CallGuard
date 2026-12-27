@@ -138,15 +138,27 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 } else {
-                    val ready by androidx.compose.runtime.produceState<Boolean?>(null) {
-                        value = withContext(Dispatchers.IO) { runCatching {
+                    var attempt by remember { mutableIntStateOf(0) }
+                    val ready by androidx.compose.runtime.produceState<Boolean?>(null, attempt) {
+                        value = null
+                        val opened = withContext(Dispatchers.IO) { runCatching {
                             Vault.of(applicationContext).get("blocked_history")
                             true
                         }.getOrDefault(false) }
+                        if (opened) vm.reloadPreferences()
+                        value = opened
                     }
                     when (ready) {
                         true -> CallGuardScreen(openActivityRequests, vm) { authenticate(it) }
-                        false -> Surface(Modifier.fillMaxSize()) { Text("No se pudo abrir el almacenamiento cifrado. Reinicia y vuelve a intentar.", Modifier.padding(36.dp)) }
+                        false -> Surface(Modifier.fillMaxSize()) {
+                            Column(Modifier.windowInsetsPadding(WindowInsets.safeDrawing)
+                                .verticalScroll(rememberScrollState()).padding(24.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                Text("No se pudo abrir el almacenamiento cifrado. Reintenta antes de recuperar una copia.")
+                                Button(onClick = { attempt++ }) { Text("Reintentar") }
+                                BackupControls(vm, recoverDamaged = true)
+                            }
+                        }
                         null -> Surface(Modifier.fillMaxSize()) {}
                     }
                 }
@@ -228,6 +240,10 @@ private fun CallGuardScreen(openActivityRequests: Int, vm: CallGuardViewModel, a
         val policyPreferences = context.getSharedPreferences("callguard_policy", Context.MODE_PRIVATE)
         val policyListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == "changed_blocked_history") blockedCount = policy.todayBlocked()
+            if (key == "changed_accounts") {
+                contactsRequired = policy.needsContacts()
+                protectionStatus = protectionStatusText(policy, roleGranted, contactsPermissionGranted)
+            }
             if (key?.startsWith("changed_") == true || key == "latency" || key == "errors")
                 return@OnSharedPreferenceChangeListener
             protectionEnabled = policy.isEnabled()
@@ -506,6 +522,3 @@ private fun isCallScreeningRoleGranted(context: Context): Boolean {
     return manager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING) &&
         manager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)
 }
-
-private fun CallPolicy.needsContacts() = isEnabled() &&
-    (rotatingProtection() || CallDecision.requiresContactsPermission(allowMode(), blockForeignEnabled(), favoritesOnlyEnabled()))

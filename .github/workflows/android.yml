@@ -18,6 +18,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    outputs:
+      apk: ${{ steps.choose.outputs.apk }}
     env:
       ANDROID_SDK_ROOT: /usr/local/lib/android/sdk
       ANDROID_HOME: /usr/local/lib/android/sdk
@@ -111,6 +113,20 @@ jobs:
             gradle :app:assembleRelease
           fi
 
+      - name: Check Kotlin and Rust in an isolated JVM
+        run: |
+          cargo build --locked --manifest-path rust/Cargo.toml
+          CALLGUARD_REQUIRE_JNI=1 gradle :app:testDebugUnitTest --tests '*NativeBridgeTest' -x buildRust
+
+      - name: Choose the APK actually produced
+        id: choose
+        run: |
+          if [ "${RELEASE_SIGNING:-false}" = true ]; then
+            echo 'apk=CallGuard-release-signed' >> "$GITHUB_OUTPUT"
+          else
+            echo 'apk=CallGuard-debug' >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
         with:
@@ -139,10 +155,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ github.event_name == 'pull_request' && 'CallGuard-debug' || 'CallGuard-release-signed' }}
+          name: ${{ needs.build.outputs.apk }}
           path: apk
       - name: Obtain previous signed release for upgrade testing when available
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && needs.build.outputs.apk == 'CallGuard-release-signed'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

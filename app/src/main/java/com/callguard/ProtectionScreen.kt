@@ -58,10 +58,9 @@ internal fun ProtectionScreen() {
             pausedUntil = 0L
         }
     }
-    val allowlist = remember { CallGuardPreferences(context) }
+    val saved = rememberNumberList(false, policy.ownRegion)
     var numberInput by remember { mutableStateOf("") }
     var numberInputError by remember { mutableStateOf<String?>(null) }
-    var savedNumbers by remember { mutableStateOf(allowlist.getAllowedNumbers()) }
 
     DisposableEffect(context) {
         val prefs = context.getSharedPreferences("callguard_policy", 0)
@@ -119,26 +118,19 @@ internal fun ProtectionScreen() {
                         onClick = {
                             if (!PhoneNumbers.isValidPhoneNumber(numberInput, CountryCode.ownRegion(context))) {
                                 numberInputError = "Introduce un número de teléfono válido"
-                            } else if (allowlist.addAllowedNumber(numberInput)) {
-                                savedNumbers = allowlist.getAllowedNumbers()
-                                numberInput = ""
-                                numberInputError = null
                             } else {
-                                numberInputError = "Este número ya está en tu lista"
+                                val input = numberInput
+                                saved.change(input, true) {
+                                    if (input == numberInput) numberInput = ""
+                                    numberInputError = null
+                                }
                             }
                         },
-                        enabled = numberInput.any(Char::isDigit)
+                        enabled = !saved.busy && numberInput.any(Char::isDigit)
                     ) { Text("Añadir") }
                 }
-                savedNumbers.forEach { saved ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(PhoneNumbers.displayFormat(saved).masked(policy.mask()), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                        OutlinedButton(onClick = {
-                            allowlist.removeAllowedNumber(saved)
-                            savedNumbers = allowlist.getAllowedNumbers()
-                        }) { Text("Quitar") }
-                    }
-                }
+                saved.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                NumberPage(saved, policy.mask())
             }
         }
         if (CallDecision.exceptionsEnabled(CallPolicy.AllowMode.values()[mode], strictContacts)) PolicyGroup(title = "Excepciones", modifier = Modifier.fillMaxWidth()) {
