@@ -78,7 +78,7 @@ internal class AdvancedRules(context: Context) {
         val exceptions = CallDecision.exceptionsEnabled(mode, policy.strictContacts())
         if (exceptions && lists.isAllowedNumber(number, matcher, region, normalized)) return Verdict(true, "Mi lista")
         val permission = ctx.checkSelfPermission(android.Manifest.permission.READ_CONTACTS) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        val favorites = policy.favoritesOnlyEnabled() && permission
+        val favorites = policy.favoritesOnlyEnabled()
         val check = prefs.getBoolean("anti_burst",false) || policy.rotatingProtection() || CallDecision.requiresContactsPermission(mode, policy.blockForeignEnabled(), favorites)
         val caller = if (permission && check) ContactsRepository.lookupMatch(ctx, number, signal) else null
         signal.throwIfCanceled()
@@ -95,6 +95,7 @@ internal class AdvancedRules(context: Context) {
             favorites && !favorite,foreign,contact,recent,repeated)
         val why = when {
             burstReason != null -> burstReason
+            favorites && !permission -> "Sin acceso a favoritos"
             favorites && !favorite -> "No es favorito"
             foreign -> "Internacional desconocido"
             !allowed && mode == CallPolicy.AllowMode.SAVED_LIST -> "Fuera de Mi lista"

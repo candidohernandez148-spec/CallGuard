@@ -11,23 +11,23 @@ internal class CallGuardPreferences(context: Context) {
             .toList()
             .sorted()
 
-    fun addAllowedNumber(number: String): Boolean {
+    fun addAllowedNumber(number: String): Boolean = synchronized(vault) {
         val region = CountryCode.ownRegion(appContext)
         // Store E.164 so a saved national-format number keeps its meaning if the SIM changes.
         // Older entries saved as typed still match through PhoneNumbers.matches().
-        val canonical = PhoneNumbers.toE164(number, region) ?: return false
+        val canonical = PhoneNumbers.toE164(number, region) ?: return@synchronized false
 
         val current = vault.get(KEY_ALLOWED_NUMBERS)
             .toMutableSet()
         val alreadyExists = canonical in current || vault.legacyNumbers(KEY_ALLOWED_NUMBERS).any { PhoneNumbers.matches(it, canonical, region) }
-        if (alreadyExists) return false
+        if (alreadyExists) return@synchronized false
 
         current.add(canonical)
         vault.put(KEY_ALLOWED_NUMBERS to current)
-        return true
+        true
     }
 
-    fun removeAllowedNumber(number: String) {
+    fun removeAllowedNumber(number: String) = synchronized(vault) {
         val current = vault.get(KEY_ALLOWED_NUMBERS)
             .toMutableSet()
         current.remove(number)
@@ -40,18 +40,18 @@ internal class CallGuardPreferences(context: Context) {
             .toList()
             .sorted()
 
-    fun addBlockedNumber(number: String): Boolean {
+    fun addBlockedNumber(number: String): Boolean = synchronized(vault) {
         val region = CountryCode.ownRegion(appContext)
-        val canonical = PhoneNumbers.toE164(number, region) ?: return false
+        val canonical = PhoneNumbers.toE164(number, region) ?: return@synchronized false
         val current = vault.get(KEY_BLOCKED_NUMBERS)
             .toMutableSet()
-        if (canonical in current || vault.legacyNumbers(KEY_BLOCKED_NUMBERS).any { PhoneNumbers.matches(it, canonical, region) }) return false
+        if (canonical in current || vault.legacyNumbers(KEY_BLOCKED_NUMBERS).any { PhoneNumbers.matches(it, canonical, region) }) return@synchronized false
         current.add(canonical)
         vault.put(KEY_BLOCKED_NUMBERS to current)
-        return true
+        true
     }
 
-    fun removeBlockedNumber(number: String) {
+    fun removeBlockedNumber(number: String) = synchronized(vault) {
         val current = vault.get(KEY_BLOCKED_NUMBERS)
             .toMutableSet()
         current.remove(number)

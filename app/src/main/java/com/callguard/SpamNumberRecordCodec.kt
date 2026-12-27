@@ -16,7 +16,8 @@ internal object SpamNumberRecordCodec {
         }
         if (parts.firstOrNull() != "v2" || parts.size != 5) return null
         val category = runCatching { SpamCategory.valueOf(parts[1]) }.getOrNull() ?: return null
-        val timestamp = parts[2].toLongOrNull()?.takeIf { it > 0L } ?: return null
+        // v1 reports were migrated with 0 to represent an unknown time.
+        val timestamp = parts[2].toLongOrNull()?.takeIf { it >= 0L } ?: return null
         val source = runCatching { SpamReportSource.valueOf(parts[3]) }.getOrNull() ?: return null
         val number = canonicalE164(parts[4]) ?: return null
         return ReportedSpamNumber(number, category, timestamp, source)

@@ -28,12 +28,14 @@ internal object CipherBox {
 }
 
 /** One authenticated SQLite snapshot per bounded collection. Never write plaintext to SQLite. */
-internal class Vault private constructor(private val app: Context) :
-    SQLiteOpenHelper(app, "guard.db", null, 2, android.database.DatabaseErrorHandler {
+internal class Vault private constructor(private val app: Context, private val file: String) :
+    SQLiteOpenHelper(app, file, null, 2, android.database.DatabaseErrorHandler {
         // Preserve a damaged database for recovery rather than deleting user data.
         app.getSharedPreferences("callguard_policy",0).edit().putBoolean("storage_error",true).apply()
     }) {
-    private val secret by lazy { keyProvider() }
+    private val secret by lazy {
+        if (file == ORIGINAL) keyProvider() else recoveryKeyProvider("$ALIAS.$file")
+    }
     private var migrating = true
     private val cache = HashMap<String, Set<String>>()
     private val legacy = HashMap<String, List<String>>()
@@ -128,23 +130,58 @@ internal class Vault private constructor(private val app: Context) :
 
     companion object {
         private const val ALIAS = "callguard.collections.v1"
-        internal var keyProvider: () -> SecretKey = {
+        private const val ORIGINAL = "guard.db"
+        private const val ACTIVE_DB = "active_guard_db"
+        internal var keyProvider: () -> SecretKey = { androidKey(ALIAS) }
+        internal var recoveryKeyProvider: (String) -> SecretKey = ::androidKey
+
+        private fun androidKey(alias: String): SecretKey {
             val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
-            (store.getKey(ALIAS, null) as? SecretKey) ?: KeyGenerator.getInstance("AES", "AndroidKeyStore").run {
-                init(KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+            return (store.getKey(alias, null) as? SecretKey) ?: KeyGenerator.getInstance("AES", "AndroidKeyStore").run {
+                init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
                     .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
                     .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE).setKeySize(256).build())
                 generateKey()
             }
         }
         private var instance: Vault? = null
+        /**
+         * Called only after explicit recovery confirmation and backup validation.
+         * Never replace an open vault or overwrite the original database. The selector
+         * and settings change in one preferences commit after a full read-back.
+         */
+        @Synchronized fun recoverIntoNewDatabase(
+            ctx: Context,
+            changes: List<Pair<String, Set<String>>>,
+            edit: android.content.SharedPreferences.Editor
+        ) {
+            val app = ctx.applicationContext
+            check(instance?.app !== app) { "Storage is already open" }
+            val file = "guard-${java.util.UUID.randomUUID()}.db"
+            val fresh = Vault(app, file)
+            try {
+                fresh.commitSets(changes) {}
+                fresh.verify()
+                for ((key, values) in changes) check(fresh.get(key) == values)
+                check(edit.putString(ACTIVE_DB, file)
+                    .remove("restore_pending").remove("restore_before")
+                    .putBoolean("storage_recovered", true).commit())
+                fresh.migrating = false
+                instance = fresh
+            } catch (failure: Exception) {
+                fresh.close()
+                throw failure
+            }
+        }
+
         @Synchronized fun of(context: Context): Vault {
             val app = context.applicationContext
             instance?.takeIf { it.app === app }?.let { return it }
-            val next = Vault(app)
+            val file = app.getSharedPreferences("callguard_policy", 0).getString(ACTIVE_DB, null) ?: ORIGINAL
+            val next = Vault(app, file)
             try {
                 next.verify()
-                next.migrate()
+                if (file == ORIGINAL) next.migrate()
                 Backup.recover(app,next)
                 next.migrating = false
                 instance = next

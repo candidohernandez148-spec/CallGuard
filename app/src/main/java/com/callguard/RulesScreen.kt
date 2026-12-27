@@ -62,11 +62,11 @@ internal fun RulesScreen() {
     }
     var startMinute by remember { mutableIntStateOf(policy.scheduleStart()) }
     var endMinute by remember { mutableIntStateOf(policy.scheduleEnd()) }
-    val allowlist = remember { CallGuardPreferences(context) }
+    val denied = rememberNumberList(true, policy.ownRegion)
     val regionForInput = policy.ownRegion
     var blockedInput by remember { mutableStateOf("") }
     var blockedInputError by remember { mutableStateOf<String?>(null) }
-    var blockedNumbers by remember { mutableStateOf(allowlist.getBlockedNumbers()) }
+    val blockedNumbers = denied.rows
     var favoritesOnly by remember { mutableStateOf(policy.favoritesOnlyEnabled()) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
@@ -106,15 +106,15 @@ internal fun RulesScreen() {
                     onClick = {
                         if (!PhoneNumbers.isValidPhoneNumber(blockedInput, regionForInput)) {
                             blockedInputError = "Introduce un número válido"
-                        } else if (allowlist.addBlockedNumber(blockedInput)) {
-                            blockedNumbers = allowlist.getBlockedNumbers()
-                            blockedInput = ""
-                            blockedInputError = null
                         } else {
-                            blockedInputError = "Número inválido o ya registrado"
+                            val input = blockedInput
+                            denied.change(input, true) {
+                                if (input == blockedInput) blockedInput = ""
+                                blockedInputError = null
+                            }
                         }
                     },
-                    enabled = blockedInput.any(Char::isDigit)
+                    enabled = !denied.busy && blockedInput.any(Char::isDigit)
                 ) { Text("Añadir") }
             }
             var expanded by remember { mutableStateOf(false) }
@@ -123,20 +123,9 @@ internal fun RulesScreen() {
                     Text(if (expanded) "Ocultar lista" else "Ver lista (" + blockedNumbers.size + ")")
                 }
             }
-            if (expanded) blockedNumbers.forEach { blocked ->
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        PhoneNumbers.displayFormat(blocked).masked(policy.mask()),
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    OutlinedButton(onClick = {
-                        allowlist.removeBlockedNumber(blocked)
-                        blockedNumbers = allowlist.getBlockedNumbers()
-                    }) { Text("Quitar") }
-                }
-            }
-            if (blockedNumbers.isEmpty()) {
+            denied.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            if (expanded) NumberPage(denied, policy.mask())
+            if (denied.loaded && blockedNumbers.isEmpty()) {
                 Text("Todavía no tienes números bloqueados manualmente.", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
@@ -155,7 +144,10 @@ internal fun RulesScreen() {
                 icon = Icons.Rounded.Contacts,
                 accent = AccentGreen,
                 title = "Solo favoritos",
-                subtitle = "Bloquear números que no estén marcados como favoritos",
+                subtitle = if (favoritesOnly && context.checkSelfPermission(Manifest.permission.READ_CONTACTS) !=
+                    android.content.pm.PackageManager.PERMISSION_GRANTED)
+                    "Sin contactos no se pueden verificar favoritos. Se bloquean también las devoluciones."
+                    else "Bloquear números que no estén marcados como favoritos",
                 checked = favoritesOnly,
                 onCheckedChange = {
                     favoritesOnly = it

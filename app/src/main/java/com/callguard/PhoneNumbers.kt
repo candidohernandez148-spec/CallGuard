@@ -67,7 +67,7 @@ internal object PhoneNumbers {
     }
 
     // Legacy Mexican mobile IDs carried an extra 1 after +52. Leave ten-digit NSNs intact.
-    private fun normalizeMexico(input: String): String {
+    internal fun normalizeMexico(input: String): String {
         val raw = input.trim()
         if (!raw.startsWith("+") || !isPhoneText(raw)) return raw
         val digits = raw.filter(Char::isDigit)

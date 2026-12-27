@@ -59,7 +59,7 @@ internal object ContactsRepository {
     }
 
     /** Returns the matching contact's display name without scanning the address book. */
-    fun lookupDisplayName(context: Context, number: String): String? {
+    fun lookupDisplayName(context: Context, number: String, signal: android.os.CancellationSignal): String? {
         if (number.isBlank()) return null
         val lookupUri = Uri.withAppendedPath(
             ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
@@ -69,9 +69,7 @@ internal object ContactsRepository {
             context.contentResolver.query(
                 lookupUri,
                 arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME),
-                null,
-                null,
-                null
+                null, null, null, signal
             )?.use { cursor ->
                 if (cursor.moveToFirst()) {
                     cursor.getString(cursor.getColumnIndexOrThrow(ContactsContract.PhoneLookup.DISPLAY_NAME))

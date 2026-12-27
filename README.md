@@ -2,6 +2,14 @@
 
 CallGuard is an Android-native call identification and screening app built with **Kotlin, Jetpack Compose, Android Telecom, and a Rust library for number matching and call identification**. Its screening rules, allowlist, contact lookups, and histories are processed and stored locally on the device.
 
+## Version 0.5.2
+
+The screening service completes pending import recovery before using the active profile. Blocked alerts require a newly saved event and respect private mode. When favorites are required, a recent callback alone cannot grant access without contact permission. Explicit exceptions retain their existing priority.
+
+History keeps the original number plus its international form when known at call time. Old national entries without reliable country information remain readable but are not automatically grouped or added to lists. To add such a number, use its full international form in Reglas or Mi lista. Lists show 20 entries per page.
+
+If both local copies are unreadable, retry opening storage first. The recovery screen accepts a password-protected CallGuard backup with explicit confirmation. It verifies a new database before switching to it and retains the original separately. History, detected lines and temporary permissions are not recovered. The app lock remains in force.
+
 ## Version 0.5.1
 
 Callback, repeat and burst tracking uses the active profile and the phone account supplied by Android. When the account is unavailable, the app uses a separate per-profile bucket. The prior version stored these short-lived exceptions without identifying their line or profile. They no longer grant access after updating. Existing call history, permanent lists and explicitly granted temporary permissions remain available.
@@ -292,7 +300,7 @@ References: [Android CallScreeningService API](https://developer.android.com/ref
 1. Android Telecom delivers an eligible incoming call to `CallGuardScreeningService`.
 2. CallGuard reads the current protection state, allow mode, schedule, pause state, exceptions, and saved allowlist.
 3. If contact access is granted and the selected rules need it, CallGuard looks up only the caller's number through Android's PhoneLookup provider. It does not need to import the full address book for each call.
-4. The number matcher first tries Rust's exact digit-normalization fast path, then uses Kotlin/libphonenumber for region-aware comparison.
+4. CallGuard checks the canonical E.164 set first. Legacy entries may require the Rust digit matcher and Kotlin/libphonenumber for regional equivalents.
 5. The policy decides whether to allow, reject, or silence the call. The Telecom response is sent before optional history persistence and notification work.
 6. The event is stored locally. If the call is rejected or silenced, it is also added to the filtered-call history.
 
@@ -344,7 +352,7 @@ To exercise the JNI entry points directly on a development host with JDK 21, run
 
 ```bash
 cargo build --manifest-path rust/Cargo.toml
-CALLGUARD_REQUIRE_JNI=1 JAVA_TOOL_OPTIONS="-Djava.library.path=$PWD/rust/target/debug" \
+CALLGUARD_REQUIRE_JNI=1 \
   gradle :app:testDebugUnitTest --tests '*NativeBridgeTest' --rerun-tasks -x buildRust
 ```
 
@@ -369,7 +377,7 @@ The manifest declares only:
 - `USE_BIOMETRIC` enables the optional local app lock with device credential fallback.
 - `RECEIVE_BOOT_COMPLETED` lets Android persist the optional daily cleanup job across reboots.
 
-- `READ_CONTACTS`: optional. Requested only when the active policy needs contact matching or contact exceptions; also used for the contact count and resolving a caller's saved display name.
+- `READ_CONTACTS`: optional. Used for contact rules, counts and identifying saved callers. You can grant it independently of the selected mode.
 - `POST_NOTIFICATIONS`: optional. Used for local call identification and filtered-call notifications on Android versions that require it.
 
 CallGuard does **not** declare SMS permissions, `READ_CALL_LOG`, Accessibility, or notification-listener permissions. It does not become the default dialer or default SMS app.
@@ -387,7 +395,7 @@ Without `READ_CONTACTS`, Android may withhold calls from saved contacts before t
 - `cargo-ndk` (`cargo install cargo-ndk`).
 - Gradle **8.9** for the current CI workflow.
 
-The Android app uses `minSdk 29`, `targetSdk 35`, `versionName 0.5.1`, and `versionCode 7`.
+The Android app uses `minSdk 29`, `targetSdk 35`, `versionName 0.5.2`, and `versionCode 8`.
 
 The Gradle `preBuild` task invokes `scripts/build-rust.sh`, which builds the Rust library for **arm64-v8a**, **armeabi-v7a**, and **x86_64** and places the JNI libraries under `app/src/main/jniLibs`.
 
@@ -412,7 +420,7 @@ The GitHub Actions workflow `.github/workflows/android.yml` runs on pushes to `m
 - On non-pull-request runs, the workflow also prepares the configured signing keystore and builds a signed Release APK.
 - Debug and signed Release APKs are uploaded as workflow artifacts when their corresponding build steps run.
 
-These are automated build and unit-test checks. The tests do not provision an emulator, connect a physical Android device, use a SIM, place or receive a real call, or interact with a carrier. A passing workflow verifies only the covered code paths; it is not a real-device or mobile-network certification. Physical-device testing must be performed separately.
+An Android 14 emulator checks launch, reboot, list persistence and synthetic incoming calls. These checks do not certify a physical device, outgoing carrier calls or dual-SIM behavior.
 
 ## Release signing in GitHub Actions
 

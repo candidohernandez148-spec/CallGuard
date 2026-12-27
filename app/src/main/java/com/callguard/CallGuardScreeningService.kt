@@ -60,6 +60,10 @@ class CallGuardScreeningService : CallScreeningService() {
         signal: CancellationSignal
     ) {
         val account = runCatching { details.accountHandle }.getOrNull()
+        // Finish a pending rollback before reading profile, privacy or callback settings.
+        if (getSharedPreferences("callguard_policy", 0).contains("restore_pending")) {
+            synchronized(Vault.of(this)) { /* wait for any concurrent import to finish */ }
+        }
         val policy = CallPolicy(this, account)
         var numberReadFailed = false
         val number = try {
@@ -86,7 +90,7 @@ class CallGuardScreeningService : CallScreeningService() {
                 val displayName = if (
                     number != null &&
                     checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
-                ) ContactsRepository.lookupDisplayName(this, number) else null
+                ) optionalName(number) else null
                 runCatching { CallIdentity.show(this, policy, CallHistoryDirection.OUTGOING, displayName, number) }
                 policy.recordCall(
                     timestamp = details.creationTimeMillis.takeIf { it > 0L } ?: System.currentTimeMillis(),
@@ -151,7 +155,7 @@ class CallGuardScreeningService : CallScreeningService() {
             val displayName = if (caller != null) caller.name else if (
                 number != null && !signal.isCanceled &&
                 checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
-            ) ContactsRepository.lookupDisplayName(this, number) else null
+            ) optionalName(number) else null
             if (allow) runCatching { CallIdentity.show(this, policy, CallHistoryDirection.INCOMING, displayName, number) }
             policy.recordCall(
                 timestamp = timestamp,
@@ -166,10 +170,28 @@ class CallGuardScreeningService : CallScreeningService() {
                 }
             )
             if (!allow) {
-                policy.addBlocked(number, silenced = silence, displayName = displayName, timestamp = timestamp)
-                if (!silence) BlockedCallNotifier.show(this, policy)
+                val saved = policy.addBlocked(number, silenced = silence, displayName = displayName, timestamp = timestamp)
+                if (!silence && saved != null) BlockedCallNotifier.show(this, policy, saved)
             }
         }.onFailure { Log.w(TAG, "Unable to record incoming call", it) }
+    }
+
+    // A stalled provider must not occupy all screening workers indefinitely.
+    private fun optionalName(number: String): String? {
+        val cancellation = CancellationSignal()
+        val task = try {
+            names.submit<String?> { ContactsRepository.lookupDisplayName(applicationContext, number, cancellation) }
+        } catch (_: RejectedExecutionException) {
+            return null
+        }
+        return try {
+            task.get(400, TimeUnit.MILLISECONDS)
+        } catch (failure: Exception) {
+            if (failure is InterruptedException) Thread.currentThread().interrupt()
+            task.cancel(true)
+            cancellation.cancel()
+            null
+        }
     }
 
     private fun phoneNumber(details: Call.Details): String? {
@@ -192,6 +214,9 @@ class CallGuardScreeningService : CallScreeningService() {
             setKeepAliveTime(30L, TimeUnit.SECONDS)
             allowCoreThreadTimeOut(true)
         }
+        val names = ThreadPoolExecutor(
+            0, 2, 30L, TimeUnit.SECONDS, java.util.concurrent.SynchronousQueue<Runnable>()
+        )
         val workers = ThreadPoolExecutor(
             3, 3, 30L, TimeUnit.SECONDS, ArrayBlockingQueue<Runnable>(8)
         ).apply { allowCoreThreadTimeOut(true) }

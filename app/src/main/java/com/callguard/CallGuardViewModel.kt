@@ -43,6 +43,12 @@ internal class CallGuardViewModel(app: Application) : AndroidViewModel(app) {
         cleanup()
     }
 
+    fun reloadPreferences() {
+        profile = Profile.read(prefs.getString("profile", null))
+        accent = prefs.getInt("accent", 0)
+        theme = AppTheme.entries.firstOrNull { it.name == prefs.getString("theme", "") } ?: AppTheme.AMOLED
+    }
+
     fun select(value: AppTheme) {
         theme = value
         prefs.edit().putString("theme", value.name).apply()

@@ -68,9 +68,8 @@ internal fun ActivityScreen() {
             owner?.lifecycle?.removeObserver(lifecycleObserver)
         }
     }
-    val allowlist = remember { CallGuardPreferences(context) }
-    var savedNumbers by remember { mutableStateOf(allowlist.getAllowedNumbers()) }
-    var blockedNumbers by remember { mutableStateOf(allowlist.getBlockedNumbers()) }
+    val saved = rememberNumberList(false, policy.ownRegion)
+    val denied = rememberNumberList(true, policy.ownRegion)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         PolicyGroup(title = "Historial de llamadas", modifier = Modifier.fillMaxWidth()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -114,19 +113,13 @@ internal fun ActivityScreen() {
                             Button(onClick = {
                                 confirmClear = false
                                 policy.clearHistory()
-                                BlockedCallNotifier.clear(context)
                             }) { Text("Borrar") }
                         },
                         dismissButton = { OutlinedButton(onClick = { confirmClear = false }) { Text("Cancelar") } }
                     )
                 }
                 val region = policy.ownRegion
-                val blockedIndex = remember(blockedNumbers, region) {
-                    blockedNumbers.mapNotNull { PhoneNumbers.toE164(it, region) }.toHashSet()
-                }
-                val savedIndex = remember(savedNumbers, region) {
-                    savedNumbers.mapNotNull { PhoneNumbers.toE164(it, region) }.toHashSet()
-                }
+                (denied.error ?: saved.error)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 var filter by remember { mutableStateOf(HistoryFilter.ALL) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     HistoryFilter.entries.forEach { option ->
@@ -143,27 +136,21 @@ internal fun ActivityScreen() {
                 filtered.take(visible).forEach { group ->
                     val entry = group.first()
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
-                    val canonical = remember(entry.phoneNumber, region) {
-                        PhoneNumbers.toE164(entry.phoneNumber, region)
+                    val canonical = remember(entry, region) {
+                        entry.identity(region)
                     }
                     ActivityRow(
                         entry = entry,
                         count = group.size,
                         onUnblock = {
-                            val stored = blockedNumbers.firstOrNull { PhoneNumbers.toE164(it, region) == canonical }
-                            if (stored != null) allowlist.removeBlockedNumber(stored)
-                            blockedNumbers = allowlist.getBlockedNumbers()
+                            canonical?.let { denied.index[it] }?.let { denied.change(it, false) }
                         },
-                        valid = canonical != null,
-                        blocked = canonical != null && canonical in blockedIndex,
-                        canAllow = canonical != null && canonical !in savedIndex &&
+                        valid = canonical != null && denied.loaded && !denied.busy,
+                        blocked = canonical != null && canonical in denied.index,
+                        canAllow = saved.loaded && !saved.busy && canonical != null && canonical !in saved.index &&
                             CallDecision.exceptionsEnabled(mode, strictContacts),
-                        onBlock = {
-                            if (allowlist.addBlockedNumber(entry.phoneNumber)) blockedNumbers = allowlist.getBlockedNumbers()
-                        },
-                        onAllow = {
-                            if (allowlist.addAllowedNumber(entry.phoneNumber)) savedNumbers = allowlist.getAllowedNumbers()
-                        }
+                        onBlock = { canonical?.let { denied.change(it, true) } },
+                        onAllow = { canonical?.let { saved.change(it, true) } }
                     )
                 }
                 if (visible < filtered.size) {
@@ -185,7 +172,7 @@ internal fun historyGroups(entries: List<CallHistoryEntry>, filter: HistoryFilte
     }
     if (!grouped) return matches.map { listOf(it) }
     return matches.withIndex().groupBy { (index, entry) ->
-        val number = PhoneNumbers.toE164(entry.phoneNumber, region) ?: "unknown-$index"
+        val number = entry.identity(region) ?: "unknown-$index"
         Triple(number, entry.direction, CallClassification.category(entry.outcome))
     }.values.map { group -> group.map { it.value } }
 }
