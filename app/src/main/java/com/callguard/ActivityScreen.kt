@@ -113,7 +113,6 @@ internal fun ActivityScreen() {
                             Button(onClick = {
                                 confirmClear = false
                                 policy.clearHistory()
-                                BlockedCallNotifier.clear(context)
                             }) { Text("Borrar") }
                         },
                         dismissButton = { OutlinedButton(onClick = { confirmClear = false }) { Text("Cancelar") } }

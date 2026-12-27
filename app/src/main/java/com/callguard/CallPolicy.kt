@@ -166,24 +166,24 @@ internal class CallPolicy(context: Context, private val account: android.telecom
         reason: String = ""
     ) {
         synchronized(storageLock) {
-        if (privateMode()) return
-        val value = number?.takeIf { it.isNotBlank() } ?: "Número privado"
-        val name = displayName?.trim()?.takeIf { it.isNotEmpty() && it != value }.orEmpty()
-        val canonical = number?.let { PhoneNumbers.toE164(it, ownRegion) }
-        val entries = vault.get(KEY_CALL_HISTORY).toMutableSet()
-        val prefix = "v1|" + timestamp.coerceAtLeast(0L) + "|" + direction.name + "|"
-        val encoded = encodeHistoryField(value)
-        if (entries.any { it.startsWith(prefix) && it.substringAfterLast('|') == encoded }) return
-        entries.add(listOf(
-            "v1", timestamp.coerceAtLeast(0L).toString(), direction.name, outcome.name,
-            encodeHistoryField(name), encodeHistoryField(reason), encodeHistoryField(canonical.orEmpty()), encodeHistoryField(value)
-        ).joinToString("|"))
-        while (entries.size > MAX_CALL_HISTORY) {
-            entries.minByOrNull { it.split('|').getOrNull(1)?.toLongOrNull() ?: Long.MAX_VALUE }
-                ?.let(entries::remove)
-        }
-        vault.put(KEY_CALL_HISTORY to entries)
+            if (privateMode()) return
+            val value = number?.takeIf { it.isNotBlank() } ?: "Número privado"
+            val name = displayName?.trim()?.takeIf { it.isNotEmpty() && it != value }.orEmpty()
+            val canonical = number?.let { PhoneNumbers.toE164(it, ownRegion) }
+            val entries = vault.get(KEY_CALL_HISTORY).toMutableSet()
+            val prefix = "v1|" + timestamp.coerceAtLeast(0L) + "|" + direction.name + "|"
+            val encoded = encodeHistoryField(value)
+            if (entries.any { it.startsWith(prefix) && it.substringAfterLast('|') == encoded }) return
+            entries.add(listOf(
+                "v1", timestamp.coerceAtLeast(0L).toString(), direction.name, outcome.name,
+                encodeHistoryField(name), encodeHistoryField(reason), encodeHistoryField(canonical.orEmpty()), encodeHistoryField(value)
+            ).joinToString("|"))
+            while (entries.size > MAX_CALL_HISTORY) {
+                entries.minByOrNull { it.split('|').getOrNull(1)?.toLongOrNull() ?: Long.MAX_VALUE }
+                    ?.let(entries::remove)
             }
+            vault.put(KEY_CALL_HISTORY to entries)
+        }
     }
 
     fun privateMode() = prefs.getBoolean("private_mode", false)
@@ -233,6 +233,7 @@ internal class CallPolicy(context: Context, private val account: android.telecom
         prefs.edit().remove("latency").remove("errors").apply()
         vault.put(KEY_CALL_HISTORY to emptySet(), KEY_BLOCKED_HISTORY to emptySet(),
             KEY_RECENT_BLOCKED to emptySet(), KEY_OUTGOING to emptySet(), "bursts" to emptySet())
+        BlockedCallNotifier.clear(appContext)
     }
 
     fun callHistory(): List<CallHistoryEntry> = synchronized(storageLock) {
@@ -255,25 +256,28 @@ internal class CallPolicy(context: Context, private val account: android.telecom
 
     fun addBlocked(number: String?, silenced: Boolean = false, displayName: String? = null, timestamp: Long = System.currentTimeMillis()): BlockedCallEntry? {
         synchronized(storageLock) {
-        if (privateMode()) return null
-        val value = number?.takeIf { it.isNotBlank() } ?: "Número privado"
-        val name = displayName?.trim()?.takeIf { it.isNotEmpty() && it != value }.orEmpty()
-        val old = vault.get(KEY_BLOCKED_HISTORY).toMutableSet()
-        if (old.any { it.startsWith("v2|$timestamp|") && it.substringAfterLast('|') == encodeHistoryField(value) }) return null
-        old.add(listOf(
-            "v2",
-            timestamp.toString(),
-            if (silenced) "S" else "B",
-            encodeHistoryField(name),
-            encodeHistoryField(value)
-        ).joinToString("|"))
-        while (old.size > MAX_HISTORY) {
-            old.minByOrNull { CallDecision.blockedEntryTimestamp(it) ?: Long.MIN_VALUE }?.let(old::remove)
-        }
-        vault.put(KEY_BLOCKED_HISTORY to old)
-        return BlockedCallEntry(timestamp, name.ifBlank { null }, value, silenced)
+            if (privateMode()) return null
+            val value = number?.takeIf { it.isNotBlank() } ?: "Número privado"
+            val name = displayName?.trim()?.takeIf { it.isNotEmpty() && it != value }.orEmpty()
+            val old = vault.get(KEY_BLOCKED_HISTORY).toMutableSet()
+            if (old.any { it.startsWith("v2|$timestamp|") && it.substringAfterLast('|') == encodeHistoryField(value) }) return null
+            old.add(listOf(
+                "v2",
+                timestamp.toString(),
+                if (silenced) "S" else "B",
+                encodeHistoryField(name),
+                encodeHistoryField(value)
+            ).joinToString("|"))
+            while (old.size > MAX_HISTORY) {
+                old.minByOrNull { CallDecision.blockedEntryTimestamp(it) ?: Long.MIN_VALUE }?.let(old::remove)
             }
+            vault.put(KEY_BLOCKED_HISTORY to old)
+            return BlockedCallEntry(timestamp, name.ifBlank { null }, value, silenced)
+        }
     }
+
+    // Vault updates this preference on each write, including pruning and clearing.
+    fun blockedHistoryVersion() = prefs.getLong("changed_$KEY_BLOCKED_HISTORY", 0L)
 
     fun blockedHistory(): List<BlockedCallEntry> = synchronized(storageLock) {
         vault.get(KEY_BLOCKED_HISTORY).mapNotNull(::parseHistoryEntry)

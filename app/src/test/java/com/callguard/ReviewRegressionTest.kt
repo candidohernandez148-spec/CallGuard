@@ -1,6 +1,7 @@
 package com.callguard
 
 import android.Manifest
+import android.app.Notification
 import android.app.NotificationManager
 import android.os.Build
 import android.os.CancellationSignal
@@ -58,6 +59,45 @@ class ReviewRegressionTest {
         BlockedCallNotifier.clear(app)
         assertNull(p.addBlocked("+12025550123"))
         BlockedCallNotifier.show(app, p, event)
+        assertTrue(manager.activeNotifications.isEmpty())
+    }
+
+    @Test fun clearingHistoryInvalidatesThePreviousAlert() {
+        if (Build.VERSION.SDK_INT >= 33) shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val policy = CallPolicy(app)
+        policy.setNotificationsEnabled(true)
+        val event = requireNotNull(policy.addBlocked(number, displayName = "Anterior"))
+        val version = policy.blockedHistoryVersion()
+        val manager = app.getSystemService(NotificationManager::class.java)!!
+        BlockedCallNotifier.show(app, policy, event)
+        assertEquals(1, manager.activeNotifications.size)
+        policy.clearHistory()
+        assertNotEquals(version, policy.blockedHistoryVersion())
+        assertTrue(manager.activeNotifications.isEmpty())
+        BlockedCallNotifier.show(app, policy, event)
+        assertTrue(manager.activeNotifications.isEmpty())
+    }
+
+    @Test fun identityAlertsShowDirectionAndRespectPrivacy() {
+        if (Build.VERSION.SDK_INT >= 33) shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val policy = CallPolicy(app)
+        val manager = app.getSystemService(NotificationManager::class.java)!!
+        prefs.edit().putBoolean(CallIdentity.KEY, true).apply()
+        fun expectAlert(title: String, text: String) {
+            val extras = manager.activeNotifications.single().notification.extras
+            assertEquals(title, extras.getCharSequence(Notification.EXTRA_TITLE)?.toString())
+            assertEquals(text, extras.getCharSequence(Notification.EXTRA_TEXT)?.toString())
+        }
+        CallIdentity.show(app, policy, CallHistoryDirection.INCOMING, "Contacto", number)
+        expectAlert("Llamada entrante", "Contacto")
+        CallIdentity.show(app, policy, CallHistoryDirection.OUTGOING, null, number)
+        expectAlert("Llamada saliente", number)
+        prefs.edit().putBoolean("mask", true).apply()
+        CallIdentity.show(app, policy, CallHistoryDirection.OUTGOING, "Contacto", number)
+        expectAlert("Llamada saliente", "CallGuard")
+        prefs.edit().putBoolean("private_mode", true).apply()
+        CallIdentity.clear(app)
+        CallIdentity.show(app, policy, CallHistoryDirection.INCOMING, "Contacto", number)
         assertTrue(manager.activeNotifications.isEmpty())
     }
 

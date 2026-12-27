@@ -33,12 +33,18 @@ internal object BlockedCallNotifier {
     fun show(context: Context, policy: CallPolicy, event: BlockedCallEntry) {
         if (event.silenced || policy.privateMode() || !policy.notificationsEnabled()) return
         // Read storage before taking the notification lock. Cleanup takes these locks in that order.
+        val version = policy.blockedHistoryVersion()
         val history = policy.blockedHistory()
         if (history.firstOrNull() != event) return
-        publish(context, policy, event, history.size)
+        publish(context, policy, event, history.size, version)
     }
 
-    @Synchronized private fun publish(context: Context, policy: CallPolicy, latest: BlockedCallEntry, count: Int) {
+    @Synchronized private fun publish(
+        context: Context, policy: CallPolicy, latest: BlockedCallEntry, count: Int, version: Long
+    ) {
+        // An intervening clear or newer call invalidates the snapshot. Do not take
+        // the storage lock here because clearHistory already holds it when cancelling.
+        if (version != policy.blockedHistoryVersion()) return
         if (policy.privateMode() || !policy.notificationsEnabled() || !canNotify(context)) return
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         manager.createNotificationChannel(
