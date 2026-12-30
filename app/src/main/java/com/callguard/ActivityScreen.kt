@@ -22,6 +22,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import kotlinx.coroutines.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -94,6 +95,63 @@ internal fun ActivityScreen() {
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
+                var selecting by remember { mutableStateOf(false) }
+                var selected by remember(historyEntries) { mutableStateOf(emptySet<CallHistoryEntry>()) }
+                var deleting by remember { mutableStateOf(false) }
+                var undo by remember { mutableStateOf<String?>(null) }
+                var details by remember { mutableStateOf<String?>(null) }
+                var temporary by remember { mutableStateOf<String?>(null) }
+                var feedback by remember { mutableStateOf("") }
+                val scope = androidx.compose.runtime.rememberCoroutineScope()
+                fun write(success: String, action: () -> Unit) {
+                    scope.launch {
+                        feedback = try {
+                            withContext(Dispatchers.IO) { action() }
+                            success
+                        } catch (_: Exception) { "No se pudo guardar el cambio" }
+                    }
+                }
+                if (feedback.isNotEmpty()) Text(feedback)
+                undo?.let { n ->
+                    if (n in denied.index) OutlinedButton({
+                        denied.change(n, false) { undo = null }
+                    }, enabled = !denied.busy) { Text("Deshacer último bloqueo") }
+                }
+                details?.let { n ->
+                    val calls = historyEntries.filter { it.identity(policy.ownRegion) == n }
+                    val country = LocalRisk.region(n)?.let(LocalRisk::country) ?: "País desconocido"
+                    androidx.compose.material3.AlertDialog(onDismissRequest = { details = null },
+                        title = { Text(n.masked(policy.mask())) },
+                        text = { Column {
+                            if (!policy.mask()) Text(country)
+                            Text("Llamadas registradas · ${calls.size}")
+                            Text("Bloqueadas · " + calls.count { it.outcome == CallHistoryOutcome.BLOCKED })
+                            Text("Silenciadas · " + calls.count { it.outcome == CallHistoryOutcome.SILENCED })
+                            calls.map { it.reason }.filter { it.isNotBlank() }.groupingBy { it }.eachCount()
+                                .entries.sortedByDescending { it.value }.take(5).forEach { Text("${it.key} · ${it.value}") }
+                        } }, confirmButton = { Button({ details = null }) { Text("Cerrar") } })
+                }
+                temporary?.let { n ->
+                    androidx.compose.material3.AlertDialog(onDismissRequest = { temporary = null },
+                        title = { Text("¿Permitir durante una hora?") },
+                        text = { Text(n.masked(policy.mask()) + " · Nadie, lista negra, países, prefijos y patrones tienen prioridad.") },
+                        confirmButton = { Button({
+                            temporary = null
+                            write("Permiso temporal guardado") { AdvancedRules(context).allowHour(n) }
+                        }) { Text("Permitir") } },
+                        dismissButton = { OutlinedButton({ temporary = null }) { Text("Cancelar") } })
+                }
+                if (deleting) androidx.compose.material3.AlertDialog(onDismissRequest = { deleting = false },
+                    title = { Text("¿Eliminar ${selected.size} eventos locales?") },
+                    text = { Text("Se mantienen las excepciones recientes y el historial de Android.") },
+                    confirmButton = { Button({
+                        val events = selected
+                        deleting = false
+                        selecting = false
+                        selected = emptySet()
+                        write("Selección eliminada") { policy.deleteEvents(events) }
+                    }) { Text("Eliminar") } },
+                    dismissButton = { OutlinedButton({ deleting = false }) { Text("Cancelar") } })
                 var visible by remember { mutableIntStateOf(20) }
                 var confirmClear by remember { mutableStateOf(false) }
                 var query by remember { mutableStateOf("") }
@@ -101,6 +159,9 @@ internal fun ActivityScreen() {
                 OutlinedTextField(value = query, onValueChange = { query = it; visible = 20 },
                     label = { Text("Buscar nombre o número") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(selecting, { selecting = !selecting; selected = emptySet() },
+                        label = { Text(if (selecting) "Cancelar selección" else "Seleccionar") })
+                    if (selected.isNotEmpty()) Button({ deleting = true }) { Text("Eliminar (${selected.size})") }
                     FilterChip(grouped, { grouped = !grouped; visible = 20 }, label = { Text("Agrupar") })
                     androidx.compose.material3.TextButton(onClick = { confirmClear = true }) { Text("Borrar historial") }
                 }
@@ -139,6 +200,9 @@ internal fun ActivityScreen() {
                     val canonical = remember(entry, region) {
                         entry.identity(region)
                     }
+                    if (selecting) androidx.compose.material3.Checkbox(group.all { it in selected }, {
+                        selected = if (it) selected + group else selected - group.toSet()
+                    })
                     ActivityRow(
                         entry = entry,
                         count = group.size,
@@ -149,7 +213,9 @@ internal fun ActivityScreen() {
                         blocked = canonical != null && canonical in denied.index,
                         canAllow = saved.loaded && !saved.busy && canonical != null && canonical !in saved.index &&
                             CallDecision.exceptionsEnabled(mode, strictContacts),
-                        onBlock = { canonical?.let { denied.change(it, true) } },
+                        onBlock = { canonical?.let { n -> denied.change(n, true) { undo = n } } },
+                        onDetails = { details = canonical },
+                        onTemporary = { temporary = canonical },
                         onAllow = { canonical?.let { saved.change(it, true) } }
                     )
                 }

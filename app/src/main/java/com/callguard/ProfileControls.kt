@@ -12,8 +12,12 @@ import androidx.compose.ui.unit.dp
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ProfileSelector(vm: CallGuardViewModel) {
+    val prefs = LocalContext.current.getSharedPreferences("callguard_policy", 0)
+    if (prefs.windows().any { it.applies(java.time.LocalDateTime.now()) }) {
+        Text("Horario activo · ${vm.profile.label}. La selección manual cambia el perfil base.")
+    }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Profile.entries.forEach { profile ->
+        Profile.all(prefs).forEach { profile ->
             FilterChip(selected = vm.profile == profile, onClick = { vm.switchProfile(profile) },
                 label = { Text(profile.label) })
         }
@@ -51,8 +55,19 @@ internal fun CustomRules(policy: CallPolicy) {
             OutlinedTextField(input, { input = it.trim() }, singleLine = true,
                 label = { Text(if (emergency) "Número de confianza" else "Patrón o rango") })
             val rule = if (emergency) PhoneNumbers.toE164(input, policy.ownRegion) else input.takeIf(NumberRule::valid)
+            var pending by remember { mutableStateOf<String?>(null) }
+            pending?.let { pattern ->
+                RulePreview("Bloquear patrón", { NumberRule.matches(pattern, it) }, { pending = null }) {
+                    vault.put(key to (entries + pattern))
+                    entries = vault.get(key)
+                    input = ""
+                }
+            }
+            if (emergency && rule != null && rule in vault.get("blocked_numbers"))
+                Text("La lista negra impedirá esta excepción.", color = MaterialTheme.colorScheme.error)
             Button({
-                if (rule != null) {
+                if (!emergency) pending = rule
+                else if (rule != null) {
                     vault.put(key to (entries + rule))
                     entries = vault.get(key)
                     input = ""

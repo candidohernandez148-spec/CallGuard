@@ -1,6 +1,7 @@
 package com.callguard
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -34,21 +35,26 @@ internal fun WeeklyChart(rows: List<CallHistoryEntry>) {
     }
     val counts = remember(rows,zone,today) { dailyCounts(rows,zone,today) }
     val week = (6L downTo 0L).map { today.minusDays(it) }
+    var selected by remember(today) { mutableStateOf<LocalDate?>(null) }
     val max = week.maxOf { counts[it] ?: 0 }.coerceAtLeast(1)
     val month = counts.filterKeys { it >= today.withDayOfMonth(1) }.values.sum()
     Text("Bloqueadas y silenciadas",style = MaterialTheme.typography.labelMedium)
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
         week.forEach { date ->
             val n = counts[date] ?: 0
-            Column(modifier = Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
+            Column(modifier = Modifier.weight(1f).clickable { selected = if (date == selected) null else date }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Bottom) {
                 Text(n.toString(),style = MaterialTheme.typography.labelSmall)
                 Box(Modifier.height(46.dp),contentAlignment = Alignment.BottomCenter) {
                     Box(Modifier.width(14.dp).height((46f*n/max).dp)
-                        .background(MaterialTheme.colorScheme.primary,RoundedCornerShape(4.dp)))
+                        .background(if (selected == date) MaterialTheme.colorScheme.tertiary else MaterialTheme.colorScheme.primary,RoundedCornerShape(4.dp)))
                 }
                 Text(date.dayOfMonth.toString(),style = MaterialTheme.typography.labelSmall)
             }
         }
+    }
+    selected?.let { date ->
+        val events = rows.filter { Instant.ofEpochMilli(it.timestamp).atZone(zone).toLocalDate() == date }
+        Text("$date · Bloqueadas ${events.count { it.outcome == CallHistoryOutcome.BLOCKED }} · Silenciadas ${events.count { it.outcome == CallHistoryOutcome.SILENCED }}")
     }
     Text("Hoy ${counts[today] ?: 0} · 7 días ${week.sumOf { counts[it] ?: 0 }} · Mes $month",
         style = MaterialTheme.typography.bodySmall)

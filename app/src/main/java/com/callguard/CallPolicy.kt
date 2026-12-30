@@ -39,9 +39,9 @@ internal class CallPolicy(context: Context, private val account: android.telecom
 
     // A pending import may still be rolled back by Vault.of on cold start.
     private val initialProfile = if (prefs.contains("restore_pending")) null
-        else Profile.read(prefs.getString("profile", null))
+        else prefs.activeProfile()
     private val profile by lazy {
-        initialProfile ?: synchronized(vault) { Profile.read(prefs.getString("profile", null)) }
+        initialProfile ?: synchronized(vault) { prefs.activeProfile() }
     }
     private fun option(key: String) = profile.prefix + key
     fun rotatingProtection() = prefs.getBoolean(option("rotating"), false)
@@ -56,12 +56,13 @@ internal class CallPolicy(context: Context, private val account: android.telecom
     ) { AllowMode.CONTACTS }
     fun setAllowMode(mode: AllowMode) { prefs.edit().putInt(option("allow_mode"), mode.ordinal).apply() }
 
+    fun meeting() = prefs.getLong("meeting", 0) - System.currentTimeMillis() in 1L..3600000L
     fun needsContacts(): Boolean {
         if (!isEnabled()) return false
         fun requires(mode: AllowMode) = CallDecision.requiresContactsPermission(
             mode, blockForeignEnabled(), favoritesOnlyEnabled()
         ) || (mode != AllowMode.NOBODY && rotatingProtection() && !privateMode())
-        if (requires(allowMode())) return true
+        if (meeting() || prefs.getBoolean("campaign", false) || vault.get("spam").isNotEmpty() || requires(allowMode())) return true
         val rules = AdvancedRules(appContext)
         return rules.accounts().any { id -> rules.mode(id)?.let(::requires) == true }
     }
@@ -227,6 +228,17 @@ internal class CallPolicy(context: Context, private val account: android.telecom
             vault.put(*updates.toTypedArray())
             if (blockedHistory().isEmpty()) BlockedCallNotifier.clear(appContext)
         }
+    }
+
+    fun deleteEvents(selected: Set<CallHistoryEntry>) = synchronized(storageLock) {
+        val blocked = selected.filter { HistoryFilter.BLOCKED.accepts(it.outcome) }
+            .map { it.timestamp to it.phoneNumber }.toSet()
+        vault.put(KEY_CALL_HISTORY to vault.get(KEY_CALL_HISTORY).filterNot {
+            parseCallHistoryEntry(it) in selected
+        }.toSet(), KEY_BLOCKED_HISTORY to vault.get(KEY_BLOCKED_HISTORY).filterNot {
+            parseHistoryEntry(it)?.let { row -> (row.timestamp to row.phoneNumber) in blocked } == true
+        }.toSet())
+        if (blocked.isNotEmpty()) BlockedCallNotifier.clear(appContext)
     }
 
     fun clearHistory() = synchronized(storageLock) {

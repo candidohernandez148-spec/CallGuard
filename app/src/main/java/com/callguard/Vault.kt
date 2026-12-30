@@ -135,7 +135,7 @@ internal class Vault private constructor(private val app: Context, private val f
         internal var keyProvider: () -> SecretKey = { androidKey(ALIAS) }
         internal var recoveryKeyProvider: (String) -> SecretKey = ::androidKey
 
-        private fun androidKey(alias: String): SecretKey {
+        internal fun androidKey(alias: String): SecretKey {
             val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
             return (store.getKey(alias, null) as? SecretKey) ?: KeyGenerator.getInstance("AES", "AndroidKeyStore").run {
                 init(KeyGenParameterSpec.Builder(alias, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
@@ -145,6 +145,10 @@ internal class Vault private constructor(private val app: Context, private val f
             }
         }
         private var instance: Vault? = null
+        @Synchronized internal fun closeForTests() {
+            instance?.close()
+            instance = null
+        }
         /**
          * Called only after explicit recovery confirmation and backup validation.
          * Never replace an open vault or overwrite the original database. The selector

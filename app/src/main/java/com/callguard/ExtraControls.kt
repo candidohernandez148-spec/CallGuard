@@ -76,11 +76,15 @@ internal fun ExtraControls() {
         }
         Text("Los prefijos también bloquean contactos. Incluye el código de país.",style = MaterialTheme.typography.bodySmall)
         OutlinedTextField(prefix,{ prefix = it.trim() },label = { Text("Prefijo, por ejemplo +52998") },singleLine = true)
-        OutlinedButton({
-            prefixes = prefixes + prefix
-            rules.replace("prefixes", prefixes)
-            prefix = ""
-        },enabled = prefix.matches(Regex("[+][1-9][0-9]{1,11}"))) { Text("Bloquear prefijo") }
+        var pendingPrefix by remember { mutableStateOf<String?>(null) }
+        pendingPrefix?.let { value ->
+            RulePreview("Bloquear prefijo", { it.startsWith(value) }, { pendingPrefix = null }) {
+                prefixes = prefixes + value
+                rules.replace("prefixes", prefixes)
+                prefix = ""
+            }
+        }
+        OutlinedButton({ pendingPrefix = prefix },enabled = prefix.matches(Regex("[+][1-9][0-9]{1,11}"))) { Text("Bloquear prefijo") }
         prefixes.forEach { item ->
             TextButton({ prefixes = prefixes - item; rules.replace("prefixes",prefixes) }) { Text("Quitar " + item.masked(policy.mask())) }
         }
@@ -114,15 +118,15 @@ internal fun ExtraControls() {
                 val output = withContext(Dispatchers.IO) {
                     runCatching {
                         val result = rules.decide(ctx, policy, input, CancellationSignal(), line, true)
-                        val action = if (result.allowed) "Permitir" else if (policy.silenceBlockedEnabled()) "Silenciar" else "Bloquear"
-                        "$action · ${result.reason}"
+                        val action = if (result.allowed) "Permitir" else if (result.silencedBy(policy)) "Silenciar" else "Bloquear"
+                        "$action · ${result.reason}" + (LocalRisk.explanation(result.reason)?.let { "\n$it" } ?: "")
                     }.getOrDefault("No se pudo consultar la regla")
                 }
                 if (runId == request) message = output
             }
         },enabled = valid != null) { Text("Simular sin llamar") }
         if (message.isNotEmpty()) Text(message)
-        Text("Nadie, lista negra, prefijos y patrones prevalecen sobre el permiso temporal.",
+        Text("Nadie, lista negra, países, prefijos y patrones prevalecen sobre el permiso temporal.",
             style = MaterialTheme.typography.bodySmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             listOf(15,30,60,240,1440).forEach { n ->

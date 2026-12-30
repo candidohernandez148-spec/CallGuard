@@ -117,6 +117,12 @@ internal fun RulesScreen() {
                     enabled = !denied.busy && blockedInput.any(Char::isDigit)
                 ) { Text("Añadir") }
             }
+            PhoneNumbers.toE164(blockedInput, regionForInput)?.let { n ->
+                val vault = Vault.of(context)
+                if (n in vault.get("allowed_numbers") || n in vault.get("emergency") ||
+                    AdvancedRules(context).temporary().any { it.startsWith("$n|") })
+                    Text("La lista negra anulará un permiso existente.", color = MaterialTheme.colorScheme.error)
+            }
             var expanded by remember { mutableStateOf(false) }
             if (blockedNumbers.isNotEmpty()) {
                 androidx.compose.material3.TextButton(onClick = { expanded = !expanded }) {

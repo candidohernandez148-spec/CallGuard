@@ -19,6 +19,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29, 30, 34, 36])
 class ReviewRegressionTest {
+    @org.junit.After fun closeDatabase() = Vault.closeForTests()
     private val app get() = RuntimeEnvironment.getApplication()
     private val prefs get() = app.getSharedPreferences("callguard_policy", 0)
     private val number = "+529981234567"
@@ -29,8 +30,7 @@ class ReviewRegressionTest {
     }
 
     private fun restartVault() {
-        Vault.of(app).close()
-        Vault::class.java.getDeclaredField("instance").apply { isAccessible = true }.set(null, null)
+        Vault.closeForTests()
     }
 
     @Test fun interruptedRestoreUsesRecoveredProfileOnFirstCall() {

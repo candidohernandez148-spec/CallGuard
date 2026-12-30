@@ -9,6 +9,7 @@ internal object Health {
         val vault = Vault.of(ctx)
         return buildList {
             if (prefs.getBoolean("storage_recovered",false)) add("Se recuperaron datos locales. Revisa tus reglas.")
+            if (prefs.getBoolean("job_failed",false)) add("Android no pudo programar el mantenimiento diario.")
             if (prefs.getBoolean("storage_error",false)) add("No se pudo guardar o leer una colección.")
             if (prefs.getBoolean("system_changed",false)) add("Android cambió de versión. Comprueba los permisos y simula una llamada.")
             if (prefs.getLong("latency",0) >= 3000) add("El último filtrado se acercó al límite de espera.")

@@ -11,13 +11,13 @@ import kotlinx.coroutines.withContext
 internal class CallGuardViewModel(app: Application) : AndroidViewModel(app) {
     var pendingFile by mutableStateOf<Pair<android.net.Uri,Boolean>?>(null)
     private val prefs = app.getSharedPreferences("callguard_policy", 0)
-    var profile by mutableStateOf(Profile.read(prefs.getString("profile",null)))
+    var profile by mutableStateOf(prefs.activeProfile())
         private set
     var accent by mutableIntStateOf(prefs.getInt("accent",0))
         private set
     fun switchProfile(value: Profile) {
         prefs.edit().putString("profile",value.name).apply()
-        profile = value
+        profile = prefs.activeProfile()
     }
     fun setAccentColor(index: Int) {
         require(index in 0..3)
@@ -44,7 +44,7 @@ internal class CallGuardViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun reloadPreferences() {
-        profile = Profile.read(prefs.getString("profile", null))
+        profile = prefs.activeProfile()
         accent = prefs.getInt("accent", 0)
         theme = AppTheme.entries.firstOrNull { it.name == prefs.getString("theme", "") } ?: AppTheme.AMOLED
     }
@@ -70,7 +70,7 @@ internal class CallGuardViewModel(app: Application) : AndroidViewModel(app) {
 
     fun cleanup() {
         val app = getApplication<Application>()
-        HistoryCleanup.schedule(app, days > 0)
+        HistoryCleanup.schedule(app, days > 0 || prefs.getBoolean("automatic_copy", false))
         if (days > 0) viewModelScope.launch(Dispatchers.IO) { runCatching { CallPolicy(app).pruneHistory() } }
     }
 }

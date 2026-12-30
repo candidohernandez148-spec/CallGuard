@@ -122,13 +122,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (android.os.Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(false)
         consumeOpenActivityRequest(intent)
         // targetSdk 35 enforces edge-to-edge on Android 15; apply safe insets in Compose.
         WindowCompat.setDecorFitsSystemWindows(window, false)
         setContent {
             CallGuardTheme(vm.theme, vm.accent) {
                 androidx.compose.runtime.SideEffect {
-                    if (vm.lock) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+                    if (vm.lock || android.os.Build.VERSION.SDK_INT < 33) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
                     else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
                 }
                 if (vm.lock && !unlocked) {
@@ -139,14 +140,14 @@ class MainActivity : ComponentActivity() {
                     }
                 } else {
                     var attempt by remember { mutableIntStateOf(0) }
-                    val ready by androidx.compose.runtime.produceState<Boolean?>(null, attempt) {
-                        value = null
+                    var ready by remember(attempt) { mutableStateOf<Boolean?>(null) }
+                    LaunchedEffect(attempt) {
                         val opened = withContext(Dispatchers.IO) { runCatching {
                             Vault.of(applicationContext).get("blocked_history")
                             true
                         }.getOrDefault(false) }
                         if (opened) vm.reloadPreferences()
-                        value = opened
+                        ready = opened
                     }
                     when (ready) {
                         true -> CallGuardScreen(openActivityRequests, vm) { authenticate(it) }
@@ -196,6 +197,17 @@ private fun CallGuardScreen(openActivityRequests: Int, vm: CallGuardViewModel, a
             "Versión ${packageInfo.versionName ?: "desconocida"}"
         }.getOrDefault("Versión no disponible")
     }
+    androidx.lifecycle.compose.LifecycleResumeEffect(vm) {
+        val handler = android.os.Handler(android.os.Looper.getMainLooper())
+        val tick = object : Runnable {
+            override fun run() {
+                vm.reloadPreferences()
+                handler.postDelayed(this, 60000L - System.currentTimeMillis() % 60000L)
+            }
+        }
+        tick.run()
+        onPauseOrDispose { handler.removeCallbacks(tick) }
+    }
     val policy = remember(vm.profile) { CallPolicy(context) }
     var selectedSection by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(CallGuardSection.PROTECTION) }
     LaunchedEffect(openActivityRequests) {
@@ -240,7 +252,7 @@ private fun CallGuardScreen(openActivityRequests: Int, vm: CallGuardViewModel, a
         val policyPreferences = context.getSharedPreferences("callguard_policy", Context.MODE_PRIVATE)
         val policyListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
             if (key == "changed_blocked_history") blockedCount = policy.todayBlocked()
-            if (key == "changed_accounts") {
+            if (key == "changed_accounts" || key == "changed_spam") {
                 contactsRequired = policy.needsContacts()
                 protectionStatus = protectionStatusText(policy, roleGranted, contactsPermissionGranted)
             }
@@ -275,6 +287,11 @@ private fun CallGuardScreen(openActivityRequests: Int, vm: CallGuardViewModel, a
         protectionStatus = protectionStatusText(policy, roleGranted, contactsPermissionGranted)
     }
 
+    val navView = androidx.compose.ui.platform.LocalView.current
+    fun navigate(section: CallGuardSection) {
+        if (selectedSection != section) navView.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY)
+        selectedSection = section
+    }
     val dashboardVisible = !settings && selectedSection == CallGuardSection.PROTECTION
     if (dashboardVisible && contactsPermissionGranted) {
         LaunchedEffect(contactCountRefreshKey) {
@@ -335,19 +352,19 @@ private fun CallGuardScreen(openActivityRequests: Int, vm: CallGuardViewModel, a
                         .clip(RoundedCornerShape(28.dp)), containerColor = MaterialTheme.colorScheme.surface, windowInsets = WindowInsets(0, 0, 0, 0)) {
                         NavigationBarItem(
                             selected = selectedSection == CallGuardSection.PROTECTION,
-                            onClick = { selectedSection = CallGuardSection.PROTECTION },
+                            onClick = { navigate(CallGuardSection.PROTECTION) },
                             icon = { androidx.compose.material3.Icon(Icons.Rounded.Security, contentDescription = null) },
                             label = { Text("Protección") }
                         )
                         NavigationBarItem(
                             selected = selectedSection == CallGuardSection.RULES,
-                            onClick = { selectedSection = CallGuardSection.RULES },
+                            onClick = { navigate(CallGuardSection.RULES) },
                             icon = { androidx.compose.material3.Icon(Icons.Rounded.Tune, contentDescription = null) },
                             label = { Text("Reglas") }
                         )
                         NavigationBarItem(
                             selected = selectedSection == CallGuardSection.ACTIVITY,
-                            onClick = { selectedSection = CallGuardSection.ACTIVITY },
+                            onClick = { navigate(CallGuardSection.ACTIVITY) },
                             icon = { androidx.compose.material3.Icon(Icons.Rounded.History, contentDescription = null) },
                             label = { Text("Actividad") }
                         )
@@ -400,6 +417,10 @@ private fun CallGuardScreen(openActivityRequests: Int, vm: CallGuardViewModel, a
                         protectionEnabled = enabled
                         policy.setEnabled(enabled)
                         if (!enabled) policy.resume()
+                    }
+                    if (roleGranted && protectionEnabled && contactsPermissionGranted) MeetingControl()
+                    SetupGuide(roleGranted, contactsPermissionGranted, contactsRequired) {
+                        selectedSection = CallGuardSection.RULES
                     }
                 }
 
@@ -513,11 +534,9 @@ private fun protectionStatusText(
 }
 
 private fun hasContactsPermission(context: Context): Boolean =
-    Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
-        context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
+    context.checkSelfPermission(Manifest.permission.READ_CONTACTS) == PackageManager.PERMISSION_GRANTED
 
 private fun isCallScreeningRoleGranted(context: Context): Boolean {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return false
     val manager = context.getSystemService(RoleManager::class.java) ?: return false
     return manager.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING) &&
         manager.isRoleHeld(RoleManager.ROLE_CALL_SCREENING)

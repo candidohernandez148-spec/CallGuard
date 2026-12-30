@@ -121,7 +121,7 @@ class CallGuardScreeningService : CallScreeningService() {
         val allow = verdict.allowed
         val reason = verdict.reason
         val caller = verdict.caller
-        val silence = !allow && policy.silenceBlockedEnabled()
+        val silence = verdict.silencedBy(policy)
 
         val response = CallResponse.Builder().apply {
             if (!allow && silence) {

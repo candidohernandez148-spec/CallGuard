@@ -4,18 +4,21 @@ use jni::objects::{JObject, JObjectArray, JString};
 use jni::sys::{jboolean, JNI_FALSE, JNI_TRUE};
 use jni::JNIEnv;
 
-fn phone_digits(value: &str) -> Option<String> {
-    let mut digits = String::new();
+// Fixed-size E.164 digits avoid heap allocation while scanning legacy lists.
+fn phone_digits(value: &str) -> Option<[u8; 15]> {
+    let mut digits = [0; 15];
+    let mut len = 0;
     for (index, character) in value.trim().chars().enumerate() {
         if character.is_ascii_digit() {
-            digits.push(character);
+            *digits.get_mut(len)? = character as u8;
+            len += 1;
         } else if character == '+' && index == 0 {
             continue;
         } else if !matches!(character, ' ' | '-' | '(' | ')' | '.') {
             return None;
         }
     }
-    if !(7..=15).contains(&digits.len()) {
+    if !(7..=15).contains(&len) {
         return None;
     }
     Some(digits)
@@ -125,8 +128,14 @@ mod tests {
     }
 
     #[test]
+    fn distinguishes_trailing_zero_from_padding() {
+        assert_ne!(phone_digits("1234567"), phone_digits("12345670"));
+        assert_eq!(phone_digits("+123456789012345"), Some(*b"123456789012345"));
+    }
+
+    #[test]
     fn normalization_keeps_only_supported_phone_formatting() {
-        assert_eq!(phone_digits("+52 (998)-123.4567").as_deref(), Some("529981234567"));
+        assert_eq!(phone_digits("+52 (998)-123.4567"), Some(*b"529981234567\0\0\0"));
         assert_eq!(phone_digits("private-1234567"), None);
     }
 }

@@ -21,6 +21,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], qualifiers = "w360dp-h780dp-xxhdpi")
 class AdaptiveScreenTest {
+    @org.junit.After fun closeDatabase() = Vault.closeForTests()
     @org.junit.Before fun useTestKey() { Vault.keyProvider = { javax.crypto.spec.SecretKeySpec(ByteArray(32){42}, "AES") } }
     @get:Rule val compose = createComposeRule()
 
@@ -118,5 +119,22 @@ class AdaptiveScreenTest {
         compose.onNodeWithText("Aplicar").performClick()
         compose.runOnIdle { assertEquals(15, vm.days) }
         compose.onNodeWithText("Diagnóstico").performScrollTo().assertIsDisplayed()
+    }
+
+    @Test fun silencedFilterAndSelectionRequireConfirmation() {
+        val policy = CallPolicy(org.robolectric.RuntimeEnvironment.getApplication())
+        policy.recordCall(100L, "+529981234567", "Silencio", CallHistoryDirection.INCOMING,
+            CallHistoryOutcome.SILENCED)
+        policy.recordCall(200L, "+529991234567", "Bloqueo", CallHistoryDirection.INCOMING,
+            CallHistoryOutcome.BLOCKED)
+        section(CallGuardSection.ACTIVITY)
+        compose.onNodeWithText("Silenciadas").performScrollTo().performClick()
+        compose.onNodeWithText("Silencio").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Bloqueo").assertDoesNotExist()
+        compose.onNodeWithText("Seleccionar").performScrollTo().performClick()
+        compose.onNode(isToggleable()).performScrollTo().performClick()
+        compose.onNodeWithText("Eliminar (1)").performScrollTo().performClick()
+        compose.onNodeWithText("Cancelar").performClick()
+        assertEquals(2,policy.callHistory().size)
     }
 }
