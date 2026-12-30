@@ -13,6 +13,7 @@ import javax.crypto.spec.SecretKeySpec
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29,34,36])
 class Release051Test {
+    @org.junit.After fun closeDatabase() = Vault.closeForTests()
     private val app get() = RuntimeEnvironment.getApplication()
     private val number = "+529981234567"
     @Before fun setup() {

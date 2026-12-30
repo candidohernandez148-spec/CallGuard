@@ -13,6 +13,7 @@ import org.robolectric.annotation.Config
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29,34])
 class Release040Test {
+    @org.junit.After fun closeDatabase() = Vault.closeForTests()
     private val app get() = RuntimeEnvironment.getApplication()
     private val number = "+529981234567"
     @org.junit.Before fun useTestKey() { Vault.keyProvider = { SecretKeySpec(ByteArray(32){42}, "AES") } }

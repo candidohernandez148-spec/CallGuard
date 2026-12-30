@@ -12,28 +12,41 @@ import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.*
 
 internal object Backup {
-    private val flags = setOf("enabled","mask","private_mode","anti_burst") + Profile.entries.flatMap { profile ->
+    private fun flags(profiles: List<Profile>) = setOf("enabled","mask","private_mode","anti_burst","campaign") + profiles.flatMap { profile ->
         listOf("strict_contacts","allow_repeated","allow_recent","block_foreign","favorites_only",
             "silence_blocked","schedule_enabled","rotating").map { profile.prefix + it }
     }
-    private val limits = mapOf("accent" to 3) + Profile.entries.flatMap { profile ->
+    private fun limits(profiles: List<Profile>) = mapOf("accent" to 3) + profiles.flatMap { profile ->
         listOf("allow_mode" to 2,"schedule_start" to 1439,"schedule_end" to 1439).map { profile.prefix + it.first to it.second }
     }
-    private val lists = listOf("allowed_numbers","blocked_numbers","prefixes","patterns","emergency")
+    private val strings = setOf("theme", "profile", "custom_profiles", "windows")
+    private fun profiles(raw: String) = Profile.entries + raw.lines().filter(String::isNotEmpty).map {
+        require(it.startsWith("custom_"))
+        Profile.valueOf(it)
+    }
+    private val lists = listOf("allowed_numbers","blocked_numbers","prefixes","patterns","emergency","spam","countries")
     private fun derive(pass: String, salt: ByteArray): SecretKeySpec {
         require(pass.length >= 12)
         val spec = PBEKeySpec(pass.toCharArray(),salt,600000,256)
         return try { SecretKeySpec(SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256").generateSecret(spec).encoded,"AES") }
         finally { spec.clearPassword() }
     }
-    fun export(ctx: Context, pass: String): ByteArray {
+    internal fun snapshot(ctx: Context): ByteArray {
         val data = JSONObject()
-        val prefs = ctx.getSharedPreferences("callguard_policy",0).all
-        for (key in flags + limits.keys + "theme" + "profile") if (key in prefs) data.put(key,prefs[key])
-        for (key in lists) data.put(key,JSONArray(Vault.of(ctx).get(key).toList()))
-        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
+        val vault = Vault.of(ctx)
+        synchronized(vault) {
+            val prefs = ctx.getSharedPreferences("callguard_policy",0).all
+            val all = profiles(prefs["custom_profiles"] as? String ?: "")
+            for (key in flags(all) + limits(all).keys + strings) if (key in prefs) data.put(key,prefs[key])
+            for (key in lists) data.put(key,JSONArray(vault.get(key).toList()))
+        }
         val bytes = data.toString().toByteArray()
         require(bytes.size < 4_000_000)
+        return bytes
+    }
+    fun export(ctx: Context, pass: String): ByteArray {
+        val bytes = snapshot(ctx)
+        val salt = ByteArray(16).also { SecureRandom().nextBytes(it) }
         val key = derive(pass,salt)
         val encrypted = CipherBox.seal(key,"CallGuard-1",bytes)
         check(CipherBox.open(key,"CallGuard-1",encrypted).contentEquals(bytes))
@@ -41,10 +54,24 @@ internal object Backup {
     }
     fun restore(ctx: Context, pass: String, bytes: ByteArray, recoverDamaged: Boolean = false) {
         require(bytes.size in 44..4_000_044)
-        val data = JSONObject(String(CipherBox.open(derive(pass,bytes.copyOf(16)),"CallGuard-1",
-            bytes.copyOfRange(16,bytes.size)), Charsets.UTF_8))
+        applySnapshot(ctx, CipherBox.open(derive(pass,bytes.copyOf(16)),"CallGuard-1",
+            bytes.copyOfRange(16,bytes.size)), recoverDamaged)
+    }
+    internal fun applySnapshot(ctx: Context, decoded: ByteArray, recoverDamaged: Boolean) {
+        val data = JSONObject(String(decoded, Charsets.UTF_8))
         val prefs = ctx.getSharedPreferences("callguard_policy",0)
         val edit = prefs.edit()
+        val custom = data.optString("custom_profiles", "")
+        val next = profiles(custom)
+        require(Profile.valueOf(data.optString("profile", "HOME")) in next)
+        val windows = data.optString("windows", "")
+        windows.lines().filter(String::isNotEmpty).forEach {
+            require(Profile.valueOf(WindowRule.parse(it).target) in next)
+        }
+        edit.putString("custom_profiles", custom).putString("windows", windows)
+        val all = (Profile.all(prefs) + next).distinct()
+        val flags = flags(all)
+        val limits = limits(all)
         for (key in flags) if (data.has(key)) edit.putBoolean(key,data.getBoolean(key)) else edit.remove(key)
         for ((key,limit) in limits) if (data.has(key)) {
             val n = data.getInt(key)
@@ -55,12 +82,14 @@ internal object Backup {
         edit.putString("theme",theme.name)
         edit.putString("profile", Profile.valueOf(data.optString("profile","HOME")).name)
         val changes = lists.filter { it !in listOf("patterns","emergency") || data.has(it) }.map { key ->
+            if (key in listOf("spam","countries") && !data.has(key)) return@map key to emptySet<String>()
             val values = data.getJSONArray(key)
             require(values.length() <= 100000)
             key to (0 until values.length()).mapTo(mutableSetOf()) {
                 val value = values.getString(it)
                 require(if (key == "patterns") NumberRule.valid(value)
-                    else if (key == "emergency") PhoneNumbers.toE164(value) == value
+                    else if (key == "countries") value in LocalRisk.regions
+                    else if (key == "emergency" || key == "spam") PhoneNumbers.toE164(value) == value
                     else if (key == "prefixes") value.matches(Regex("[+][1-9][0-9]{1,11}"))
                     else value.length <= 64 && value.count(Char::isDigit) in 7..15)
                 value
@@ -86,7 +115,8 @@ internal object Backup {
             val token = java.util.UUID.randomUUID().toString()
             val previous = JSONObject()
             val old = prefs.all
-            for (key in flags + limits.keys + "theme" + "profile") if (key in old) previous.put(key, old[key])
+            val all = Profile.all(prefs)
+            for (key in flags(all) + limits(all).keys + strings) if (key in old) previous.put(key, old[key])
             check(prefs.edit().putString("restore_pending",token).putString("restore_before",previous.toString()).commit())
             try {
                 vault.commitSets(changes + ("restore_marker" to setOf(token))) { check(edit.commit()) }
@@ -102,7 +132,10 @@ internal object Backup {
         val edit = prefs.edit()
         if (token !in vault.get("restore_marker")) {
             val old = JSONObject(checkNotNull(prefs.getString("restore_before",null)))
-            for (key in flags + limits.keys + "theme" + "profile") {
+            val all = (Profile.all(prefs) + profiles(old.optString("custom_profiles", ""))).distinct()
+            val flags = flags(all)
+            val limits = limits(all)
+            for (key in flags + limits.keys + strings) {
                 when {
                     !old.has(key) -> edit.remove(key)
                     key in flags -> edit.putBoolean(key,old.getBoolean(key))
@@ -171,6 +204,7 @@ internal fun BackupControls(vm: CallGuardViewModel, recoverDamaged: Boolean = fa
         }
     }
     val file = vm.pendingFile?.takeIf { !recoverDamaged || it.second }
+    AutomaticCopyControls(vm, recoverDamaged)
     PolicyGroup("Copia cifrada") {
         Text("Guarda reglas generales, tema y listas. No incluye historial, bloqueo de acceso, líneas ni permisos temporales.")
         if (file == null) {

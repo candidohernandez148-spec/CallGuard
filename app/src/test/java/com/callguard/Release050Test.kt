@@ -12,6 +12,7 @@ import javax.crypto.spec.SecretKeySpec
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29,30,31,32,33,34,35,36])
 class Release050Test {
+    @org.junit.After fun closeDatabase() = Vault.closeForTests()
     private val ctx get() = RuntimeEnvironment.getApplication()
     private val n = "+529981234567"
     @org.junit.Before fun key() { Vault.keyProvider = { SecretKeySpec(ByteArray(32){42},"AES") } }

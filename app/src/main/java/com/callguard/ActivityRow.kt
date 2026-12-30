@@ -25,7 +25,7 @@ import kotlinx.coroutines.*
 import androidx.compose.ui.graphics.luminance
 
 internal enum class HistoryFilter(val label: String) {
-    ALL("Todas"), INCOMING("Entrantes"), OUTGOING("Salientes"), BLOCKED("Bloqueadas"), ALLOWED("Permitidas");
+    ALL("Todas"), INCOMING("Entrantes"), OUTGOING("Salientes"), BLOCKED("Bloqueadas"), ALLOWED("Permitidas"), SILENCED("Silenciadas");
 
     fun accepts(outcome: CallHistoryOutcome): Boolean {
         val category = CallClassification.category(outcome)
@@ -34,6 +34,7 @@ internal enum class HistoryFilter(val label: String) {
             OUTGOING -> category == CallCategory.OUTGOING
             INCOMING -> category != CallCategory.OUTGOING
             BLOCKED -> category == CallCategory.BLOCKED || category == CallCategory.SILENCED
+            SILENCED -> category == CallCategory.SILENCED
             ALLOWED -> category == CallCategory.INCOMING
         }
     }
@@ -42,7 +43,7 @@ internal enum class HistoryFilter(val label: String) {
 @Composable
 internal fun ActivityRow(
     entry: CallHistoryEntry, count: Int, onUnblock: () -> Unit, valid: Boolean, blocked: Boolean, canAllow: Boolean,
-    onBlock: () -> Unit, onAllow: () -> Unit
+    onBlock: () -> Unit, onAllow: () -> Unit, onTemporary: () -> Unit = {}, onDetails: () -> Unit = {}
 ) {
     val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
     val (label, icon, tint) = when (CallClassification.category(entry.outcome)) {
@@ -56,7 +57,7 @@ internal fun ActivityRow(
     val prefs = context.getSharedPreferences("callguard_policy",0)
     val masked = prefs.getBoolean("mask",false)
     val name = entry.displayName?.takeUnless { masked } ?: entry.phoneNumber.masked(masked)
-    val photo by produceState<android.graphics.Bitmap?>(null, entry.phoneNumber, entry.canonicalNumber, masked) {
+    val photo by produceState<android.graphics.Bitmap?>(null, entry.phoneNumber, entry.canonicalNumber, masked, valid) {
         value = null
         if (valid && !masked && prefs.getBoolean("photos",false)) {
             value = withContext(Dispatchers.IO) { contactPhoto(context, entry.canonicalNumber ?: entry.phoneNumber) }
@@ -93,6 +94,7 @@ internal fun ActivityRow(
             Text(label, color = tint, style = MaterialTheme.typography.labelMedium)
             Text(date, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
             if (entry.reason.isNotEmpty()) Text(entry.reason, style = MaterialTheme.typography.labelSmall)
+            LocalRisk.explanation(entry.reason)?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
             if (blocked) Text("En lista negra", style = MaterialTheme.typography.labelSmall)
         }
         if (valid) {
@@ -102,6 +104,10 @@ internal fun ActivityRow(
                     Icon(Icons.Rounded.MoreVert, "Acciones para $name")
                 }
                 DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+                    DropdownMenuItem(text = { Text("Detalle y estadísticas") },
+                        onClick = { open = false; onDetails() })
+                    if (!blocked) DropdownMenuItem(text = { Text("Permitir 1 hora") },
+                        onClick = { open = false; onTemporary() })
                     DropdownMenuItem(text = { Text(if (blocked) "Desbloquear" else "Bloquear") },
                         onClick = { open = false; if (blocked) onUnblock() else onBlock() })
                     if (!blocked && canAllow) DropdownMenuItem(text = { Text("Añadir a permitidos") },

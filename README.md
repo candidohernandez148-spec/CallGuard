@@ -2,6 +2,26 @@
 
 CallGuard is an Android-native call identification and screening app built with **Kotlin, Jetpack Compose, Android Telecom, and a Rust library for number matching and call identification**. Its screening rules, allowlist, contact lookups, and histories are processed and stored locally on the device.
 
+## Version 0.6.0
+
+**First steps.** In Protección, review contact access and select the Android screening role. Use Reglas → Simular y permitir to check an example without placing a call. Android 13 and newer hide the task preview. On older devices the secure window also prevents screenshots.
+
+**Local screening.** Open Ajustes → Protección local y países to select regions or import a UTF-8 TXT file (one valid international number starting with + per line, up to 1 MB and 50,000 unique numbers). Review the count before replacing the encrypted list. No reputation service is contacted. The numbering plan indicates the number's region, not a caller's location. A match or repeated calls can have innocent explanations. Risk labels describe local signals, not verified fraud.
+
+- With protection active, Nadie and the manual blacklist still win. Emergency exceptions precede country, pattern and prefix blocks. These blocks also affect contacts. Check the preview before applying them. It reports matching numbers, including up to 20 examples, without saving the address book.
+- After explicit exceptions, the imported list applies to unknown callers with contact permission. Meeting mode silences other unknown callers for one hour. Stronger blocks, the protection schedule, pause and the master switch still apply.
+- Optional campaign detection uses the third distinct unknown number within 90 seconds sharing all but the final three digits. It requires contact permission, numbers of at least ten characters including +, and non-private mode. It uses the existing per-line and per-profile burst cache. Simulation does not add attempts.
+
+**Profiles.** Create profiles in Ajustes → Perfiles y automatización. Add weekly time windows, optionally bounded by calendar dates. The newest matching window wins. Overnight windows use the starting day. Identical times cover a full day. Each call resolves the current profile in local time without a background polling service. Manual selection changes the fallback profile. Configure Descanso with Solo favoritos for a family-only schedule after marking those contacts as favorites. The active profile's own filtering schedule still applies.
+
+**Activity.** Tap the weekly chart to inspect a day. Use Silenciadas for a dedicated filter. Select a group to delete its events together after confirmation. Deletion affects local activity and corresponding blocked entries, not the phone's call log or recent exception caches. The number menu includes local decision counts and a temporary one-hour permission. Undo is available in Activity after a successful manual block.
+
+**Recovery.** The optional daily snapshot uses a separate Android Keystore key and atomic storage inside the app. Android can defer periodic jobs. Turning the option off deletes the snapshot. Export a password-protected backup before changing devices or uninstalling. Both formats include custom profiles, schedules, countries and the imported list. Neither includes call history, temporary exceptions or meeting status.
+
+### Physical-device verification before distribution
+
+Use a test phone and synthetic contacts. Test role removal, denial and re-grant of contact permission, locked recent-app previews, large fonts and TalkBack. Check a matching prefix preview, confirm and undo a block, exercise a meeting with a contact and an unknown test line, and verify the decision history for each SIM. Check scheduled transitions across midnight and the next daily snapshot after reboot. Restore only on a disposable test installation. Confirm the original installation can upgrade with the same signing key.
+
 ## Version 0.5.2
 
 The screening service completes pending import recovery before using the active profile. Blocked alerts require a newly saved event and respect private mode. When favorites are required, a recent callback alone cannot grant access without contact permission. Explicit exceptions retain their existing priority.
@@ -395,7 +415,7 @@ Without `READ_CONTACTS`, Android may withhold calls from saved contacts before t
 - `cargo-ndk` (`cargo install cargo-ndk`).
 - Gradle **8.9** for the current CI workflow.
 
-The Android app uses `minSdk 29`, `targetSdk 35`, `versionName 0.5.2`, and `versionCode 8`.
+The Android app uses `minSdk 29`, `targetSdk 35`, `versionName 0.6.0`, and `versionCode 9`.
 
 The Gradle `preBuild` task invokes `scripts/build-rust.sh`, which builds the Rust library for **arm64-v8a**, **armeabi-v7a**, and **x86_64** and places the JNI libraries under `app/src/main/jniLibs`.
 

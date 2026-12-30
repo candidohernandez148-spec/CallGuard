@@ -12,6 +12,8 @@ import androidx.compose.ui.unit.dp
 internal fun SettingsScreen(vm: CallGuardViewModel, status: String, role: Boolean, contacts: Boolean,
                             required: Boolean, authenticate: (Boolean) -> Unit) {
     var pending by remember { mutableIntStateOf(0) }
+    Automation(vm)
+    LocalProtection()
     PolicyGroup("Identificación de llamadas") {
         IdentityControl()
         if (!role) Text("Activa el filtro en Protección.")
