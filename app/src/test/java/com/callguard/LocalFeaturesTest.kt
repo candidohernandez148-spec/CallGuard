@@ -128,4 +128,33 @@ class LocalFeaturesTest {
         prefs.edit().putLong("meeting",System.currentTimeMillis()-1).apply()
         assertFalse(decide().silencedBy(policy))
     }
+
+    @Test fun antiBurstRequiresContactsBeforeTrackingUnknownCallers() {
+        org.robolectric.Shadows.shadowOf(app).denyPermissions(android.Manifest.permission.READ_CONTACTS)
+        val policy = CallPolicy(app)
+        policy.setAllowMode(CallPolicy.AllowMode.SAVED_LIST)
+        prefs.edit().putBoolean("anti_burst", true).apply()
+        val rules = AdvancedRules(app) { _, _, _ -> ContactsRepository.Caller(ContactMatch.NONE, null) }
+        fun decide() = rules.decide(app, policy, n, CancellationSignal(), null)
+        decide()
+        assertTrue(Vault.of(app).get("bursts").isEmpty())
+        assertNotEquals("Llamada insistente", decide().reason)
+        assertTrue(policy.needsContacts())
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.READ_CONTACTS)
+        assertNotEquals("Llamada insistente", decide().reason)
+        assertEquals("Llamada insistente", decide().reason)
+    }
+
+    @Test fun meetingDoesNotDowngradeAnExplicitInternationalBlock() {
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.READ_CONTACTS)
+        val telephony = app.getSystemService(android.telephony.TelephonyManager::class.java)
+        org.robolectric.Shadows.shadowOf(checkNotNull(telephony)).setSimCountryIso("us")
+        val policy = CallPolicy(app)
+        policy.setBlockForeignEnabled(true)
+        prefs.edit().putLong("meeting", System.currentTimeMillis() + 60000).apply()
+        val rules = AdvancedRules(app) { _, _, _ -> ContactsRepository.Caller(ContactMatch.NONE, null) }
+        val verdict = rules.decide(app, policy, n, CancellationSignal(), null)
+        assertEquals("Internacional desconocido", verdict.reason)
+        assertFalse(verdict.silencedBy(policy))
+    }
 }

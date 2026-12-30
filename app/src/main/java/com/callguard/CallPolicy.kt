@@ -59,10 +59,13 @@ internal class CallPolicy(context: Context, private val account: android.telecom
     fun meeting() = prefs.getLong("meeting", 0) - System.currentTimeMillis() in 1L..3600000L
     fun needsContacts(): Boolean {
         if (!isEnabled()) return false
+        val tracksUnknown = !privateMode() && (rotatingProtection() ||
+            prefs.getBoolean("campaign", false) || prefs.getBoolean("anti_burst", false))
+        val needsLookup = tracksUnknown || meeting() || vault.get("spam").isNotEmpty()
         fun requires(mode: AllowMode) = CallDecision.requiresContactsPermission(
             mode, blockForeignEnabled(), favoritesOnlyEnabled()
-        ) || (mode != AllowMode.NOBODY && rotatingProtection() && !privateMode())
-        if (meeting() || prefs.getBoolean("campaign", false) || vault.get("spam").isNotEmpty() || requires(allowMode())) return true
+        ) || (mode != AllowMode.NOBODY && needsLookup)
+        if (requires(allowMode())) return true
         val rules = AdvancedRules(appContext)
         return rules.accounts().any { id -> rules.mode(id)?.let(::requires) == true }
     }

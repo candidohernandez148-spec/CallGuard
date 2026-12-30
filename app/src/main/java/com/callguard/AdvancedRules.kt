@@ -105,12 +105,14 @@ internal class AdvancedRules(
         val contact = caller != null && caller.match != ContactMatch.NONE
         val favorite = caller?.match == ContactMatch.FAVORITE
         if (listed && permission && !contact) return Verdict(false, "Lista local de spam", caller)
-        if (meeting && permission && !contact) return Verdict(false, "Reunión", caller, silence = true)
         val recent = exceptions && policy.wasRecentlyCalled(number, lineId)
         val foreign = !contact && !recent && policy.blockForeignEnabled() && region != null && CountryCode.isForeign(number, region)
-        val burstReason = if (!contact && normalized != null)
-            burst(normalized, preview, policy.rotatingProtection() && permission, campaign && permission, policy.scope(lineId)) else null
+        // A missing contacts permission is not evidence of an unknown caller.
+        val burstReason = if (permission && !contact && normalized != null)
+            burst(normalized, preview, policy.rotatingProtection(), campaign, policy.scope(lineId)) else null
         val burst = burstReason != null
+        if (meeting && permission && !contact && !foreign && !burst && !favorites)
+            return Verdict(false, "Reunión", caller, silence = true)
         val repeated = !burst && !foreign && (!favorites || favorite) && exceptions &&
             CallDecision.isRepeatExceptionApplicable(mode,true,true,false,contact,recent) && policy.isRepeated(number,preview,lineId)
         val allowed = !burst && CallDecision.shouldAllowWithLists(mode,true,true,false,false,

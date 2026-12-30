@@ -69,7 +69,7 @@ internal fun ExtraControls() {
     PolicyGroup("Bloqueos adicionales") {
         CustomRules(policy)
         PolicySwitchRow(Icons.Rounded.Security,MaterialTheme.colorScheme.primary,"Insistentes",
-            "Bloquear repeticiones de desconocidos durante 3 min",burst,!policy.privateMode()) {
+            "Bloquear repeticiones de desconocidos durante 3 min. Requiere acceso a contactos.",burst,!policy.privateMode()) {
             burst = it
             prefs.edit().putBoolean("anti_burst",it).apply()
             rules.replace("bursts",emptySet())

@@ -37,7 +37,8 @@ jobs:
           [[ "$RUN_ID" =~ ^[0-9]+$ ]]
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" | jq -e \
-            '.path == ".github/workflows/android.yml" and .event == "push" and
+            '.path == ".github/workflows/android.yml" and (.event == "push" or .event == "workflow_dispatch") and
+             .head_repository.full_name == env.GITHUB_REPOSITORY and
              .head_branch == "main" and .head_sha == env.GITHUB_SHA and
              .conclusion == "success"'
 

@@ -437,14 +437,14 @@ The GitHub Actions workflow `.github/workflows/android.yml` runs on pushes to `m
 - Rust unit tests run with synthetic inputs.
 - Android Debug APK is built.
 - Kotlin/JVM unit tests run with simulated policy inputs, including strict phone-number validation, permission requirements, and daytime/overnight schedule boundaries.
-- On non-pull-request runs, the workflow also prepares the configured signing keystore and builds a signed Release APK.
+- Only pushes and manual runs on `main` can build a signed Release APK. Credentials are scoped to the signing step, after unit and JNI tests.
 - Debug and signed Release APKs are uploaded as workflow artifacts when their corresponding build steps run.
 
 An Android 14 emulator checks launch, reboot, list persistence and synthetic incoming calls. These checks do not certify a physical device, outgoing carrier calls or dual-SIM behavior.
 
 ## Release signing in GitHub Actions
 
-For push and manual workflow runs, configure these repository Actions secrets under **Settings → Secrets and variables → Actions**:
+For push and manual workflow runs on `main`, configure these repository Actions secrets under **Settings → Secrets and variables → Actions**:
 
 - `KEYSTORE_BASE64`: Base64-encoded release keystore file (`.jks` or `.keystore`).
 - `KEYSTORE_PASSWORD`: keystore password.
@@ -452,6 +452,8 @@ For push and manual workflow runs, configure these repository Actions secrets un
 - `KEY_PASSWORD`: key password.
 
 The workflow decodes the keystore into the runner's temporary directory and passes credentials through environment variables. It uploads the signed artifact as `CallGuard-release-signed`. Never commit the keystore or print secret values in logs. A local `assembleRelease` also requires `KEYSTORE_PATH` plus the same password and alias environment variables.
+
+To prepare a prerelease, run **Publish signed Android release** on `main` with the successful signed Android build run ID and a matching tag such as `v0.6.0`. The build must come from a push or a manual dispatch on the current commit of this repository’s `main`. Both paths run the same emulator checks. Push and manual runs have separate concurrency groups. A new pull request build can cancel an outdated build for the same PR.
 
 ## Reference and licensing
 

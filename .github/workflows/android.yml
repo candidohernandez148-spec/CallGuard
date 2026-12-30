@@ -11,8 +11,9 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  # Keep manual checks independent from pushes. Only supersede outdated PR builds.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -60,7 +61,7 @@ jobs:
           targets: aarch64-linux-android, armv7-linux-androideabi, x86_64-linux-android
 
       - name: Install cargo-ndk
-        run: cargo install cargo-ndk
+        run: cargo install cargo-ndk --version 4.1.2 --locked
 
       - name: Set Android NDK environment
         run: |
@@ -73,10 +74,25 @@ jobs:
           gradle-version: "8.9"
 
       - name: Run Rust unit tests (simulated inputs only)
-        run: cargo test --manifest-path rust/Cargo.toml
+        run: cargo test --locked --manifest-path rust/Cargo.toml
 
-      - name: Prepare release signing keystore
-        if: github.event_name != 'pull_request'
+      - name: Build debug APK and run Kotlin unit tests
+        run: |
+          gradle :app:assembleDebug
+          set -o pipefail
+          if ! gradle :app:testDebugUnitTest 2>&1 | tee "$RUNNER_TEMP/tests.log"; then
+            grep -q 'Failed to fetch maven artifact' "$RUNNER_TEMP/tests.log" || exit 1
+            ANDROID_TEST_MAVEN=https://maven-central.storage-download.googleapis.com/maven2 gradle :app:testDebugUnitTest
+          fi
+
+      - name: Check Kotlin and Rust in an isolated JVM
+        run: |
+          cargo build --locked --manifest-path rust/Cargo.toml
+          CALLGUARD_REQUIRE_JNI=1 gradle :app:testDebugUnitTest --tests '*NativeBridgeTest' -x buildRust
+
+      - name: Build signed APK on main when signing is configured
+        id: choose
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
@@ -85,47 +101,20 @@ jobs:
         run: |
           set -euo pipefail
           for secret_name in KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
-            if [ -z "${!secret_name}" ]; then
-              echo "::warning::Signing secret $secret_name is not set; skipping the signed release build"
-              echo "RELEASE_SIGNING=false" >> "$GITHUB_ENV"
+            if [ -z "${!secret_name:-}" ]; then
+              echo "::warning::Missing $secret_name. Only the debug APK will be available."
               exit 0
             fi
           done
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/callguard-release.jks"
-          test -s "$RUNNER_TEMP/callguard-release.jks"
-          echo "KEYSTORE_PATH=$RUNNER_TEMP/callguard-release.jks" >> "$GITHUB_ENV"
-          echo "RELEASE_SIGNING=true" >> "$GITHUB_ENV"
-
-      - name: Build Android and run Kotlin unit tests (no emulator or device)
-        env:
-          KEYSTORE_PATH: ${{ runner.temp }}/callguard-release.jks
-          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
-          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          gradle :app:assembleDebug
-          set -o pipefail
-          if ! gradle :app:testDebugUnitTest 2>&1 | tee "$RUNNER_TEMP/tests.log"; then
-            grep -q 'Failed to fetch maven artifact' "$RUNNER_TEMP/tests.log" || exit 1
-            ANDROID_TEST_MAVEN=https://maven-central.storage-download.googleapis.com/maven2 gradle :app:testDebugUnitTest
-          fi
-          if [ "${GITHUB_EVENT_NAME}" != "pull_request" ] && [ "${RELEASE_SIGNING:-false}" = "true" ]; then
-            gradle :app:assembleRelease
-          fi
-
-      - name: Check Kotlin and Rust in an isolated JVM
-        run: |
-          cargo build --locked --manifest-path rust/Cargo.toml
-          CALLGUARD_REQUIRE_JNI=1 gradle :app:testDebugUnitTest --tests '*NativeBridgeTest' -x buildRust
-
-      - name: Choose the APK actually produced
-        id: choose
-        run: |
-          if [ "${RELEASE_SIGNING:-false}" = true ]; then
-            echo 'signed=true' >> "$GITHUB_OUTPUT"
-          else
-            echo 'signed=false' >> "$GITHUB_OUTPUT"
-          fi
+          umask 077
+          export KEYSTORE_PATH="$RUNNER_TEMP/callguard-release.jks"
+          trap 'rm -f "$KEYSTORE_PATH"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$KEYSTORE_PATH"
+          unset KEYSTORE_BASE64
+          test -s "$KEYSTORE_PATH"
+          gradle --no-daemon :app:assembleRelease
+          test -s app/build/outputs/apk/release/app-release.apk
+          echo 'signed=true' >> "$GITHUB_OUTPUT"
 
       - name: Upload debug APK
         uses: actions/upload-artifact@v4
@@ -136,7 +125,7 @@ jobs:
           retention-days: 14
 
       - name: Upload signed release APK
-        if: github.event_name != 'pull_request' && env.RELEASE_SIGNING == 'true'
+        if: steps.choose.outputs.signed == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: CallGuard-release-signed
@@ -158,7 +147,7 @@ jobs:
           name: ${{ needs.build.outputs.signed == 'true' && 'CallGuard-release-signed' || 'CallGuard-debug' }}
           path: apk
       - name: Obtain previous signed release for upgrade testing when available
-        if: github.event_name == 'push' && needs.build.outputs.signed == 'true'
+        if: needs.build.outputs.signed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
