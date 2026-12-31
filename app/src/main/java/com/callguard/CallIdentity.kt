@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.callguard.domain.history.CallHistoryDirection
 
 internal object CallIdentity {
     const val KEY = "identity_alerts"
@@ -83,7 +84,7 @@ internal fun IdentityControl() {
         available = CallIdentity.available(context)
     }
     PolicySwitchRow(Icons.Rounded.Call, MaterialTheme.colorScheme.primary, "Identificar llamadas",
-        "Aviso silencioso de entrantes permitidas y salientes con nombre o número. Se pausa en modo privado.",
+        "Aviso silencioso al recibir o hacer llamadas. Se pausa en modo privado.",
         enabled) { checked ->
         enabled = checked
         prefs.edit().putBoolean(CallIdentity.KEY, checked).apply()

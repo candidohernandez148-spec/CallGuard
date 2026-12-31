@@ -1,16 +1,15 @@
 package com.callguard
 
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
@@ -21,15 +20,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.callguard.domain.protection.ProtectionSettings
+import com.callguard.presentation.HistoryViewModel
+import com.callguard.presentation.ProtectionViewModel
 
 internal val AccentGreen = Color(0xFF67C99A)
 internal val AccentBlue = Color(0xFF5798F2)
@@ -40,11 +41,30 @@ internal val AccentPink = Color(0xFFE17BA5)
 internal enum class CallGuardSection { PROTECTION, RULES, ACTIVITY }
 
 @Composable
-internal fun CallPolicyControls(section: CallGuardSection) {
+internal fun CallPolicyControls(
+    section: CallGuardSection,
+    state: ProtectionSettings,
+    protection: ProtectionViewModel,
+    history: HistoryViewModel
+) {
     when (section) {
-        CallGuardSection.PROTECTION -> ProtectionScreen()
-        CallGuardSection.RULES -> RulesScreen()
-        CallGuardSection.ACTIVITY -> ActivityScreen()
+        CallGuardSection.PROTECTION -> ProtectionScreen(state, protection)
+        CallGuardSection.RULES -> RulesScreen(state, protection)
+        CallGuardSection.ACTIVITY -> ActivityScreen(state, protection, history)
+    }
+}
+
+@Composable
+internal fun LoadingContent(failed: Boolean, retry: () -> Unit) {
+    androidx.compose.foundation.layout.Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+        if (failed) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("No se pudieron leer los datos.")
+                androidx.compose.material3.Button(onClick = retry) { Text("Reintentar") }
+            }
+        } else {
+            androidx.compose.material3.CircularProgressIndicator()
+        }
     }
 }
 
@@ -75,7 +95,7 @@ internal fun PolicySwitchRow(
     icon: ImageVector,
     accent: Color,
     title: String,
-    subtitle: String,
+    subtitle: String? = null,
     checked: Boolean,
     enabled: Boolean = true,
     onCheckedChange: (Boolean) -> Unit
@@ -101,11 +121,9 @@ internal fun PolicySwitchRow(
         }
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-            Text(
-                subtitle,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            if (subtitle != null) {
+                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
         Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }

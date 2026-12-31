@@ -1,5 +1,6 @@
 package com.callguard
 
+import com.callguard.domain.history.CallHistoryOutcome
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

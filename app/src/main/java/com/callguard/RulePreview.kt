@@ -7,6 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import com.callguard.data.AdvancedRules
 import kotlinx.coroutines.*
 
 /** Only query the address book after an explicit request. */

@@ -1,5 +1,7 @@
 package com.callguard
 
+import com.callguard.domain.PhoneNumbers
+
 /** Pure versioned storage codec for private spam reports; malformed and legacy data are handled safely. */
 internal object SpamNumberRecordCodec {
     fun encode(entry: ReportedSpamNumber): String =

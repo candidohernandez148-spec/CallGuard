@@ -6,7 +6,7 @@ CallGuard is an Android-native call identification and screening app built with 
 
 **First steps.** In Protección, review contact access and select the Android screening role. Use Reglas → Simular y permitir to check an example without placing a call. Android 13 and newer hide the task preview. On older devices the secure window also prevents screenshots.
 
-**Local screening.** Open Ajustes → Protección local y países to select regions or import a UTF-8 TXT file (one valid international number starting with + per line, up to 1 MB and 50,000 unique numbers). Review the count before replacing the encrypted list. No reputation service is contacted. The numbering plan indicates the number's region, not a caller's location. A match or repeated calls can have innocent explanations. Risk labels describe local signals, not verified fraud.
+**Local screening.** Open Ajustes → Spam y países to select regions or import a UTF-8 TXT file (one valid international number starting with + per line, up to 1 MB and 50,000 unique numbers). Review the count before replacing the encrypted list. No reputation service is contacted. The numbering plan indicates the number's region, not a caller's location. A match or repeated calls can have innocent explanations. Risk labels describe local signals, not verified fraud.
 
 - With protection active, Nadie and the manual blacklist still win. Emergency exceptions precede country, pattern and prefix blocks. These blocks also affect contacts. Check the preview before applying them. It reports matching numbers, including up to 20 examples, without saving the address book.
 - After explicit exceptions, the imported list applies to unknown callers with contact permission. Meeting mode silences other unknown callers for one hour. Stronger blocks, the protection schedule, pause and the master switch still apply.
@@ -14,7 +14,7 @@ CallGuard is an Android-native call identification and screening app built with 
 
 **Profiles.** Create profiles in Ajustes → Perfiles y automatización. Add weekly time windows, optionally bounded by calendar dates. The newest matching window wins. Overnight windows use the starting day. Identical times cover a full day. Each call resolves the current profile in local time without a background polling service. Manual selection changes the fallback profile. Configure Descanso with Solo favoritos for a family-only schedule after marking those contacts as favorites. The active profile's own filtering schedule still applies.
 
-**Activity.** Tap the weekly chart to inspect a day. Use Silenciadas for a dedicated filter. Select a group to delete its events together after confirmation. Deletion affects local activity and corresponding blocked entries, not the phone's call log or recent exception caches. The number menu includes local decision counts and a temporary one-hour permission. Undo is available in Activity after a successful manual block.
+**Activity.** Open Resumen in Actividad and tap a day in the weekly chart. Use Silenciadas for a dedicated filter. Select a group to delete its events together after confirmation. Deletion affects local activity and corresponding blocked entries, not the phone's call log or recent exception caches. The number menu includes local decision counts and a temporary one-hour permission. Undo is available in Activity after a successful manual block.
 
 **Recovery.** The optional daily snapshot uses a separate Android Keystore key and atomic storage inside the app. Android can defer periodic jobs. Turning the option off deletes the snapshot. Export a password-protected backup before changing devices or uninstalling. Both formats include custom profiles, schedules, countries and the imported list. Neither includes call history, temporary exceptions or meeting status.
 
@@ -74,15 +74,28 @@ When available, the phone account supplied by Android selects the SIM for region
 
 | Layer | Implementation |
 | --- | --- |
-| Android app and UI | Kotlin, Jetpack Compose, Material 3 |
+| Android app and UI | Kotlin, Jetpack Compose, Material 3, lifecycle-aware StateFlow |
+| Presentation | CallGuardViewModel, ProtectionViewModel and HistoryViewModel |
+| Domain | EvaluateCall, CallDecision, profiles, schedules and repository interfaces |
 | Call integration | Android `CallScreeningService` and `ROLE_CALL_SCREENING` |
-| Policy and persistence | Kotlin and on-device SharedPreferences |
+| Data | Android repositories, SharedPreferences and encrypted SQLite collections in Vault |
 | Contacts | Android Contacts Provider, queried locally |
 | Phone-number parsing | Bundled Google libphonenumber metadata |
 | Native fast path | Rust library exposed to Kotlin through JNI |
 | Automated tests | Rust unit tests and Kotlin/JVM unit tests |
 
-## Complete architecture diagrams
+### Clean Architecture and MVVM
+
+The Android module uses packages under [com.callguard](app/src/main/java/com/callguard). `CallGuardFactory` injects local repositories into the three ViewModels. The domain package has no Android, Compose, storage or JNI imports. The screening service can evaluate a call without starting an activity or a ViewModel.
+
+- **Screening** uses one `ScreeningSession` per call. `EvaluateCall` chooses which facts to request and in which order. `AdvancedRules` provides Android lookups and forwards preview mode to both attempt counters.
+- **Protection and rules** share one settings snapshot. The repository resolves the current profile on each read and write, observes external changes and refreshes when a pause expires or a scheduled profile can change.
+- **Activity** observes the encrypted history and number lists only while visible. The related StateFlows discard their cached rows after the last collector leaves. Read errors offer a retry. The UI keeps temporary selection and dialog state.
+- **Preferences** holds the theme, access lock, profiles and retention settings. Screen-specific Android permission requests, biometric prompts and file pickers stay in the UI. Advanced rule editors and backup controls still use some platform adapters directly.
+
+The JVM tests in `domain/screening` exercise decision precedence with simulated inputs. The tests in `presentation` inject a fake history repository and verify cancellation, retries and write failures.
+
+## Architecture diagrams
 
 The diagrams below describe the implementation currently present in this repository. They distinguish the Android components, local data sources, decision path, and the separate incoming/outgoing event flows.
 
@@ -105,7 +118,10 @@ flowchart TB
         UI["CallPolicyControls.kt<br/>Protección · Reglas · Actividad"]
         Screening["CallGuardScreeningService.kt<br/>onScreenCall()"]
         Policy["CallPolicy.kt<br/>rules, exceptions, history"]
-        Decision["CallDecision.kt<br/>pure allow/block decisions"]
+        VM["presentation<br/>ViewModels and StateFlow"]
+        Repos["data<br/>Android repositories"]
+        Adapter["AdvancedRules.kt<br/>Android screening session"]
+        Decision["domain/screening<br/>EvaluateCall and CallDecision"]
         Preferences["CallGuardPreferences.kt<br/>saved allowlist"]
         Contacts["ContactsRepository.kt<br/>PhoneLookup and display name"]
         Region["CountryCode.kt<br/>SIM-first region detection"]
@@ -113,7 +129,8 @@ flowchart TB
         PhoneNumbers["PhoneNumbers.kt<br/>offline libphonenumber matching"]
         NativeBridge["NativeFilter.kt<br/>JNI bridge"]
         Notifier["BlockedCallNotifier.kt<br/>quiet local notification"]
-        SharedPrefs[("SharedPreferences<br/>policy, allowlist and histories")]
+        SharedPrefs[("SharedPreferences<br/>settings and change signals")]
+        Vault[("Vault<br/>encrypted SQLite collections")]
     end
 
     subgraph Native["Native library"]
@@ -135,20 +152,27 @@ flowchart TB
     Manifest --> Screening
     Manifest --> Activity
     Activity --> UI
-    UI -->|"read/update settings"| Policy
-    UI -->|"read/update allowlist"| Preferences
-    UI -->|"display local contact count"| Contacts
-    Screening --> Policy
-    Screening --> Decision
-    Screening --> Preferences
-    Screening --> Matcher
-    Screening --> Contacts
-    Screening --> Region
+    UI -->|"actions"| VM
+    VM -->|"state"| UI
+    VM -->|"domain interfaces"| Repos
+    Repos --> Policy
+    Repos --> Preferences
+    Repos --> Contacts
+    Repos --> SharedPrefs
+    Screening --> Adapter
+    Adapter --> Decision
+    Adapter --> Policy
+    Adapter --> Preferences
+    Adapter --> Contacts
+    Adapter --> Region
+    Adapter --> Vault
+    Preferences --> Matcher
     Screening -->|"respondToCall()"| Telecom
     Contacts --> ContactsProvider
     Region --> Telephony
     Policy <--> SharedPrefs
-    Preferences <--> SharedPrefs
+    Preferences <--> Vault
+    Policy <--> Vault
     Screening -->|"persist call events"| Policy
     Screening -->|"rejected-call alert"| Notifier
     Notifier --> Notifications
@@ -174,50 +198,38 @@ sequenceDiagram
     autonumber
     participant OS as Android Telecom
     participant S as CallGuardScreeningService
-    participant P as CallPolicy
+    participant A as AdvancedRules
+    participant D as EvaluateCall
     participant C as ContactsRepository
-    participant A as CallGuardPreferences
-    participant R as CountryCode
-    participant M as NumberMatcher
-    participant D as CallDecision
     participant H as Local history
     participant N as BlockedCallNotifier
 
     OS->>S: onScreenCall(incoming details)
-    S->>S: Read number and presentation
-    S->>P: isFilteringNow()
-    alt Protection disabled, paused, or outside schedule
-        P-->>S: Filtering inactive
+    S->>A: decide(policy, number, signal, line)
+    A->>D: Evaluate the current session
+    D->>A: Check active state, mode and number
+    opt Active mode with a visible number and no final decision
+        D->>A: Check explicit lists and local rules in priority order
+        opt Still undecided and contacts needed and permitted
+            D->>A: Request contact match
+            A->>C: lookupMatch(number, signal)
+            C-->>A: Contact, favorite or no match
+            A-->>D: Match only
+        end
+        opt Still undecided
+            D->>A: Query applicable local risk signals and exceptions
+        end
+    end
+    D-->>A: Decision and reason
+    A-->>S: Verdict with optional caller information
+    alt Evaluation fails or times out
+        S->>OS: Allow the call
+    else Silenced
+        S->>OS: respondToCall(setSilenceCall)
+    else Rejected
+        S->>OS: respondToCall(disallow + reject)
+    else Allowed
         S->>OS: respondToCall(allow)
-    else Filtering active
-        P-->>S: Current allow mode and rules
-        opt READ_CONTACTS granted and mode/rules need contacts
-            S->>C: lookupMatch(number, signal)
-            C-->>S: Contact match / no match
-        end
-        S->>A: getAllowedNumbers()
-        A-->>S: Local allowlist
-        S->>R: ownRegion()
-        R-->>S: SIM region, network fallback, or unknown
-        S->>M: matches(number, allowlist, region)
-        M->>M: Rust exact-digit JNI fast path
-        opt No native match
-            M->>M: Kotlin libphonenumber fallback
-        end
-        M-->>S: Allowlist match
-        S->>P: wasRecentlyCalled() / repeated caller
-        P-->>S: Callback and repeat exceptions
-        S->>D: Evaluate mode, number, contacts, exceptions and foreign rule
-        D-->>S: Allow or block
-        alt Policy or native linkage error
-            S->>S: Fail-open: allow incoming call
-        else Rejected and silence option enabled
-            S->>OS: respondToCall(setSilenceCall)
-        else Rejected and silence disabled
-            S->>OS: respondToCall(disallow + reject)
-        else Allowed
-            S->>OS: respondToCall(allow)
-        end
     end
     Note over S,OS: The Telecom response is sent before optional history and notification work.
     S->>C: Optional display-name lookup (if permission granted)
@@ -240,7 +252,7 @@ sequenceDiagram
     participant S as CallGuardScreeningService
     participant P as CallPolicy
     participant C as ContactsRepository
-    participant H as SharedPreferences
+    participant H as Vault
 
     OS->>S: onScreenCall(outgoing details)
     S->>S: Read supplied number, if available
@@ -276,9 +288,10 @@ flowchart LR
     end
 
     subgraph Storage["On-device storage"]
-        Settings[("SharedPreferences<br/>policy and allowlist")]
-        Activity[("SharedPreferences<br/>activity and filtered history")]
-        Callback[("SharedPreferences<br/>recent callbacks / repeat callers")]
+        Settings[("SharedPreferences<br/>settings")]
+        Lists[("Vault<br/>number lists")]
+        Activity[("Vault<br/>activity and filtered history")]
+        Callback[("Vault<br/>recent callbacks / repeat callers")]
     end
 
     subgraph Outputs["Local outputs"]
@@ -291,6 +304,8 @@ flowchart LR
     AddressBook --> Screening
     SimInfo --> Policy
     UserRules --> Settings
+    UserRules --> Lists
+    Lists --> Policy
     Screening --> Matching
     Matching --> Policy
     Settings --> Policy
@@ -319,8 +334,8 @@ References: [Android CallScreeningService API](https://developer.android.com/ref
 
 1. Android Telecom delivers an eligible incoming call to `CallGuardScreeningService`.
 2. CallGuard reads the current protection state, allow mode, schedule, pause state, exceptions, and saved allowlist.
-3. If contact access is granted and the selected rules need it, CallGuard looks up only the caller's number through Android's PhoneLookup provider. It does not need to import the full address book for each call.
-4. CallGuard checks the canonical E.164 set first. Legacy entries may require the Rust digit matcher and Kotlin/libphonenumber for regional equivalents.
+3. Explicit lists use the canonical E.164 set first. Legacy entries may require the Rust digit matcher and Kotlin/libphonenumber for regional equivalents.
+4. If no earlier rule has decided the call, contact access is granted and the selected rules need it, CallGuard queries the caller's number through Android's PhoneLookup provider.
 5. The policy decides whether to allow, reject, or silence the call. The Telecom response is sent before optional history persistence and notification work.
 6. The event is stored locally. If the call is rejected or silenced, it is also added to the filtered-call history.
 

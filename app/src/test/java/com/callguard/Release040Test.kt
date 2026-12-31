@@ -1,6 +1,10 @@
 package com.callguard
 
 import android.os.CancellationSignal
+import com.callguard.data.AdvancedRules
+import com.callguard.domain.history.CallHistoryDirection
+import com.callguard.domain.history.CallHistoryOutcome
+import com.callguard.domain.screening.AllowMode
 import java.time.*
 import javax.crypto.spec.SecretKeySpec
 import org.junit.Assert.*
@@ -42,7 +46,7 @@ class Release040Test {
         r.replace("temporary",setOf("$number|${System.currentTimeMillis()+600000}"))
         fun simulate() = r.decide(app,p,number,CancellationSignal(),"a",true)
         assertTrue(simulate().allowed)
-        r.setMode("a",CallPolicy.AllowMode.NOBODY)
+        r.setMode("a",AllowMode.NOBODY)
         assertFalse(simulate().allowed)
         r.setMode("a",null)
         r.replace("prefixes",setOf("+52998"))

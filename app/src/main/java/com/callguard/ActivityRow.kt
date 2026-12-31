@@ -1,28 +1,30 @@
 package com.callguard
 
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.CallMade
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.CallReceived
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PhoneDisabled
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import java.text.DateFormat
-import java.util.Date
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.callguard.domain.history.CallHistoryEntry
+import com.callguard.domain.history.CallHistoryOutcome
+import java.text.DateFormat
+import java.util.Date
 import kotlinx.coroutines.*
-import androidx.compose.ui.graphics.luminance
 
 internal enum class HistoryFilter(val label: String) {
     ALL("Todas"), INCOMING("Entrantes"), OUTGOING("Salientes"), BLOCKED("Bloqueadas"), ALLOWED("Permitidas"), SILENCED("Silenciadas");
@@ -42,24 +44,23 @@ internal enum class HistoryFilter(val label: String) {
 
 @Composable
 internal fun ActivityRow(
-    entry: CallHistoryEntry, count: Int, onUnblock: () -> Unit, valid: Boolean, blocked: Boolean, canAllow: Boolean,
+    entry: CallHistoryEntry, masked: Boolean, photos: Boolean,
+    count: Int, onUnblock: () -> Unit, valid: Boolean, blocked: Boolean, canAllow: Boolean,
     onBlock: () -> Unit, onAllow: () -> Unit, onTemporary: () -> Unit = {}, onDetails: () -> Unit = {}
 ) {
     val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
     val (label, icon, tint) = when (CallClassification.category(entry.outcome)) {
-        CallCategory.BLOCKED -> Triple("Entrante · Bloqueada", Icons.Rounded.PhoneDisabled, if (light) Color(0xFFA21C31) else Color(0xFFFF929B))
-        CallCategory.SILENCED -> Triple("Entrante · Silenciada", Icons.AutoMirrored.Rounded.VolumeOff, if (light) Color(0xFF804900) else Color(0xFFFFCD80))
+        CallCategory.BLOCKED -> Triple("Bloqueada", Icons.Rounded.PhoneDisabled, if (light) Color(0xFFA21C31) else Color(0xFFFF929B))
+        CallCategory.SILENCED -> Triple("Silenciada", Icons.AutoMirrored.Rounded.VolumeOff, if (light) Color(0xFF804900) else Color(0xFFFFCD80))
         CallCategory.OUTGOING ->
             Triple("Saliente", Icons.AutoMirrored.Rounded.CallMade, if (light) Color(0xFF1552A0) else Color(0xFF97C7FF))
         CallCategory.INCOMING -> Triple("Entrante", Icons.AutoMirrored.Rounded.CallReceived, if (light) Color(0xFF00634C) else Color(0xFF71E5B1))
     }
     val context = LocalContext.current
-    val prefs = context.getSharedPreferences("callguard_policy",0)
-    val masked = prefs.getBoolean("mask",false)
     val name = entry.displayName?.takeUnless { masked } ?: entry.phoneNumber.masked(masked)
-    val photo by produceState<android.graphics.Bitmap?>(null, entry.phoneNumber, entry.canonicalNumber, masked, valid) {
+    val photo by produceState<android.graphics.Bitmap?>(null, entry.phoneNumber, entry.canonicalNumber, masked, valid, photos) {
         value = null
-        if (valid && !masked && prefs.getBoolean("photos",false)) {
+        if (valid && !masked && photos) {
             value = withContext(Dispatchers.IO) { contactPhoto(context, entry.canonicalNumber ?: entry.phoneNumber) }
         }
     }
@@ -91,11 +92,10 @@ internal fun ActivityRow(
                 Text(entry.phoneNumber.masked(masked), style = MaterialTheme.typography.bodySmall)
             }
             val date = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(entry.timestamp))
-            Text(label, color = tint, style = MaterialTheme.typography.labelMedium)
-            Text(date, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-            if (entry.reason.isNotEmpty()) Text(entry.reason, style = MaterialTheme.typography.labelSmall)
-            LocalRisk.explanation(entry.reason)?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
-            if (blocked) Text("En lista negra", style = MaterialTheme.typography.labelSmall)
+            Text("$label · $date", color = tint, style = MaterialTheme.typography.labelMedium)
+            val reason = LocalRisk.explanation(entry.reason) ?: entry.reason
+            if (reason.isNotBlank()) Text(reason, style = MaterialTheme.typography.labelSmall)
+            if (blocked && reason != "Lista negra") Text("En lista negra", style = MaterialTheme.typography.labelSmall)
         }
         if (valid) {
             var open by remember(entry) { mutableStateOf(false) }
@@ -104,7 +104,7 @@ internal fun ActivityRow(
                     Icon(Icons.Rounded.MoreVert, "Acciones para $name")
                 }
                 DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                    DropdownMenuItem(text = { Text("Detalle y estadísticas") },
+                    DropdownMenuItem(text = { Text("Detalles") },
                         onClick = { open = false; onDetails() })
                     if (!blocked) DropdownMenuItem(text = { Text("Permitir 1 hora") },
                         onClick = { open = false; onTemporary() })

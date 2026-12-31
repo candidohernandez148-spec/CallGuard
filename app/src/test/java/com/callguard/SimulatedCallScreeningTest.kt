@@ -1,5 +1,7 @@
 package com.callguard
 
+import com.callguard.domain.screening.AllowMode
+import com.callguard.domain.screening.CallDecision
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -14,7 +16,7 @@ import org.junit.Test
 class SimulatedCallScreeningTest {
 
     private data class SimulatedIncomingCall(
-        val mode: CallPolicy.AllowMode,
+        val mode: AllowMode,
         val filteringNow: Boolean = true,
         val hasNumber: Boolean = true,
         val inContacts: Boolean = false,
@@ -42,39 +44,39 @@ class SimulatedCallScreeningTest {
 
     @Test
     fun contactsModeAllowsSavedContactsAndBlocksUnknownNumbers() {
-        assertTrue(simulate(SimulatedIncomingCall(CallPolicy.AllowMode.CONTACTS, inContacts = true)))
-        assertFalse(simulate(SimulatedIncomingCall(CallPolicy.AllowMode.CONTACTS)))
+        assertTrue(simulate(SimulatedIncomingCall(AllowMode.CONTACTS, inContacts = true)))
+        assertFalse(simulate(SimulatedIncomingCall(AllowMode.CONTACTS)))
     }
 
     @Test
     fun savedListModeOnlyAllowsExplicitExceptions() {
-        assertTrue(simulate(SimulatedIncomingCall(CallPolicy.AllowMode.SAVED_LIST, onAllowlist = true)))
-        assertTrue(simulate(SimulatedIncomingCall(CallPolicy.AllowMode.SAVED_LIST, recentCallback = true)))
-        assertTrue(simulate(SimulatedIncomingCall(CallPolicy.AllowMode.SAVED_LIST, repeatCaller = true)))
-        assertFalse(simulate(SimulatedIncomingCall(CallPolicy.AllowMode.SAVED_LIST, inContacts = true)))
-        assertFalse(simulate(SimulatedIncomingCall(CallPolicy.AllowMode.SAVED_LIST)))
+        assertTrue(simulate(SimulatedIncomingCall(AllowMode.SAVED_LIST, onAllowlist = true)))
+        assertTrue(simulate(SimulatedIncomingCall(AllowMode.SAVED_LIST, recentCallback = true)))
+        assertTrue(simulate(SimulatedIncomingCall(AllowMode.SAVED_LIST, repeatCaller = true)))
+        assertFalse(simulate(SimulatedIncomingCall(AllowMode.SAVED_LIST, inContacts = true)))
+        assertFalse(simulate(SimulatedIncomingCall(AllowMode.SAVED_LIST)))
     }
 
     @Test
     fun nobodyModeBlocksAllNumberedCallsDuringProtection() {
-        assertFalse(simulate(SimulatedIncomingCall(CallPolicy.AllowMode.NOBODY, onAllowlist = true)))
-        assertFalse(simulate(SimulatedIncomingCall(CallPolicy.AllowMode.NOBODY, inContacts = true)))
-        assertFalse(simulate(SimulatedIncomingCall(CallPolicy.AllowMode.NOBODY, repeatCaller = true)))
-        assertFalse(simulate(SimulatedIncomingCall(CallPolicy.AllowMode.NOBODY, recentCallback = true)))
+        assertFalse(simulate(SimulatedIncomingCall(AllowMode.NOBODY, onAllowlist = true)))
+        assertFalse(simulate(SimulatedIncomingCall(AllowMode.NOBODY, inContacts = true)))
+        assertFalse(simulate(SimulatedIncomingCall(AllowMode.NOBODY, repeatCaller = true)))
+        assertFalse(simulate(SimulatedIncomingCall(AllowMode.NOBODY, recentCallback = true)))
     }
 
     @Test
     fun inactiveProtectionAllowsCallsBeforeModeRules() {
-        for (mode in CallPolicy.AllowMode.values()) {
+        for (mode in AllowMode.values()) {
             assertTrue(simulate(SimulatedIncomingCall(mode, filteringNow = false)))
         }
     }
 
     @Test
     fun missingCallerIdIsRejectedOnlyWhenFilteringIsActive() {
-        assertFalse(simulate(SimulatedIncomingCall(CallPolicy.AllowMode.CONTACTS, hasNumber = false)))
+        assertFalse(simulate(SimulatedIncomingCall(AllowMode.CONTACTS, hasNumber = false)))
         assertTrue(simulate(SimulatedIncomingCall(
-            CallPolicy.AllowMode.CONTACTS,
+            AllowMode.CONTACTS,
             filteringNow = false,
             hasNumber = false
         )))
@@ -83,21 +85,21 @@ class SimulatedCallScreeningTest {
     @Test
     fun foreignNumberRuleBlocksOnlyUnknownCallersDuringActiveFiltering() {
         assertFalse(simulate(SimulatedIncomingCall(
-            CallPolicy.AllowMode.CONTACTS,
+            AllowMode.CONTACTS,
             foreignNumber = true
         )))
         assertTrue(simulate(SimulatedIncomingCall(
-            CallPolicy.AllowMode.CONTACTS,
+            AllowMode.CONTACTS,
             inContacts = true,
             foreignNumber = true
         )))
         assertTrue(simulate(SimulatedIncomingCall(
-            CallPolicy.AllowMode.CONTACTS,
+            AllowMode.CONTACTS,
             onAllowlist = true,
             foreignNumber = true
         )))
         assertTrue(simulate(SimulatedIncomingCall(
-            CallPolicy.AllowMode.CONTACTS,
+            AllowMode.CONTACTS,
             foreignNumber = true,
             filteringNow = false
         )))

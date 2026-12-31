@@ -5,9 +5,10 @@ import android.util.AtomicFile
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
-import kotlinx.coroutines.*
+import com.callguard.presentation.CallGuardViewModel
 import java.io.File
 import java.util.Date
+import kotlinx.coroutines.*
 
 internal object AutomaticCopy {
     private const val LABEL = "CallGuard.local.snapshot.1"
@@ -68,7 +69,7 @@ internal fun AutomaticCopyControls(vm: CallGuardViewModel, damaged: Boolean) {
         }
     }
     if (!damaged || AutomaticCopy.file(ctx).exists()) PolicyGroup("Copia automática local") {
-        Text("Reglas y listas cifradas en este dispositivo. Se reemplaza a diario cuando Android lo permite. Se pierde al desinstalar o perder la clave del dispositivo.")
+        Text("Copia diaria cifrada en este teléfono. Android puede retrasarla. Se pierde al desinstalar o perder la clave.")
         if (!damaged) OutlinedButton({
             perform {
                 withContext(Dispatchers.IO) { AutomaticCopy.configure(ctx, !enabled) }

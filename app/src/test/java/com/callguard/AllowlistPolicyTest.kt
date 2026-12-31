@@ -1,5 +1,7 @@
 package com.callguard
 
+import com.callguard.domain.screening.AllowMode
+import com.callguard.domain.screening.CallDecision
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -7,46 +9,46 @@ import org.junit.Test
 class AllowlistPolicyTest {
     @Test
     fun savedListModeAllowsRepeatCallerButStillBlocksOtherUnknownNumbers() {
-        val mode = CallPolicy.AllowMode.SAVED_LIST
+        val mode = AllowMode.SAVED_LIST
         assertTrue(decide(mode, repeated = true))
         assertFalse(decide(mode, repeated = false))
     }
 
     @Test
     fun savedListModeAllowsRecentCallbacksWhenEnabled() {
-        assertTrue(decide(CallPolicy.AllowMode.SAVED_LIST, recentlyCalled = true))
-        assertFalse(decide(CallPolicy.AllowMode.SAVED_LIST, recentlyCalled = false))
+        assertTrue(decide(AllowMode.SAVED_LIST, recentlyCalled = true))
+        assertFalse(decide(AllowMode.SAVED_LIST, recentlyCalled = false))
     }
 
     @Test
     fun nobodyModeNeverAllowsRepeatCallerDuringProtection() {
-        assertFalse(decide(CallPolicy.AllowMode.NOBODY, repeated = true))
+        assertFalse(decide(AllowMode.NOBODY, repeated = true))
     }
 
     @Test
     fun contactsModeAllowsContactsButBlocksUnknownCallers() {
-        assertTrue(decide(CallPolicy.AllowMode.CONTACTS, inContacts = true))
-        assertFalse(decide(CallPolicy.AllowMode.CONTACTS))
+        assertTrue(decide(AllowMode.CONTACTS, inContacts = true))
+        assertFalse(decide(AllowMode.CONTACTS))
     }
 
     @Test
     fun disabledScheduleAllowsCallsRegardlessOfAllowMode() {
-        assertTrue(decide(CallPolicy.AllowMode.SAVED_LIST, filtering = false))
-        assertTrue(decide(CallPolicy.AllowMode.NOBODY, filtering = false))
+        assertTrue(decide(AllowMode.SAVED_LIST, filtering = false))
+        assertTrue(decide(AllowMode.NOBODY, filtering = false))
     }
 
     @Test
     fun numbersWithoutCallerIdAreRejectedInFilteringModes() {
-        assertFalse(decide(CallPolicy.AllowMode.SAVED_LIST, hasNumber = false))
-        assertFalse(decide(CallPolicy.AllowMode.CONTACTS, hasNumber = false))
+        assertFalse(decide(AllowMode.SAVED_LIST, hasNumber = false))
+        assertFalse(decide(AllowMode.CONTACTS, hasNumber = false))
     }
 
     @Test
     fun contactsPermissionIsRequiredForContactModeAndForeignContactExceptions() {
-        assertTrue(CallDecision.requiresContactsPermission(CallPolicy.AllowMode.CONTACTS, false))
-        assertFalse(CallDecision.requiresContactsPermission(CallPolicy.AllowMode.SAVED_LIST, false))
-        assertFalse(CallDecision.requiresContactsPermission(CallPolicy.AllowMode.NOBODY, false))
-        assertTrue(CallDecision.requiresContactsPermission(CallPolicy.AllowMode.SAVED_LIST, true))
+        assertTrue(CallDecision.requiresContactsPermission(AllowMode.CONTACTS, false))
+        assertFalse(CallDecision.requiresContactsPermission(AllowMode.SAVED_LIST, false))
+        assertFalse(CallDecision.requiresContactsPermission(AllowMode.NOBODY, false))
+        assertTrue(CallDecision.requiresContactsPermission(AllowMode.SAVED_LIST, true))
     }
 
     @Test
@@ -86,7 +88,7 @@ class AllowlistPolicyTest {
     }
 
     private fun decide(
-        mode: CallPolicy.AllowMode,
+        mode: AllowMode,
         filtering: Boolean = true,
         hasNumber: Boolean = true,
         inContacts: Boolean = false,

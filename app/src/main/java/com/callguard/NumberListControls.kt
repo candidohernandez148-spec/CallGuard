@@ -5,101 +5,35 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.callguard.domain.PhoneNumbers
+import com.callguard.presentation.NumberListModel
+import com.callguard.presentation.NumberListUiState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 internal class NumberListState(
     private val scope: CoroutineScope,
-    private val lists: CallGuardPreferences,
-    private val blocked: Boolean,
-    private val region: String?
+    private val model: NumberListModel,
+    private val state: State<NumberListUiState>
 ) {
-    var rows by mutableStateOf(emptyList<String>())
-        private set
-    var index by mutableStateOf(emptyMap<String, String>())
-        private set
-    var busy by mutableStateOf(false)
-        private set
-    var loaded by mutableStateOf(false)
-        private set
-    var error by mutableStateOf<String?>(null)
-        private set
-
-    private var revision by mutableIntStateOf(0)
-    fun refresh() {
-        val request = ++revision
-        scope.launch {
-            try {
-                val (numbers, lookup) = withContext(Dispatchers.Default) {
-                    val values = if (blocked) lists.getBlockedNumbers() else lists.getAllowedNumbers()
-                    val keys = buildMap<String, String> {
-                        for (value in values) {
-                            val canonical = PhoneNumbers.toE164(value, region) ?: continue
-                            put(canonical, value)
-                        }
-                    }
-                    values to keys
-                }
-                if (request == revision) {
-                    rows = numbers
-                    index = lookup
-                    loaded = true
-                }
-            } catch (failure: CancellationException) {
-                throw failure
-            } catch (_: Exception) {
-                if (request == revision) error = "No se pudo leer la lista."
-            }
-        }
-    }
+    val rows get() = state.value.numbers?.rows.orEmpty()
+    val index get() = state.value.numbers?.index.orEmpty()
+    val busy get() = state.value.busy
+    val loaded get() = state.value.numbers != null
+    val error get() = state.value.error
 
     fun change(value: String, add: Boolean, success: () -> Unit = {}) {
-        if (busy) return
-        busy = true
-        error = null
-        scope.launch {
-            try {
-                val changed = withContext(Dispatchers.IO) {
-                    when {
-                        add && blocked -> lists.addBlockedNumber(value)
-                        add -> lists.addAllowedNumber(value)
-                        else -> {
-                            if (blocked) lists.removeBlockedNumber(value) else lists.removeAllowedNumber(value)
-                            true
-                        }
-                    }
-                }
-                if (changed) success() else error = "Número inválido o ya registrado"
-            } catch (failure: CancellationException) {
-                throw failure
-            } catch (_: Exception) {
-                error = "No se pudo guardar la lista. Vuelve a intentarlo."
-            } finally {
-                busy = false
-            }
-        }
+        scope.launch { if (model.change(value, add)) success() }
     }
 }
 
 @Composable
-internal fun rememberNumberList(blocked: Boolean, region: String?): NumberListState {
-    val context = LocalContext.current
+internal fun rememberNumberList(model: NumberListModel): NumberListState {
     val scope = rememberCoroutineScope()
-    val state = remember(context, blocked, region) {
-        NumberListState(scope, CallGuardPreferences(context), blocked, region)
-    }
-    DisposableEffect(state) {
-        val prefs = context.getSharedPreferences("callguard_policy", 0)
-        val key = if (blocked) "changed_blocked_numbers" else "changed_allowed_numbers"
-        val listener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, changed ->
-            if (changed == key) state.refresh()
-        }
-        prefs.registerOnSharedPreferenceChangeListener(listener)
-        state.refresh()
-        onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
-    }
-    return state
+    val state = model.uiState.collectAsStateWithLifecycle()
+    return remember(model, scope, state) { NumberListState(scope, model, state) }
 }
 
 @Composable

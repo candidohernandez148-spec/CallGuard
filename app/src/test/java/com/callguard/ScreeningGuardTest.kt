@@ -1,19 +1,22 @@
 package com.callguard
 
-import org.junit.Assert.*
-import org.junit.Test
+import com.callguard.domain.screening.AllowMode
+import com.callguard.domain.screening.CallDecision
+import com.callguard.domain.screening.ContactMatch
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
+import org.junit.Assert.*
+import org.junit.Test
 
 class ScreeningGuardTest {
     @Test fun strictContactsIgnoreAllExceptions() {
-        val mode = CallPolicy.AllowMode.CONTACTS
+        val mode = AllowMode.CONTACTS
         assertFalse(CallDecision.exceptionsEnabled(mode, true))
         assertTrue(CallDecision.exceptionsEnabled(mode, false))
         for (strict in listOf(true, false)) {
-            assertTrue(CallDecision.exceptionsEnabled(CallPolicy.AllowMode.SAVED_LIST, strict))
-            assertFalse(CallDecision.exceptionsEnabled(CallPolicy.AllowMode.NOBODY, strict))
+            assertTrue(CallDecision.exceptionsEnabled(AllowMode.SAVED_LIST, strict))
+            assertFalse(CallDecision.exceptionsEnabled(AllowMode.NOBODY, strict))
         }
     }
 

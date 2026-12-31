@@ -7,10 +7,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowCompat
-
-internal enum class AppTheme(val label: String) {
-    AMOLED("AMOLED"), LIGHT("Claro"), DARK("Oscuro"), SYSTEM("Sistema")
-}
+import com.callguard.domain.settings.AppTheme
 
 @Composable
 internal fun CallGuardTheme(theme: AppTheme, accent: Int = 0, content: @Composable () -> Unit) {

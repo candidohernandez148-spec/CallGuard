@@ -6,6 +6,11 @@ import android.app.NotificationManager
 import android.os.Build
 import android.os.CancellationSignal
 import android.telephony.TelephonyManager
+import com.callguard.data.AdvancedRules
+import com.callguard.domain.PhoneNumbers
+import com.callguard.domain.history.CallHistoryDirection
+import com.callguard.domain.history.CallHistoryOutcome
+import com.callguard.domain.screening.AllowMode
 import javax.crypto.spec.SecretKeySpec
 import org.junit.Assert.*
 import org.junit.Before
@@ -41,7 +46,7 @@ class ReviewRegressionTest {
         val first = CallPolicy(app)
         val rules = AdvancedRules(app)
         assertEquals("HOME", prefs.getString("profile", null))
-        assertEquals(CallPolicy.AllowMode.NOBODY, CallPolicy(app).allowMode())
+        assertEquals(AllowMode.NOBODY, CallPolicy(app).allowMode())
         fun decide(p: CallPolicy) = rules.decide(app, p, number, CancellationSignal(), null)
         assertEquals(decide(CallPolicy(app)), decide(first))
         assertFalse(decide(first).allowed)
@@ -125,7 +130,7 @@ class ReviewRegressionTest {
         shadowOf(app).denyPermissions(Manifest.permission.READ_CONTACTS)
         shadowOf(app.getSystemService(TelephonyManager::class.java)!!).setSimCountryIso("us")
         val policy = CallPolicy(app)
-        policy.setAllowMode(CallPolicy.AllowMode.SAVED_LIST)
+        policy.setAllowMode(AllowMode.SAVED_LIST)
         policy.setBlockForeignEnabled(true)
         policy.setRepeatedAllowed(true)
         val rules = AdvancedRules(app)
@@ -164,7 +169,7 @@ class ReviewRegressionTest {
     @Test fun favoritesCannotBeOverriddenByCallbacksWithoutPermission() {
         shadowOf(app).denyPermissions(Manifest.permission.READ_CONTACTS)
         val p = CallPolicy(app)
-        p.setAllowMode(CallPolicy.AllowMode.SAVED_LIST)
+        p.setAllowMode(AllowMode.SAVED_LIST)
         p.setFavoritesOnlyEnabled(true)
         p.setRecentCallbacksAllowed(true)
         p.rememberOutgoing(number)
@@ -177,11 +182,11 @@ class ReviewRegressionTest {
 
     @Test fun lineOverridesAffectPermissionStatus() {
         val p = CallPolicy(app)
-        p.setAllowMode(CallPolicy.AllowMode.SAVED_LIST)
+        p.setAllowMode(AllowMode.SAVED_LIST)
         val rules = AdvancedRules(app)
         rules.rememberLine("one")
         assertFalse(p.needsContacts())
-        rules.setMode("one", CallPolicy.AllowMode.CONTACTS)
+        rules.setMode("one", AllowMode.CONTACTS)
         assertTrue(p.needsContacts())
         rules.setMode("one", null)
         assertFalse(p.needsContacts())

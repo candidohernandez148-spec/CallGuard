@@ -5,11 +5,19 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import kotlinx.coroutines.*
-import org.json.*
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.callguard.data.profiles
+import com.callguard.domain.PhoneNumbers
+import com.callguard.domain.screening.NumberRule
+import com.callguard.domain.settings.AppTheme
+import com.callguard.domain.settings.Profile
+import com.callguard.domain.settings.WindowRule
+import com.callguard.presentation.CallGuardViewModel
 import java.security.SecureRandom
 import javax.crypto.SecretKeyFactory
 import javax.crypto.spec.*
+import kotlinx.coroutines.*
+import org.json.*
 
 internal object Backup {
     private fun flags(profiles: List<Profile>) = setOf("enabled","mask","private_mode","anti_burst","campaign") + profiles.flatMap { profile ->
@@ -69,7 +77,7 @@ internal object Backup {
             require(Profile.valueOf(WindowRule.parse(it).target) in next)
         }
         edit.putString("custom_profiles", custom).putString("windows", windows)
-        val all = (Profile.all(prefs) + next).distinct()
+        val all = (prefs.profiles() + next).distinct()
         val flags = flags(all)
         val limits = limits(all)
         for (key in flags) if (data.has(key)) edit.putBoolean(key,data.getBoolean(key)) else edit.remove(key)
@@ -115,7 +123,7 @@ internal object Backup {
             val token = java.util.UUID.randomUUID().toString()
             val previous = JSONObject()
             val old = prefs.all
-            val all = Profile.all(prefs)
+            val all = prefs.profiles()
             for (key in flags(all) + limits(all).keys + strings) if (key in old) previous.put(key, old[key])
             check(prefs.edit().putString("restore_pending",token).putString("restore_before",previous.toString()).commit())
             try {
@@ -132,7 +140,7 @@ internal object Backup {
         val edit = prefs.edit()
         if (token !in vault.get("restore_marker")) {
             val old = JSONObject(checkNotNull(prefs.getString("restore_before",null)))
-            val all = (Profile.all(prefs) + profiles(old.optString("custom_profiles", ""))).distinct()
+            val all = (prefs.profiles() + profiles(old.optString("custom_profiles", ""))).distinct()
             val flags = flags(all)
             val limits = limits(all)
             for (key in flags + limits.keys + strings) {
@@ -193,7 +201,7 @@ internal fun BackupControls(vm: CallGuardViewModel, recoverDamaged: Boolean = fa
                         }
                     }
                 }
-                vm.pendingFile = null
+                vm.selectFile(null)
                 if (importing) {
                     vm.reloadPreferences()
                     (ctx as? MainActivity)?.recreate()
@@ -203,7 +211,8 @@ internal fun BackupControls(vm: CallGuardViewModel, recoverDamaged: Boolean = fa
             busy = false
         }
     }
-    val file = vm.pendingFile?.takeIf { !recoverDamaged || it.second }
+    val pendingFile by vm.pendingFile.collectAsStateWithLifecycle()
+    val file = pendingFile?.takeIf { !recoverDamaged || it.importing }
     AutomaticCopyControls(vm, recoverDamaged)
     PolicyGroup("Copia cifrada") {
         Text("Guarda reglas generales, tema y listas. No incluye historial, bloqueo de acceso, líneas ni permisos temporales.")
@@ -214,9 +223,9 @@ internal fun BackupControls(vm: CallGuardViewModel, recoverDamaged: Boolean = fa
             OutlinedTextField(pass,{pass = it},label = { Text("Clave de 12 caracteres o más") },
                 singleLine = true,visualTransformation = PasswordVisualTransformation())
             Button({
-                if (file.second) confirm = true else transfer(file.first,false)
-            },enabled = !busy && pass.length >= 12) { Text(if (file.second) "Restaurar" else "Cifrar y guardar") }
-            TextButton({pass = ""; vm.pendingFile = null},enabled = !busy) { Text("Cancelar") }
+                if (file.importing) confirm = true else transfer(android.net.Uri.parse(file.uri), false)
+            },enabled = !busy && pass.length >= 12) { Text(if (file.importing) "Restaurar" else "Cifrar y guardar") }
+            TextButton({pass = ""; vm.selectFile(null)},enabled = !busy) { Text("Cancelar") }
         }
         if (busy) LinearProgressIndicator()
         if (status.isNotEmpty()) Text(status)
@@ -225,6 +234,6 @@ internal fun BackupControls(vm: CallGuardViewModel, recoverDamaged: Boolean = fa
         text = {Text(if (recoverDamaged)
             "Se verificará la copia y se abrirá una base nueva. La base anterior se conservará aparte. No se recuperarán el historial, las líneas ni los permisos temporales."
             else "Los cambios se aplicarán al abrir una copia válida.")},
-        confirmButton = {Button({confirm = false; transfer(file?.first,true)}) { Text("Reemplazar") }},
+        confirmButton = {Button({confirm = false; transfer(file?.uri?.let(android.net.Uri::parse), true)}) { Text("Reemplazar") }},
         dismissButton = {TextButton({confirm = false}) {Text("Cancelar")}})
 }

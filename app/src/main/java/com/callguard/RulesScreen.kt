@@ -1,73 +1,64 @@
 package com.callguard
 
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.ui.text.input.KeyboardType
 import android.Manifest
 import android.app.TimePickerDialog
 import android.content.Intent
-import android.provider.Settings
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.Contacts
 import androidx.compose.material.icons.rounded.NotificationsNone
 import androidx.compose.material.icons.rounded.Public
 import androidx.compose.material.icons.rounded.Schedule
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.LifecycleOwner
+import com.callguard.domain.PhoneNumbers
+import com.callguard.domain.protection.ProtectionChange
+import com.callguard.domain.protection.ProtectionSettings
+import com.callguard.presentation.ProtectionViewModel
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun RulesScreen() {
+internal fun RulesScreen(state: ProtectionSettings, vm: ProtectionViewModel) {
     val context = LocalContext.current
-    val policy = remember { CallPolicy(context) }
-    var scheduled by remember { mutableStateOf(policy.isScheduleEnabled()) }
-    var blockForeign by remember { mutableStateOf(policy.blockForeignEnabled()) }
-    var silenceBlocked by remember { mutableStateOf(policy.silenceBlockedEnabled()) }
+    val (scheduled, startMinute, endMinute) = state.schedule
+    val region = state.region
     var canNotify by remember { mutableStateOf(BlockedCallNotifier.canNotify(context)) }
-    var notifyBlocked by remember { mutableStateOf(policy.notificationsEnabled()) }
     val permissionPrefs = remember {
         context.getSharedPreferences("callguard_permission_prompts", android.content.Context.MODE_PRIVATE)
     }
     var notificationPromptAttempted by remember {
         mutableStateOf(permissionPrefs.getBoolean("notification_prompt_attempted", false))
     }
-    var startMinute by remember { mutableIntStateOf(policy.scheduleStart()) }
-    var endMinute by remember { mutableIntStateOf(policy.scheduleEnd()) }
-    val denied = rememberNumberList(true, policy.ownRegion)
-    val regionForInput = policy.ownRegion
+    val denied = rememberNumberList(vm.blocked)
     var blockedInput by remember { mutableStateOf("") }
     var blockedInputError by remember { mutableStateOf<String?>(null) }
     val blockedNumbers = denied.rows
-    var favoritesOnly by remember { mutableStateOf(policy.favoritesOnlyEnabled()) }
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -75,8 +66,7 @@ internal fun RulesScreen() {
         notificationPromptAttempted = true
         permissionPrefs.edit().putBoolean("notification_prompt_attempted", true).apply()
         canNotify = BlockedCallNotifier.canNotify(context)
-        notifyBlocked = granted
-        policy.setNotificationsEnabled(granted)
+        vm.update(ProtectionChange.Notify(granted))
     }
 
 
@@ -87,7 +77,7 @@ internal fun RulesScreen() {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         PolicyGroup(title = "Lista negra", modifier = Modifier.fillMaxWidth()) {
             Text(
-                "Tiene prioridad sobre tus contactos.",
+                "También bloquea a tus contactos.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -104,7 +94,7 @@ internal fun RulesScreen() {
                 )
                 Button(
                     onClick = {
-                        if (!PhoneNumbers.isValidPhoneNumber(blockedInput, regionForInput)) {
+                        if (!PhoneNumbers.isValidPhoneNumber(blockedInput, region)) {
                             blockedInputError = "Introduce un número válido"
                         } else {
                             val input = blockedInput
@@ -117,12 +107,11 @@ internal fun RulesScreen() {
                     enabled = !denied.busy && blockedInput.any(Char::isDigit)
                 ) { Text("Añadir") }
             }
-            PhoneNumbers.toE164(blockedInput, regionForInput)?.let { n ->
-                val vault = Vault.of(context)
-                if (n in vault.get("allowed_numbers") || n in vault.get("emergency") ||
-                    AdvancedRules(context).temporary().any { it.startsWith("$n|") })
-                    Text("La lista negra anulará un permiso existente.", color = MaterialTheme.colorScheme.error)
+            var warning by remember(blockedInput, region) { mutableStateOf<String?>(null) }
+            LaunchedEffect(blockedInput, region) {
+                warning = vm.permissionWarning(blockedInput, region)
             }
+            warning?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             var expanded by remember { mutableStateOf(false) }
             if (blockedNumbers.isNotEmpty()) {
                 androidx.compose.material3.TextButton(onClick = { expanded = !expanded }) {
@@ -130,67 +119,54 @@ internal fun RulesScreen() {
                 }
             }
             denied.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            if (expanded) NumberPage(denied, policy.mask())
+            if (expanded) NumberPage(denied, state.masked)
             if (denied.loaded && blockedNumbers.isEmpty()) {
-                Text("Todavía no tienes números bloqueados manualmente.", style = MaterialTheme.typography.bodySmall,
+                Text("Lista vacía.", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
         PolicyGroup(title = "Protección avanzada", modifier = Modifier.fillMaxWidth()) {
-            var region by remember { mutableStateOf(CountryCode.ownRegion(context)) }
-            DisposableEffect(context) {
-                val owner = context as? LifecycleOwner
-                val observer = LifecycleEventObserver { _, event ->
-                    if (event == Lifecycle.Event.ON_RESUME) region = CountryCode.ownRegion(context)
-                }
-                owner?.lifecycle?.addObserver(observer)
-                onDispose { owner?.lifecycle?.removeObserver(observer) }
-            }
             PolicySwitchRow(
                 icon = Icons.Rounded.Contacts,
                 accent = AccentGreen,
                 title = "Solo favoritos",
-                subtitle = if (favoritesOnly && context.checkSelfPermission(Manifest.permission.READ_CONTACTS) !=
+                subtitle = if (state.favoritesOnly && context.checkSelfPermission(Manifest.permission.READ_CONTACTS) !=
                     android.content.pm.PackageManager.PERMISSION_GRANTED)
-                    "Sin contactos no se pueden verificar favoritos. Se bloquean también las devoluciones."
-                    else "Bloquear números que no estén marcados como favoritos",
-                checked = favoritesOnly,
-                onCheckedChange = {
-                    favoritesOnly = it
-                    policy.setFavoritesOnlyEnabled(it)
-                }
+                    "Sin acceso a contactos también se bloquean las devoluciones."
+                    else null,
+                checked = state.favoritesOnly,
+                onCheckedChange = { vm.update(ProtectionChange.Favorites(it)) }
             )
             PolicyDivider()
             PolicySwitchRow(
                 icon = Icons.Rounded.Public,
                 accent = AccentOrange,
-                title = "Números internacionales",
-                subtitle = if (region == null) "País de SIM/red no detectado" else "Bloquear números de otros países · $region",
-                checked = blockForeign,
+                title = "Bloquear llamadas del extranjero",
+                subtitle = if (region == null) "No se detectó tu país" else "Solo desconocidos. Tu país: $region",
+                checked = state.blockForeign,
                 enabled = region != null,
-                onCheckedChange = { blockForeign = it; policy.setBlockForeignEnabled(it) }
+                onCheckedChange = { vm.update(ProtectionChange.Foreign(it)) }
             )
             PolicyDivider()
             PolicySwitchRow(
                 icon = Icons.AutoMirrored.Rounded.VolumeOff,
                 accent = AccentPurple,
                 title = "Silenciar bloqueadas",
-                subtitle = "La llamada sigue apareciendo",
-                checked = silenceBlocked,
-                onCheckedChange = { silenceBlocked = it; policy.setSilenceBlockedEnabled(it) }
+                subtitle = "Se muestran sin sonar",
+                checked = state.silenceBlocked,
+                onCheckedChange = { vm.update(ProtectionChange.Silence(it)) }
             )
             PolicyDivider()
             PolicySwitchRow(
                 icon = Icons.Rounded.NotificationsNone,
                 accent = AccentPink,
                 title = "Avisos de bloqueo",
-                subtitle = if (!canNotify && (notificationPromptAttempted || notifyBlocked))
-                    "Avisos desactivados · abrir Ajustes" else "Notificación local",
-                checked = notifyBlocked && canNotify,
+                subtitle = if (!canNotify && (notificationPromptAttempted || state.notifyBlocked))
+                    "Actívalos en Ajustes" else null,
+                checked = state.notifyBlocked && canNotify,
                 onCheckedChange = { value ->
                     if (!value) {
-                        notifyBlocked = false
-                        policy.setNotificationsEnabled(false)
+                        vm.update(ProtectionChange.Notify(false))
                     } else if (Build.VERSION.SDK_INT >= 33 &&
                         context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
                     ) {
@@ -210,8 +186,7 @@ internal fun RulesScreen() {
                             putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                         })
                     } else {
-                        notifyBlocked = true
-                        policy.setNotificationsEnabled(true)
+                        vm.update(ProtectionChange.Notify(true))
                     }
                 }
             )
@@ -222,20 +197,16 @@ internal fun RulesScreen() {
                 icon = Icons.Rounded.Schedule,
                 accent = AccentBlue,
                 title = "Programar protección",
-                subtitle = if (scheduled) "Activa dentro del horario" else "Todo el día",
+                subtitle = if (scheduled) null else "Todo el día",
                 checked = scheduled,
-                onCheckedChange = {
-                    scheduled = it
-                    policy.setSchedule(it, startMinute, endMinute)
-                }
+                onCheckedChange = { vm.update(ProtectionChange.Hours(state.schedule.copy(enabled = it))) }
             )
             if (scheduled) {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(
                         onClick = {
                             TimePickerDialog(context, { _, hour, minute ->
-                                startMinute = hour * 60 + minute
-                                policy.setSchedule(true, startMinute, endMinute)
+                                vm.update(ProtectionChange.Hours(state.schedule.copy(start = hour * 60 + minute)))
                             }, startMinute / 60, startMinute % 60, true).show()
                         },
                         contentPadding = PaddingValues(horizontal = 12.dp)
@@ -243,8 +214,7 @@ internal fun RulesScreen() {
                     OutlinedButton(
                         onClick = {
                             TimePickerDialog(context, { _, hour, minute ->
-                                endMinute = hour * 60 + minute
-                                policy.setSchedule(true, startMinute, endMinute)
+                                vm.update(ProtectionChange.Hours(state.schedule.copy(end = hour * 60 + minute)))
                             }, endMinute / 60, endMinute % 60, true).show()
                         },
                         contentPadding = PaddingValues(horizontal = 12.dp)

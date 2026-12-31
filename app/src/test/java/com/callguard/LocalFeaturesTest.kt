@@ -1,6 +1,14 @@
 package com.callguard
 
 import android.os.CancellationSignal
+import com.callguard.data.AdvancedRules
+import com.callguard.data.activeProfile
+import com.callguard.domain.history.CallHistoryDirection
+import com.callguard.domain.history.CallHistoryOutcome
+import com.callguard.domain.screening.AllowMode
+import com.callguard.domain.screening.ContactMatch
+import com.callguard.domain.settings.Profile
+import com.callguard.domain.settings.WindowRule
 import java.time.LocalDateTime
 import javax.crypto.spec.SecretKeySpec
 import org.junit.Assert.*
@@ -132,7 +140,7 @@ class LocalFeaturesTest {
     @Test fun antiBurstRequiresContactsBeforeTrackingUnknownCallers() {
         org.robolectric.Shadows.shadowOf(app).denyPermissions(android.Manifest.permission.READ_CONTACTS)
         val policy = CallPolicy(app)
-        policy.setAllowMode(CallPolicy.AllowMode.SAVED_LIST)
+        policy.setAllowMode(AllowMode.SAVED_LIST)
         prefs.edit().putBoolean("anti_burst", true).apply()
         val rules = AdvancedRules(app) { _, _, _ -> ContactsRepository.Caller(ContactMatch.NONE, null) }
         fun decide() = rules.decide(app, policy, n, CancellationSignal(), null)

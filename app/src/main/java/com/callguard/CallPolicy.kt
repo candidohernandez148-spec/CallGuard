@@ -1,34 +1,19 @@
 package com.callguard
 
 import android.content.Context
-import java.util.Calendar
 import android.util.Base64
-
-/** One locally stored filtered-call record. */
-internal data class BlockedCallEntry(
-    val timestamp: Long,
-    val displayName: String?,
-    val phoneNumber: String,
-    val silenced: Boolean
-)
-
-internal enum class CallHistoryDirection { INCOMING, OUTGOING }
-internal enum class CallHistoryOutcome { INCOMING_DETECTED, OUTGOING_DETECTED, ALLOWED, BLOCKED, SILENCED, PLACED }
-
-internal data class CallHistoryEntry(
-    val timestamp: Long,
-    val displayName: String?,
-    val phoneNumber: String,
-    val direction: CallHistoryDirection,
-    val outcome: CallHistoryOutcome,
-    val reason: String = "",
-    // Null for old entries without sufficient information to select a country.
-    val canonicalNumber: String? = null,
-    val fromStorage: Boolean = false
-) {
-    fun identity(region: String?): String? =
-        canonicalNumber ?: PhoneNumbers.toE164(phoneNumber, if (fromStorage) null else region)
-}
+import com.callguard.data.AdvancedRules
+import com.callguard.data.activeProfile
+import com.callguard.domain.PhoneNumbers
+import com.callguard.domain.history.BlockedCallEntry
+import com.callguard.domain.history.CallHistoryDirection
+import com.callguard.domain.history.CallHistoryEntry
+import com.callguard.domain.history.CallHistoryOutcome
+import com.callguard.domain.screening.AllowMode
+import com.callguard.domain.screening.CallDecision
+import com.callguard.domain.screening.ScreeningStatus
+import com.callguard.domain.settings.Profile
+import java.util.Calendar
 
 /** Local call policy and minimal on-device history. */
 internal class CallPolicy(context: Context, private val account: android.telecom.PhoneAccountHandle? = null) {
@@ -46,8 +31,6 @@ internal class CallPolicy(context: Context, private val account: android.telecom
     private fun option(key: String) = profile.prefix + key
     fun rotatingProtection() = prefs.getBoolean(option("rotating"), false)
     fun setRotating(value: Boolean) { prefs.edit().putBoolean(option("rotating"),value).apply() }
-
-    enum class AllowMode { CONTACTS, SAVED_LIST, NOBODY }
 
     fun isEnabled() = prefs.getBoolean("enabled", true)
     fun setEnabled(value: Boolean) { prefs.edit().putBoolean("enabled", value).apply(); GuardWidget.refresh(appContext) }
@@ -87,11 +70,17 @@ internal class CallPolicy(context: Context, private val account: android.telecom
     }
     fun resume() { prefs.edit().putLong("paused_until", 0L).apply() }
 
-    fun isFilteringNow(now: Calendar = Calendar.getInstance()): Boolean {
-        if (!isEnabled() || isPaused()) return false
-        if (!isScheduleEnabled()) return true
-        val minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
-        return CallDecision.isWithinSchedule(minute, scheduleStart(), scheduleEnd())
+    fun screeningStatus(): ScreeningStatus {
+        if (!isEnabled()) return ScreeningStatus.DISABLED
+        if (isPaused()) return ScreeningStatus.PAUSED
+        if (isScheduleEnabled()) {
+            val now = Calendar.getInstance()
+            val minute = now.get(Calendar.HOUR_OF_DAY) * 60 + now.get(Calendar.MINUTE)
+            if (!CallDecision.isWithinSchedule(minute, scheduleStart(), scheduleEnd())) {
+                return ScreeningStatus.OUTSIDE_SCHEDULE
+            }
+        }
+        return ScreeningStatus.ACTIVE
     }
 
     fun strictContacts() = prefs.getBoolean(option("strict_contacts"), true)
@@ -234,8 +223,9 @@ internal class CallPolicy(context: Context, private val account: android.telecom
     }
 
     fun deleteEvents(selected: Set<CallHistoryEntry>) = synchronized(storageLock) {
-        val blocked = selected.filter { HistoryFilter.BLOCKED.accepts(it.outcome) }
-            .map { it.timestamp to it.phoneNumber }.toSet()
+        val blocked = selected.filter {
+            it.outcome == CallHistoryOutcome.BLOCKED || it.outcome == CallHistoryOutcome.SILENCED
+        }.map { it.timestamp to it.phoneNumber }.toSet()
         vault.put(KEY_CALL_HISTORY to vault.get(KEY_CALL_HISTORY).filterNot {
             parseCallHistoryEntry(it) in selected
         }.toSet(), KEY_BLOCKED_HISTORY to vault.get(KEY_BLOCKED_HISTORY).filterNot {
