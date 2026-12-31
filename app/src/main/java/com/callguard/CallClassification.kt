@@ -1,5 +1,7 @@
 package com.callguard
 
+import com.callguard.domain.history.CallHistoryOutcome
+
 // Wire codes match rust/src/identity.rs. Stored history still uses the original enum names.
 internal enum class CallCategory(val code: Int) {
     INCOMING(1), OUTGOING(2), BLOCKED(3), SILENCED(4)

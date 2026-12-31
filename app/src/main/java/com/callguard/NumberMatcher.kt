@@ -1,5 +1,7 @@
 package com.callguard
 
+import com.callguard.domain.PhoneNumbers
+
 /** Rust is an exact-digit fast path; libphonenumber resolves regional formats safely. */
 internal class NumberMatcher {
     private val nativeFilter by lazy { NativeFilter() }

@@ -1,17 +1,30 @@
 package com.callguard
 
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.findViewTreeViewModelStoreOwner
+import com.callguard.data.AndroidSettingsRepository
+import com.callguard.domain.history.CallHistoryDirection
+import com.callguard.domain.history.CallHistoryOutcome
+import com.callguard.domain.screening.AllowMode
+import com.callguard.domain.settings.AppTheme
+import com.callguard.presentation.CallGuardViewModel
+import com.callguard.presentation.HistoryViewModel
+import com.callguard.presentation.ProtectionViewModel
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -71,6 +84,7 @@ class AdaptiveScreenTest {
         org.robolectric.RuntimeEnvironment.getApplication().getSharedPreferences("callguard_policy", 0)
             .edit().putBoolean("private_mode", true).apply()
         section(CallGuardSection.ACTIVITY)
+        awaitText("Historial en pausa por el modo privado.")
         compose.onNodeWithText("Historial en pausa por el modo privado.").assertIsDisplayed()
         compose.onNodeWithText("Resumen", substring = true).assertDoesNotExist()
     }
@@ -107,16 +121,50 @@ class AdaptiveScreenTest {
             CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.6f)) {
                 MaterialTheme {
                     val scroll = androidx.compose.foundation.rememberScrollState()
-                    Box(Modifier.width(328.dp).verticalScroll(scroll)) { CallPolicyControls(section) }
+                    val view = LocalView.current
+                    val provider = ViewModelProvider(
+                        checkNotNull(view.findViewTreeViewModelStoreOwner()), callGuardFactory(view.context)
+                    )
+                    val protection = provider[ProtectionViewModel::class.java]
+                    val history = provider[HistoryViewModel::class.java]
+                    val screen by protection.uiState.collectAsStateWithLifecycle()
+                    screen.data?.let { state ->
+                        Box(Modifier.width(328.dp).verticalScroll(scroll)) {
+                            CallPolicyControls(section, state, protection, history)
+                        }
+                    }
                 }
             }
         }
+    }
+
+    private fun awaitText(label: String) {
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test fun protectionTracksExternalProfileChangesWithoutOverwritingThePreviousMode() {
+        val context = org.robolectric.RuntimeEnvironment.getApplication()
+        val preferences = context.getSharedPreferences("callguard_policy", 0)
+        section(CallGuardSection.PROTECTION)
+        awaitText("Solo contactos")
+        compose.onNodeWithText("Mi lista").performScrollTo().performClick()
+        awaitText("Añadir")
+        assertEquals(AllowMode.SAVED_LIST, CallPolicy(context).allowMode())
+
+        compose.runOnIdle { preferences.edit().putString("profile", "WORK").apply() }
+        awaitText("Solo contactos")
+        compose.onNodeWithText("Nadie").performScrollTo().performClick()
+        compose.runOnIdle { assertEquals(AllowMode.NOBODY, CallPolicy(context).allowMode()) }
+        compose.runOnIdle { preferences.edit().putString("profile", "HOME").apply() }
+        awaitText("Añadir")
+        assertEquals(AllowMode.SAVED_LIST, CallPolicy(context).allowMode())
     }
 
     @Test fun rulesExpandAndCollapseAtLargeSize() {
         val context = org.robolectric.RuntimeEnvironment.getApplication()
         assertTrue(CallGuardPreferences(context).addBlockedNumber("+529981234567"))
         section(CallGuardSection.RULES)
+        awaitText("Ver lista (1)")
         compose.onNodeWithText("Ver lista (1)").performScrollTo().performClick()
         compose.onNodeWithText("Quitar").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Ocultar lista").performScrollTo().performClick()
@@ -130,6 +178,7 @@ class AdaptiveScreenTest {
         policy.recordCall(200L, "+529991234567", "Ejemplo B", CallHistoryDirection.INCOMING,
             CallHistoryOutcome.INCOMING_DETECTED)
         section(CallGuardSection.ACTIVITY)
+        awaitText("Resumen (2)")
         compose.onNodeWithText("Bloqueadas y silenciadas").assertDoesNotExist()
         compose.onNodeWithText("Resumen (2)").performScrollTo().performClick()
         compose.onNodeWithText("Bloqueadas y silenciadas").performScrollTo().assertIsDisplayed()
@@ -144,9 +193,10 @@ class AdaptiveScreenTest {
     }
 
     @Test fun settingsSwitchThemeAndRequireRetentionConfirmation() {
-        val vm = CallGuardViewModel(org.robolectric.RuntimeEnvironment.getApplication())
+        val vm = CallGuardViewModel(AndroidSettingsRepository(org.robolectric.RuntimeEnvironment.getApplication()))
         compose.setContent {
-            CallGuardTheme(vm.theme) {
+            val state by vm.uiState.collectAsStateWithLifecycle()
+            CallGuardTheme(state.theme) {
                 val scroll = androidx.compose.foundation.rememberScrollState()
                 androidx.compose.foundation.layout.Column(Modifier.width(328.dp).verticalScroll(scroll)) {
                     SettingsScreen(vm, "Protección activa", true, true, true) {}
@@ -154,13 +204,13 @@ class AdaptiveScreenTest {
             }
         }
         compose.onNodeWithText("Claro").performClick()
-        compose.runOnIdle { assertEquals(AppTheme.LIGHT, vm.theme) }
+        compose.runOnIdle { assertEquals(AppTheme.LIGHT, vm.uiState.value.theme) }
         compose.onNodeWithText("7 días").performScrollTo().performClick()
         compose.onNodeWithText("Cancelar").performClick()
-        compose.runOnIdle { assertEquals(0, vm.days) }
+        compose.runOnIdle { assertEquals(0, vm.uiState.value.days) }
         compose.onNodeWithText("15 días").performScrollTo().performClick()
         compose.onNodeWithText("Aplicar").performClick()
-        compose.runOnIdle { assertEquals(15, vm.days) }
+        compose.runOnIdle { assertEquals(15, vm.uiState.value.days) }
         compose.onNodeWithText("Diagnóstico").performScrollTo().assertIsDisplayed()
     }
 
@@ -171,6 +221,7 @@ class AdaptiveScreenTest {
         policy.recordCall(200L, "+529991234567", "Bloqueo", CallHistoryDirection.INCOMING,
             CallHistoryOutcome.BLOCKED)
         section(CallGuardSection.ACTIVITY)
+        awaitText("Silenciadas")
         compose.onNodeWithText("Silenciadas").performScrollTo().performClick()
         compose.onNodeWithText("Silencio").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Bloqueo").assertDoesNotExist()

@@ -1,5 +1,7 @@
 package com.callguard
 
+import com.callguard.domain.screening.AllowMode
+import com.callguard.domain.screening.CallDecision
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -21,7 +23,7 @@ class CallDecisionStressTest {
 
     @Test
     fun trustAndAllowModeBoundariesRemainStableAcrossLargeDecisionMatrix() {
-        val modes = CallPolicy.AllowMode.values()
+        val modes = AllowMode.values()
         var cases = 0
         for (mode in modes) {
             for (filtering in listOf(false, true)) {
@@ -38,11 +40,11 @@ class CallDecisionStressTest {
                                     recentlyCalled = recent,
                                     repeatedCaller = repeat
                                 )
-                                if (mode == CallPolicy.AllowMode.NOBODY && filtering) {
+                                if (mode == AllowMode.NOBODY && filtering) {
                                     assertFalse(allowed)
                                 }
                                 if (!filtering) assertTrue(allowed)
-                                if (filtering && !hasNumber && mode != CallPolicy.AllowMode.NOBODY) {
+                                if (filtering && !hasNumber && mode != AllowMode.NOBODY) {
                                     assertFalse(allowed)
                                 }
                                 cases++

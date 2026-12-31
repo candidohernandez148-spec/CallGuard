@@ -1,21 +1,24 @@
 package com.callguard
 
+import com.callguard.domain.PhoneNumbers
+import com.callguard.domain.screening.AllowMode
+import com.callguard.domain.screening.CallDecision
 import org.junit.Assert.*
 import org.junit.Test
 
 class ScreeningRegressionTest {
     @Test fun finalListDecisionsSkipTheProvider() {
-        for (mode in CallPolicy.AllowMode.values()) {
+        for (mode in AllowMode.values()) {
             assertFalse(CallDecision.needsCallerLookup(mode, true, false))
             assertFalse(CallDecision.needsCallerLookup(mode, true, true))
             assertFalse(CallDecision.needsCallerLookup(mode, false, true))
         }
-        assertTrue(CallDecision.needsCallerLookup(CallPolicy.AllowMode.CONTACTS, false, false))
+        assertTrue(CallDecision.needsCallerLookup(AllowMode.CONTACTS, false, false))
     }
 
     @Test fun nobodyDoesNotRequireContactsEvenWithFavorites() {
-        assertFalse(CallDecision.requiresContactsPermission(CallPolicy.AllowMode.NOBODY, true, true))
-        assertFalse(CallDecision.needsCallerLookup(CallPolicy.AllowMode.NOBODY, false, false))
+        assertFalse(CallDecision.requiresContactsPermission(AllowMode.NOBODY, true, true))
+        assertFalse(CallDecision.needsCallerLookup(AllowMode.NOBODY, false, false))
     }
 
     @Test fun invalidPrefixesCannotMatchSavedNumbers() {

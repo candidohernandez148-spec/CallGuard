@@ -1,4 +1,4 @@
-package com.callguard
+package com.callguard.domain
 
 import com.google.i18n.phonenumbers.PhoneNumberUtil
 import java.util.Locale

@@ -2,16 +2,15 @@ package com.callguard
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.CallMade
 import androidx.compose.material.icons.automirrored.rounded.CallReceived
-import androidx.compose.material3.Surface
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.Icons
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -19,8 +18,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import kotlinx.coroutines.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -30,50 +29,34 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.callguard.domain.history.CallHistoryEntry
+import com.callguard.domain.history.CallHistoryOutcome
+import com.callguard.domain.protection.ProtectionSettings
+import com.callguard.presentation.HistoryViewModel
+import com.callguard.presentation.ProtectionViewModel
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun ActivityScreen() {
-    val context = LocalContext.current
-    val policy = remember { CallPolicy(context) }
-    val mode = policy.allowMode()
-    val strictContacts = policy.strictContacts()
-    var historyEntries by remember { mutableStateOf(policy.callHistory()) }
-    DisposableEffect(context, policy) {
-        val preferences = context.getSharedPreferences("callguard_policy", android.content.Context.MODE_PRIVATE)
-        val refreshHistory = { historyEntries = policy.callHistory() }
-        val preferencesListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-            if (key == "changed_call_history") refreshHistory()
-
-        }
-        val owner = context as? LifecycleOwner
-        val lifecycleObserver = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-
-                refreshHistory()
-            }
-        }
-        preferences.registerOnSharedPreferenceChangeListener(preferencesListener)
-        owner?.lifecycle?.addObserver(lifecycleObserver)
-        refreshHistory()
-        onDispose {
-            preferences.unregisterOnSharedPreferenceChangeListener(preferencesListener)
-            owner?.lifecycle?.removeObserver(lifecycleObserver)
-        }
+internal fun ActivityScreen(state: ProtectionSettings, protection: ProtectionViewModel, vm: HistoryViewModel) {
+    val history by vm.uiState.collectAsStateWithLifecycle()
+    val historyEntries = history.data
+    if (historyEntries == null) {
+        LoadingContent(history.failed, vm::retry)
+        return
     }
-    val saved = rememberNumberList(false, policy.ownRegion)
-    val denied = rememberNumberList(true, policy.ownRegion)
+    val feedback by vm.feedback.collectAsStateWithLifecycle()
+    DisposableEffect(vm) { onDispose { vm.dismissFeedback() } }
+    val saved = rememberNumberList(protection.allowed)
+    val denied = rememberNumberList(protection.blocked)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         PolicyGroup(title = "Historial de llamadas", modifier = Modifier.fillMaxWidth()) {
+            feedback?.let { Text(it) }
             if (historyEntries.isEmpty()) {
                 Text(
-                    if (policy.privateMode()) "Historial en pausa por el modo privado." else "Aún no hay llamadas.",
+                    if (state.privateMode) "Historial en pausa por el modo privado." else "Aún no hay llamadas.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -93,29 +76,18 @@ internal fun ActivityScreen() {
                 var undo by remember { mutableStateOf<String?>(null) }
                 var details by remember { mutableStateOf<String?>(null) }
                 var temporary by remember { mutableStateOf<String?>(null) }
-                var feedback by remember { mutableStateOf("") }
-                val scope = androidx.compose.runtime.rememberCoroutineScope()
-                fun write(success: String, action: () -> Unit) {
-                    scope.launch {
-                        feedback = try {
-                            withContext(Dispatchers.IO) { action() }
-                            success
-                        } catch (_: Exception) { "No se pudo guardar el cambio" }
-                    }
-                }
-                if (feedback.isNotEmpty()) Text(feedback)
                 undo?.let { n ->
                     if (n in denied.index) OutlinedButton({
                         denied.change(n, false) { undo = null }
                     }, enabled = !denied.busy) { Text("Deshacer bloqueo") }
                 }
                 details?.let { n ->
-                    val calls = historyEntries.filter { it.identity(policy.ownRegion) == n }
+                    val calls = historyEntries.filter { it.identity(state.region) == n }
                     val country = LocalRisk.region(n)?.let(LocalRisk::country) ?: "País desconocido"
                     androidx.compose.material3.AlertDialog(onDismissRequest = { details = null },
-                        title = { Text(n.masked(policy.mask())) },
+                        title = { Text(n.masked(state.masked)) },
                         text = { Column {
-                            if (!policy.mask()) Text(country)
+                            if (!state.masked) Text(country)
                             Text("Llamadas · ${calls.size}")
                             Text("Bloqueadas · " + calls.count { it.outcome == CallHistoryOutcome.BLOCKED })
                             Text("Silenciadas · " + calls.count { it.outcome == CallHistoryOutcome.SILENCED })
@@ -126,10 +98,10 @@ internal fun ActivityScreen() {
                 temporary?.let { n ->
                     androidx.compose.material3.AlertDialog(onDismissRequest = { temporary = null },
                         title = { Text("¿Permitir durante una hora?") },
-                        text = { Text(n.masked(policy.mask()) + " · Nadie, lista negra, países, prefijos y patrones tienen prioridad.") },
+                        text = { Text(n.masked(state.masked) + " · Nadie, lista negra, países, prefijos y patrones tienen prioridad.") },
                         confirmButton = { Button({
                             temporary = null
-                            write("Permiso temporal guardado") { AdvancedRules(context).allowHour(n) }
+                            vm.allowHour(n)
                         }) { Text("Permitir") } },
                         dismissButton = { OutlinedButton({ temporary = null }) { Text("Cancelar") } })
                 }
@@ -141,7 +113,7 @@ internal fun ActivityScreen() {
                         deleting = false
                         selecting = false
                         selected = emptySet()
-                        write("Selección eliminada") { policy.deleteEvents(events) }
+                        vm.delete(events)
                     }) { Text("Eliminar") } },
                     dismissButton = { OutlinedButton({ deleting = false }) { Text("Cancelar") } })
                 var visible by remember { mutableIntStateOf(20) }
@@ -165,13 +137,13 @@ internal fun ActivityScreen() {
                         confirmButton = {
                             Button(onClick = {
                                 confirmClear = false
-                                policy.clearHistory()
+                                vm.clear()
                             }) { Text("Borrar") }
                         },
                         dismissButton = { OutlinedButton(onClick = { confirmClear = false }) { Text("Cancelar") } }
                     )
                 }
-                val region = policy.ownRegion
+                val region = state.region
                 (denied.error ?: saved.error)?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 var filter by remember { mutableStateOf(HistoryFilter.ALL) }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -197,6 +169,8 @@ internal fun ActivityScreen() {
                     })
                     ActivityRow(
                         entry = entry,
+                        masked = state.masked,
+                        photos = state.photos,
                         count = group.size,
                         onUnblock = {
                             canonical?.let { denied.index[it] }?.let { denied.change(it, false) }
@@ -204,7 +178,7 @@ internal fun ActivityScreen() {
                         valid = canonical != null && denied.loaded && !denied.busy,
                         blocked = canonical != null && canonical in denied.index,
                         canAllow = saved.loaded && !saved.busy && canonical != null && canonical !in saved.index &&
-                            CallDecision.exceptionsEnabled(mode, strictContacts),
+                            state.exceptionsEnabled,
                         onBlock = { canonical?.let { n -> denied.change(n, true) { undo = n } } },
                         onDetails = { details = canonical },
                         onTemporary = { temporary = canonical },

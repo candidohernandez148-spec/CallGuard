@@ -1,5 +1,7 @@
 package com.callguard
 
+import com.callguard.domain.screening.AllowMode
+import com.callguard.domain.screening.CallDecision
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -9,7 +11,7 @@ class LocalListsPolicyTest {
     fun manualBlocklistOverridesContactsAndAllowlist() {
         assertFalse(
             CallDecision.shouldAllowWithLists(
-                mode = CallPolicy.AllowMode.CONTACTS,
+                mode = AllowMode.CONTACTS,
                 filteringNow = true,
                 hasNumber = true,
                 onBlocklist = true,
@@ -27,7 +29,7 @@ class LocalListsPolicyTest {
     fun allowlistOverridesFavoritesAndInternationalFilterExceptNobodyMode() {
         assertTrue(
             CallDecision.shouldAllowWithLists(
-                mode = CallPolicy.AllowMode.CONTACTS,
+                mode = AllowMode.CONTACTS,
                 filteringNow = true,
                 hasNumber = true,
                 onBlocklist = false,
@@ -41,7 +43,7 @@ class LocalListsPolicyTest {
         )
         assertFalse(
             CallDecision.shouldAllowWithLists(
-                mode = CallPolicy.AllowMode.NOBODY,
+                mode = AllowMode.NOBODY,
                 filteringNow = true,
                 hasNumber = true,
                 onBlocklist = false,
@@ -67,14 +69,14 @@ class LocalListsPolicyTest {
     fun favoritesFilterRequiresContactsPermission() {
         assertTrue(
             CallDecision.requiresContactsPermission(
-                CallPolicy.AllowMode.SAVED_LIST,
+                AllowMode.SAVED_LIST,
                 blockForeignNumbers = false,
                 favoritesOnly = true
             )
         )
         assertFalse(
             CallDecision.requiresContactsPermission(
-                CallPolicy.AllowMode.SAVED_LIST,
+                AllowMode.SAVED_LIST,
                 blockForeignNumbers = false
             )
         )
@@ -84,7 +86,7 @@ class LocalListsPolicyTest {
     fun inactiveProtectionDoesNotApplyManualLists() {
         assertTrue(
             CallDecision.shouldAllowWithLists(
-                mode = CallPolicy.AllowMode.CONTACTS,
+                mode = AllowMode.CONTACTS,
                 filteringNow = false,
                 hasNumber = true,
                 onBlocklist = true,
@@ -100,7 +102,7 @@ class LocalListsPolicyTest {
 
     @Test
     fun blocklistIsAppliedBeforeAllOtherRules() {
-        for (mode in CallPolicy.AllowMode.values()) {
+        for (mode in AllowMode.values()) {
             assertFalse(
                 CallDecision.shouldAllowWithLists(
                     mode = mode,

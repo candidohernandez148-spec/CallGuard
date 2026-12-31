@@ -4,6 +4,8 @@ import android.content.Context
 import android.net.Uri
 import android.provider.ContactsContract
 import android.util.Log
+import com.callguard.domain.PhoneNumbers
+import com.callguard.domain.screening.ContactMatch
 
 internal object ContactsRepository {
     data class Caller(val match: ContactMatch, val name: String?)

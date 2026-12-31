@@ -9,9 +9,11 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.callguard.domain.PhoneNumbers
+import com.callguard.domain.screening.NumberRule
 import com.google.i18n.phonenumbers.PhoneNumberUtil
-import kotlinx.coroutines.*
 import java.util.Locale
+import kotlinx.coroutines.*
 
 internal object LocalRisk {
     private val util by lazy { PhoneNumberUtil.getInstance() }

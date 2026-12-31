@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.callguard.domain.history.CallHistoryDirection
 
 internal object CallIdentity {
     const val KEY = "identity_alerts"

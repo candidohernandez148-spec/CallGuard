@@ -2,6 +2,9 @@ package com.callguard
 
 import android.app.Notification
 import android.app.NotificationManager
+import com.callguard.domain.history.CallHistoryDirection
+import com.callguard.domain.history.CallHistoryEntry
+import com.callguard.domain.history.CallHistoryOutcome
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith

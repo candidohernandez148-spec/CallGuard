@@ -9,6 +9,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.callguard.domain.history.CallHistoryEntry
+import com.callguard.domain.history.CallHistoryOutcome
 import java.time.*
 
 internal fun dailyCounts(rows: List<CallHistoryEntry>, zone: ZoneId, today: LocalDate) =

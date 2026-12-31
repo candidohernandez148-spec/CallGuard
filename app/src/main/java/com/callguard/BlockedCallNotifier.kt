@@ -9,6 +9,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.text.format.DateFormat
+import com.callguard.domain.history.BlockedCallEntry
 import java.util.Date
 
 /** One quiet, updating notification; no service or polling runs in the background. */

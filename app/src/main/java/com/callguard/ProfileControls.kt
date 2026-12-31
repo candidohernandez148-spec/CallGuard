@@ -2,27 +2,31 @@ package com.callguard
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.callguard.domain.PhoneNumbers
+import com.callguard.domain.screening.NumberRule
+import com.callguard.presentation.CallGuardViewModel
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ProfileSelector(vm: CallGuardViewModel) {
-    val prefs = LocalContext.current.getSharedPreferences("callguard_policy", 0)
-    if (prefs.windows().any { it.applies(java.time.LocalDateTime.now()) }) {
-        Text("${vm.profile.label} por horario. Aquí eliges el perfil base.")
+    val state by vm.uiState.collectAsStateWithLifecycle()
+    if (state.scheduled) {
+        Text("${state.profile.label} por horario. Aquí eliges el perfil base.")
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        Profile.all(prefs).forEach { profile ->
-            FilterChip(selected = vm.profile == profile, onClick = { vm.switchProfile(profile) },
+        state.profiles.forEach { profile ->
+            FilterChip(selected = state.profile == profile, onClick = { vm.switchProfile(profile) },
                 label = { Text(profile.label) })
         }
     }

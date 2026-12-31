@@ -1,6 +1,11 @@
 package com.callguard
 
 import android.os.CancellationSignal
+import com.callguard.data.AdvancedRules
+import com.callguard.domain.history.CallHistoryDirection
+import com.callguard.domain.history.CallHistoryOutcome
+import com.callguard.domain.screening.AllowMode
+import javax.crypto.spec.SecretKeySpec
 import org.junit.Assert.*
 import org.junit.Before
 import org.junit.Test
@@ -8,7 +13,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import javax.crypto.spec.SecretKeySpec
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29,34,36])
@@ -58,7 +62,7 @@ class Release051Test {
     @Test fun repeatedCallerPreviewDoesNotMutateRules() {
         val p = CallPolicy(app)
         val r = AdvancedRules(app)
-        p.setAllowMode(CallPolicy.AllowMode.SAVED_LIST)
+        p.setAllowMode(AllowMode.SAVED_LIST)
         p.setRepeatedAllowed(true)
         fun checkLine(line: String, preview: Boolean) =
             r.decide(app,p,number,CancellationSignal(),line,preview)
@@ -66,7 +70,7 @@ class Release051Test {
         assertFalse(checkLine("1",false).allowed)
         assertTrue(checkLine("1",true).allowed)
         assertFalse(checkLine("2",true).allowed)
-        r.setMode("1",CallPolicy.AllowMode.NOBODY)
+        r.setMode("1",AllowMode.NOBODY)
         assertFalse(checkLine("1",true).allowed)
     }
 

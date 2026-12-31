@@ -1,5 +1,6 @@
 package com.callguard
 
+import com.callguard.domain.screening.CallDecision
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test

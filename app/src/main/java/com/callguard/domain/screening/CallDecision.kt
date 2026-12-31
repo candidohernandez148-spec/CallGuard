@@ -1,4 +1,4 @@
-package com.callguard
+package com.callguard.domain.screening
 
 /** Pure allow/deny decision and policy predicates for local call screening. */
 internal object CallDecision {
@@ -9,19 +9,19 @@ internal object CallDecision {
         return age in 0L..windowMs
     }
 
-    fun exceptionsEnabled(mode: CallPolicy.AllowMode, strictContacts: Boolean): Boolean =
-        mode == CallPolicy.AllowMode.SAVED_LIST ||
-            (mode == CallPolicy.AllowMode.CONTACTS && !strictContacts)
+    fun exceptionsEnabled(mode: AllowMode, strictContacts: Boolean): Boolean =
+        mode == AllowMode.SAVED_LIST ||
+            (mode == AllowMode.CONTACTS && !strictContacts)
 
-    fun needsCallerLookup(mode: CallPolicy.AllowMode, blocked: Boolean, allowed: Boolean): Boolean =
-        mode != CallPolicy.AllowMode.NOBODY && !blocked && !allowed
+    fun needsCallerLookup(mode: AllowMode, blocked: Boolean, allowed: Boolean): Boolean =
+        mode != AllowMode.NOBODY && !blocked && !allowed
 
     fun requiresContactsPermission(
-        mode: CallPolicy.AllowMode,
+        mode: AllowMode,
         blockForeignNumbers: Boolean,
         favoritesOnly: Boolean = false
-    ): Boolean = mode != CallPolicy.AllowMode.NOBODY &&
-        (mode == CallPolicy.AllowMode.CONTACTS || blockForeignNumbers || favoritesOnly)
+    ): Boolean = mode != AllowMode.NOBODY &&
+        (mode == AllowMode.CONTACTS || blockForeignNumbers || favoritesOnly)
 
     fun shouldBlockByFavorites(
         filteringNow: Boolean,
@@ -31,7 +31,7 @@ internal object CallDecision {
 
     /** Applies explicit local lists before optional filters and the selected allow mode. */
     fun shouldAllowWithLists(
-        mode: CallPolicy.AllowMode,
+        mode: AllowMode,
         filteringNow: Boolean,
         hasNumber: Boolean,
         onBlocklist: Boolean,
@@ -44,7 +44,7 @@ internal object CallDecision {
     ): Boolean = when {
         !filteringNow -> true
         onBlocklist -> false
-        mode != CallPolicy.AllowMode.NOBODY && onAllowlist -> true
+        mode != AllowMode.NOBODY && onAllowlist -> true
         blockedByFavorites -> false
         foreignUnknown -> false
         else -> shouldAllow(
@@ -72,16 +72,16 @@ internal object CallDecision {
      * was queried (it is skipped unless another rule needs it).
      */
     fun isRepeatExceptionApplicable(
-        mode: CallPolicy.AllowMode,
+        mode: AllowMode,
         filteringNow: Boolean,
         hasNumber: Boolean,
         onAllowlist: Boolean,
         inContacts: Boolean,
         recentlyCalled: Boolean
     ): Boolean = filteringNow && hasNumber &&
-        mode != CallPolicy.AllowMode.NOBODY &&
+        mode != AllowMode.NOBODY &&
         !onAllowlist && !recentlyCalled &&
-        !(mode == CallPolicy.AllowMode.CONTACTS && inContacts)
+        !(mode == AllowMode.CONTACTS && inContacts)
 
     /**
      * A pause is active while its end is in the future, but never for longer than the longest
@@ -108,7 +108,7 @@ internal object CallDecision {
     ): Boolean = filteringNow && isForeign && !isKnown
 
     fun shouldAllow(
-        mode: CallPolicy.AllowMode,
+        mode: AllowMode,
         filteringNow: Boolean,
         hasNumber: Boolean,
         onAllowlist: Boolean,
@@ -116,14 +116,14 @@ internal object CallDecision {
         recentlyCalled: Boolean,
         repeatedCaller: Boolean
     ): Boolean = when {
-        mode == CallPolicy.AllowMode.NOBODY && filteringNow -> false
+        mode == AllowMode.NOBODY && filteringNow -> false
         !filteringNow -> true
         !hasNumber -> false
         onAllowlist -> true
         recentlyCalled -> true
-        mode == CallPolicy.AllowMode.SAVED_LIST -> repeatedCaller
+        mode == AllowMode.SAVED_LIST -> repeatedCaller
         inContacts -> true
-        repeatedCaller && mode != CallPolicy.AllowMode.NOBODY -> true
+        repeatedCaller && mode != AllowMode.NOBODY -> true
         else -> false
     }
 }

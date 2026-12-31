@@ -1,13 +1,16 @@
 package com.callguard
 
 import android.os.CancellationSignal
+import com.callguard.data.AdvancedRules
+import com.callguard.domain.screening.AllowMode
+import com.callguard.domain.screening.NumberRule
+import javax.crypto.spec.SecretKeySpec
 import org.junit.Assert.*
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import javax.crypto.spec.SecretKeySpec
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29,30,31,32,33,34,35,36])
@@ -19,13 +22,13 @@ class Release050Test {
 
     @Test fun profilesAndPriority() {
         val home = CallPolicy(ctx)
-        home.setAllowMode(CallPolicy.AllowMode.SAVED_LIST)
+        home.setAllowMode(AllowMode.SAVED_LIST)
         val prefs = ctx.getSharedPreferences("callguard_policy",0)
         prefs.edit().putString("profile","REST").apply()
         val rest = CallPolicy(ctx)
-        assertEquals(CallPolicy.AllowMode.CONTACTS,rest.allowMode())
+        assertEquals(AllowMode.CONTACTS,rest.allowMode())
         assertTrue(rest.silenceBlockedEnabled())
-        assertEquals(CallPolicy.AllowMode.SAVED_LIST,home.allowMode())
+        assertEquals(AllowMode.SAVED_LIST,home.allowMode())
         val r = AdvancedRules(ctx)
         fun decision() = r.decide(ctx,rest,n,CancellationSignal(),null,true)
         val range = "+529981234500-+529981234599"

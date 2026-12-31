@@ -1,28 +1,30 @@
 package com.callguard
 
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.CallMade
-import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.CallReceived
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.PhoneDisabled
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.dp
-import java.text.DateFormat
-import java.util.Date
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.callguard.domain.history.CallHistoryEntry
+import com.callguard.domain.history.CallHistoryOutcome
+import java.text.DateFormat
+import java.util.Date
 import kotlinx.coroutines.*
-import androidx.compose.ui.graphics.luminance
 
 internal enum class HistoryFilter(val label: String) {
     ALL("Todas"), INCOMING("Entrantes"), OUTGOING("Salientes"), BLOCKED("Bloqueadas"), ALLOWED("Permitidas"), SILENCED("Silenciadas");
@@ -42,7 +44,8 @@ internal enum class HistoryFilter(val label: String) {
 
 @Composable
 internal fun ActivityRow(
-    entry: CallHistoryEntry, count: Int, onUnblock: () -> Unit, valid: Boolean, blocked: Boolean, canAllow: Boolean,
+    entry: CallHistoryEntry, masked: Boolean, photos: Boolean,
+    count: Int, onUnblock: () -> Unit, valid: Boolean, blocked: Boolean, canAllow: Boolean,
     onBlock: () -> Unit, onAllow: () -> Unit, onTemporary: () -> Unit = {}, onDetails: () -> Unit = {}
 ) {
     val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
@@ -54,12 +57,10 @@ internal fun ActivityRow(
         CallCategory.INCOMING -> Triple("Entrante", Icons.AutoMirrored.Rounded.CallReceived, if (light) Color(0xFF00634C) else Color(0xFF71E5B1))
     }
     val context = LocalContext.current
-    val prefs = context.getSharedPreferences("callguard_policy",0)
-    val masked = prefs.getBoolean("mask",false)
     val name = entry.displayName?.takeUnless { masked } ?: entry.phoneNumber.masked(masked)
-    val photo by produceState<android.graphics.Bitmap?>(null, entry.phoneNumber, entry.canonicalNumber, masked, valid) {
+    val photo by produceState<android.graphics.Bitmap?>(null, entry.phoneNumber, entry.canonicalNumber, masked, valid, photos) {
         value = null
-        if (valid && !masked && prefs.getBoolean("photos",false)) {
+        if (valid && !masked && photos) {
             value = withContext(Dispatchers.IO) { contactPhoto(context, entry.canonicalNumber ?: entry.phoneNumber) }
         }
     }

@@ -10,6 +10,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.callguard.data.AdvancedRules
+import com.callguard.domain.PhoneNumbers
+import com.callguard.domain.screening.AllowMode
 import kotlinx.coroutines.*
 
 internal fun String.masked(hide: Boolean) =
@@ -95,7 +98,7 @@ internal fun ExtraControls() {
             var mode by remember(id) { mutableStateOf(rules.mode(id)) }
             Text("Línea · " + id.takeLast(4))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                listOf(null, CallPolicy.AllowMode.CONTACTS, CallPolicy.AllowMode.SAVED_LIST, CallPolicy.AllowMode.NOBODY)
+                listOf(null, AllowMode.CONTACTS, AllowMode.SAVED_LIST, AllowMode.NOBODY)
                     .forEachIndexed { index, option ->
                         FilterChip(mode == option,{ rules.setMode(id,option); mode = option },
                             label = { Text(listOf("General","Contactos","Mi lista","Nadie")[index]) })

@@ -1,6 +1,7 @@
 package com.callguard
 
 import android.content.Context
+import com.callguard.domain.PhoneNumbers
 
 internal enum class SpamCategory(val label: String) {
     SCAM("Posible estafa o fraude"),
