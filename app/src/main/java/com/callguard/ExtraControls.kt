@@ -33,9 +33,9 @@ internal fun PrivacyControls() {
     val ctx = LocalContext.current
     val prefs = ctx.getSharedPreferences("callguard_policy",0)
     for ((key,label,hint) in listOf(
-        Triple("private_mode","Modo privado","Sin registros nuevos, excepciones por llamadas recientes ni avisos propios"),
-        Triple("mask","Ocultar números","Muestra solo los tres últimos dígitos"),
-        Triple("photos","Fotos de contactos","Usa fotos locales en Actividad")
+        Triple("private_mode","Modo privado","Pausa el historial, los avisos y las excepciones recientes"),
+        Triple("mask","Ocultar números","Solo se ven los últimos 3 dígitos"),
+        Triple("photos","Fotos en el historial",null)
     )) {
         var value by remember { mutableStateOf(prefs.getBoolean(key,false)) }
         PolicySwitchRow(Icons.Rounded.Security,MaterialTheme.colorScheme.primary,label,hint,value) {
@@ -69,13 +69,13 @@ internal fun ExtraControls() {
     PolicyGroup("Bloqueos adicionales") {
         CustomRules(policy)
         PolicySwitchRow(Icons.Rounded.Security,MaterialTheme.colorScheme.primary,"Insistentes",
-            "Bloquear repeticiones de desconocidos durante 3 min. Requiere acceso a contactos.",burst,!policy.privateMode()) {
+            "Si un desconocido insiste en 3 min. Requiere contactos.",burst,!policy.privateMode()) {
             burst = it
             prefs.edit().putBoolean("anti_burst",it).apply()
             rules.replace("bursts",emptySet())
         }
-        Text("Los prefijos también bloquean contactos. Incluye el código de país.",style = MaterialTheme.typography.bodySmall)
-        OutlinedTextField(prefix,{ prefix = it.trim() },label = { Text("Prefijo, por ejemplo +52998") },singleLine = true)
+        Text("También afecta a contactos. Incluye el código de país.",style = MaterialTheme.typography.bodySmall)
+        OutlinedTextField(prefix,{ prefix = it.trim() },label = { Text("Prefijo (+52998)") },singleLine = true)
         var pendingPrefix by remember { mutableStateOf<String?>(null) }
         pendingPrefix?.let { value ->
             RulePreview("Bloquear prefijo", { it.startsWith(value) }, { pendingPrefix = null }) {
@@ -90,7 +90,7 @@ internal fun ExtraControls() {
         }
     }
     Fold("Líneas detectadas") {
-        if (lines.isEmpty()) Text("Android aún no ha identificado una línea. Se aplica la regla general.")
+        if (lines.isEmpty()) Text("Sin líneas detectadas. Se usa la regla general.")
         lines.forEach { id ->
             var mode by remember(id) { mutableStateOf(rules.mode(id)) }
             Text("Línea · " + id.takeLast(4))
@@ -126,7 +126,7 @@ internal fun ExtraControls() {
             }
         },enabled = valid != null) { Text("Simular sin llamar") }
         if (message.isNotEmpty()) Text(message)
-        Text("Nadie, lista negra, países, prefijos y patrones prevalecen sobre el permiso temporal.",
+        Text("El permiso no anula «Nadie», la lista negra ni los bloqueos por país, prefijo o patrón.",
             style = MaterialTheme.typography.bodySmall)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             listOf(15,30,60,240,1440).forEach { n ->

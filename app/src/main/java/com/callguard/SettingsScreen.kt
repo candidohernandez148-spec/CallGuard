@@ -14,10 +14,10 @@ internal fun SettingsScreen(vm: CallGuardViewModel, status: String, role: Boolea
     var pending by remember { mutableIntStateOf(0) }
     Automation(vm)
     LocalProtection()
-    PolicyGroup("Identificación de llamadas") {
+    PolicyGroup("Llamadas") {
         IdentityControl()
         if (!role) Text("Activa el filtro en Protección.")
-        if (!contacts) Text("Permite el acceso a contactos para mostrar nombres.")
+        if (!contacts) Text("Los nombres requieren acceso a contactos.")
     }
     PolicyGroup("Apariencia") {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -30,14 +30,16 @@ internal fun SettingsScreen(vm: CallGuardViewModel, status: String, role: Boolea
                 FilterChip(selected = vm.accent == i, onClick = { vm.setAccentColor(i) }, label = { Text(label) })
             }
         }
-        Text("Sistema usa los colores del teléfono desde Android 12.", style = MaterialTheme.typography.bodySmall)
+        if (vm.theme == AppTheme.SYSTEM && android.os.Build.VERSION.SDK_INT >= 31 && vm.accent == 0) {
+            Text("Colores del teléfono", style = MaterialTheme.typography.bodySmall)
+        }
     }
     PolicyGroup("Privacidad") {
         PolicySwitchRow(Icons.Rounded.Security, MaterialTheme.colorScheme.primary, "Bloquear CallGuard",
-            "Biometría o desbloqueo del teléfono al volver", vm.lock, onCheckedChange = authenticate)
+            "Pide desbloqueo al volver", vm.lock, onCheckedChange = authenticate)
         PrivacyControls()
         PolicyDivider()
-        Text("Borrar historial después de")
+        Text("Borrado automático")
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf(0,7,15,30).forEach { n ->
                 FilterChip(vm.days == n, {
@@ -46,8 +48,8 @@ internal fun SettingsScreen(vm: CallGuardViewModel, status: String, role: Boolea
             }
         }
         if (pending > 0) AlertDialog(onDismissRequest = { pending = 0 },
-            title = { Text("¿Aplicar la limpieza?") },
-            text = { Text("Se borrarán ahora los registros de CallGuard con más de $pending días y se programará una revisión diaria. Tus listas se conservan.") },
+            title = { Text("¿Activar el borrado diario?") },
+            text = { Text("Se borrarán ahora los registros de más de $pending días. Tus listas se conservan.") },
             confirmButton = { Button({ vm.retain(pending); pending = 0 }) { Text("Aplicar") } },
             dismissButton = { TextButton({ pending = 0 }) { Text("Cancelar") } })
     }
@@ -67,11 +69,9 @@ internal fun SettingsScreen(vm: CallGuardViewModel, status: String, role: Boolea
         if (latency >= 0) Text("Última decisión · $latency ms")
         prefs.getString("errors",null)?.let { Text(it) }
         Text(status, color = MaterialTheme.colorScheme.primary)
-        Text("Estado de la configuración. Las llamadas dependen de Android.", style = MaterialTheme.typography.bodySmall)
-        if (!role) Text("Activa el filtro de Android en Protección.")
-        if (required && !contacts) Text("Falta acceso a contactos. Revisa Protección.")
-        if (vm.nativeReady == false) Text("Rust no disponible. Se usa el comparador de Kotlin.")
-        if (warnings.isEmpty() && role && (!required || contacts) && vm.nativeReady == true) Text("Filtro y permisos configurados · Rust disponible")
+        if (!role) Text("Activa el filtro en Protección.")
+        if (required && !contacts) Text("Falta acceso a contactos.")
+        if (vm.nativeReady == false) Text("Motor de respaldo activo.")
     }
     BackupControls(vm)
 }

@@ -47,8 +47,8 @@ internal fun ActivityRow(
 ) {
     val light = MaterialTheme.colorScheme.surface.luminance() > 0.5f
     val (label, icon, tint) = when (CallClassification.category(entry.outcome)) {
-        CallCategory.BLOCKED -> Triple("Entrante · Bloqueada", Icons.Rounded.PhoneDisabled, if (light) Color(0xFFA21C31) else Color(0xFFFF929B))
-        CallCategory.SILENCED -> Triple("Entrante · Silenciada", Icons.AutoMirrored.Rounded.VolumeOff, if (light) Color(0xFF804900) else Color(0xFFFFCD80))
+        CallCategory.BLOCKED -> Triple("Bloqueada", Icons.Rounded.PhoneDisabled, if (light) Color(0xFFA21C31) else Color(0xFFFF929B))
+        CallCategory.SILENCED -> Triple("Silenciada", Icons.AutoMirrored.Rounded.VolumeOff, if (light) Color(0xFF804900) else Color(0xFFFFCD80))
         CallCategory.OUTGOING ->
             Triple("Saliente", Icons.AutoMirrored.Rounded.CallMade, if (light) Color(0xFF1552A0) else Color(0xFF97C7FF))
         CallCategory.INCOMING -> Triple("Entrante", Icons.AutoMirrored.Rounded.CallReceived, if (light) Color(0xFF00634C) else Color(0xFF71E5B1))
@@ -91,11 +91,10 @@ internal fun ActivityRow(
                 Text(entry.phoneNumber.masked(masked), style = MaterialTheme.typography.bodySmall)
             }
             val date = DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(entry.timestamp))
-            Text(label, color = tint, style = MaterialTheme.typography.labelMedium)
-            Text(date, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodySmall)
-            if (entry.reason.isNotEmpty()) Text(entry.reason, style = MaterialTheme.typography.labelSmall)
-            LocalRisk.explanation(entry.reason)?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
-            if (blocked) Text("En lista negra", style = MaterialTheme.typography.labelSmall)
+            Text("$label · $date", color = tint, style = MaterialTheme.typography.labelMedium)
+            val reason = LocalRisk.explanation(entry.reason) ?: entry.reason
+            if (reason.isNotBlank()) Text(reason, style = MaterialTheme.typography.labelSmall)
+            if (blocked && reason != "Lista negra") Text("En lista negra", style = MaterialTheme.typography.labelSmall)
         }
         if (valid) {
             var open by remember(entry) { mutableStateOf(false) }
@@ -104,7 +103,7 @@ internal fun ActivityRow(
                     Icon(Icons.Rounded.MoreVert, "Acciones para $name")
                 }
                 DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-                    DropdownMenuItem(text = { Text("Detalle y estadísticas") },
+                    DropdownMenuItem(text = { Text("Detalles") },
                         onClick = { open = false; onDetails() })
                     if (!blocked) DropdownMenuItem(text = { Text("Permitir 1 hora") },
                         onClick = { open = false; onTemporary() })

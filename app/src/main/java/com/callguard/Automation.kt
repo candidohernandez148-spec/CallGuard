@@ -73,7 +73,7 @@ internal fun Automation(vm: CallGuardViewModel) {
             vm.switchProfile(p)
             label = ""
         }, enabled = label.isNotBlank() && label.none(Char::isISOControl) && profiles.none { it.label.equals(label.trim(), true) }) { Text("Crear perfil") }
-        Text("Se aplica el primer horario coincidente. Fuera de horario vuelve el perfil base.")
+        Text("Si se solapan, se usa el primer horario.")
         rules.forEachIndexed { i, rule ->
             Text(Profile.read(rule.target).label + " · " + rule.days + " · " + rule.start + " – " + rule.end +
                 " · " + (rule.first ?: "Inicio") + " / " + (rule.last ?: "Sin fin"))
@@ -93,12 +93,12 @@ internal fun Automation(vm: CallGuardViewModel) {
             OutlinedTextField(start, { start = it }, Modifier.weight(1f), label = { Text("Desde HH:mm") })
             OutlinedTextField(end, { end = it }, Modifier.weight(1f), label = { Text("Hasta HH:mm") })
         }
-        Text("Horas iguales cubren todo el día. Fechas opcionales para vacaciones (AAAA-MM-DD).")
+        Text("Horas iguales cubren todo el día. Fechas opcionales (AAAA-MM-DD).")
         OutlinedTextField(first, { first = it }, label = { Text("Primer día") })
         OutlinedTextField(last, { last = it }, label = { Text("Último día") })
         val rule = runCatching { WindowRule.parse(listOf(target.name, days, start, end, first, last).joinToString("|")) }.getOrNull()
         Button({ rule?.let { save(listOf(it) + rules) } }, enabled = rule != null && rule !in rules) {
-            Text("Añadir con prioridad")
+            Text("Añadir al principio")
         }
     }
 }

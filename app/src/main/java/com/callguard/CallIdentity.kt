@@ -83,7 +83,7 @@ internal fun IdentityControl() {
         available = CallIdentity.available(context)
     }
     PolicySwitchRow(Icons.Rounded.Call, MaterialTheme.colorScheme.primary, "Identificar llamadas",
-        "Aviso silencioso de entrantes permitidas y salientes con nombre o número. Se pausa en modo privado.",
+        "Aviso silencioso al recibir o hacer llamadas. Se pausa en modo privado.",
         enabled) { checked ->
         enabled = checked
         prefs.edit().putBoolean(CallIdentity.KEY, checked).apply()

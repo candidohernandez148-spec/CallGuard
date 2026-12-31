@@ -31,8 +31,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -51,11 +49,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -380,31 +376,20 @@ private fun CallGuardScreen(openActivityRequests: Int, vm: CallGuardViewModel, a
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(
-                        "CALLGUARD",
-                        color = MaterialTheme.colorScheme.primary,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.8.sp
-                    )
                     Text(
                         if (settings) "Ajustes" else when (selectedSection) {
-                            CallGuardSection.PROTECTION -> "Llamadas"
+                            CallGuardSection.PROTECTION -> "CallGuard"
                             CallGuardSection.RULES -> "Reglas"
                             CallGuardSection.ACTIVITY -> "Actividad"
                         },
-                        fontSize = 25.sp,
-                        lineHeight = 32.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
+                        modifier = Modifier.weight(1f),
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
                     )
-                }
-
-                androidx.compose.material3.IconButton(onClick = { settings = !settings }) {
-                    androidx.compose.material3.Icon(if (settings) Icons.Rounded.Close else Icons.Rounded.Settings,
-                        if (settings) "Cerrar ajustes" else "Ajustes")
-                }
+                    androidx.compose.material3.IconButton(onClick = { settings = !settings }) {
+                        androidx.compose.material3.Icon(if (settings) Icons.Rounded.Close else Icons.Rounded.Settings,
+                            if (settings) "Cerrar ajustes" else "Ajustes")
+                    }
                 }
 
                 if (dashboardVisible) {
@@ -419,100 +404,40 @@ private fun CallGuardScreen(openActivityRequests: Int, vm: CallGuardViewModel, a
                         if (!enabled) policy.resume()
                     }
                     if (roleGranted && protectionEnabled && contactsPermissionGranted) MeetingControl()
-                    SetupGuide(roleGranted, contactsPermissionGranted, contactsRequired) {
-                        selectedSection = CallGuardSection.RULES
-                    }
-                }
-
-                // La recuperación de permisos permanece disponible en Protección.
-                val contactsPermissionRequired = contactsRequired
-                val showPermissionSetup = !settings && selectedSection == CallGuardSection.PROTECTION &&
-                    (!roleGranted || !contactsPermissionGranted)
-
-                if (showPermissionSetup) {
-                    Text(
-                        "Permisos y sistema",
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = MaterialTheme.colorScheme.onBackground
+                    val manager = remember(context) { context.getSystemService(RoleManager::class.java) }
+                    SetupGuide(
+                        role = roleGranted,
+                        roleAvailable = roleGranted || manager?.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING) == true,
+                        contacts = contactsPermissionGranted,
+                        required = contactsRequired,
+                        openSettings = contactsPromptAttempted,
+                        onActivate = {
+                            manager?.let { roleLauncher.launch(it.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING)) }
+                        },
+                        onContacts = {
+                            if (contactsPromptAttempted) {
+                                context.startActivity(Intent(
+                                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    android.net.Uri.parse("package:" + context.packageName)
+                                ))
+                            } else {
+                                permissionPrefs.edit().putBoolean("contacts_prompt_attempted", true).apply()
+                                contactsPromptAttempted = true
+                                contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+                            }
+                        },
+                        onRules = { navigate(CallGuardSection.RULES) }
                     )
-
-                    Column(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        if (!contactsPermissionGranted) {
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(22.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                            ) {
-                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("CONTACTOS", fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary)
-                                    Text(if (contactsPermissionRequired) "Permite reconocer tus contactos" else "Opcional · Mostrar nombres en llamadas entrantes y salientes", fontWeight = FontWeight.SemiBold)
-                                    Button(
-                                        onClick = {
-                                            if (contactsPromptAttempted) {
-                                                context.startActivity(android.content.Intent(
-                                                    android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                                    android.net.Uri.parse("package:" + context.packageName)
-                                                ))
-                                            } else {
-                                                permissionPrefs.edit().putBoolean("contacts_prompt_attempted", true).apply()
-                                                contactsPromptAttempted = true
-                                                contactsPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
-                                            }
-                                        },
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) { Text(if (contactsPromptAttempted) "Configurar" else "Permitir") }
-                                }
-                            }
-                        }
-                        if (!roleGranted) {
-                            val manager = context.getSystemService(RoleManager::class.java)
-                            val available = manager?.isRoleAvailable(RoleManager.ROLE_CALL_SCREENING) == true
-                            Card(
-                                modifier = Modifier.fillMaxWidth(),
-                                shape = RoundedCornerShape(22.dp),
-                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                            ) {
-                                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text("FILTRO ANDROID", fontSize = 11.sp, fontWeight = FontWeight.Bold,
-                                        color = MaterialTheme.colorScheme.primary)
-                                    Text(if (available) "Activa el filtro de llamadas" else "Filtro no disponible en este dispositivo", fontWeight = FontWeight.SemiBold)
-                                    Button(
-                                        onClick = {
-                                            manager?.let {
-                                                roleLauncher.launch(it.createRequestRoleIntent(RoleManager.ROLE_CALL_SCREENING))
-                                            }
-                                        },
-                                        enabled = available,
-                                        modifier = Modifier.fillMaxWidth()
-                                    ) { Text("Activar") }
-                                }
-                            }
-                        }
-                    }
                 }
 
-                if (settings) SettingsScreen(vm, protectionStatus, roleGranted, contactsPermissionGranted, contactsPermissionRequired, authenticate)
+                if (settings) SettingsScreen(vm, protectionStatus, roleGranted, contactsPermissionGranted, contactsRequired, authenticate)
                 else androidx.compose.animation.Crossfade(targetState = selectedSection, label = "Sección") {
                     androidx.compose.runtime.key(vm.profile) { CallPolicyControls(it) }
                 }
 
                 if (settings) {
-                Text(
-                    "Datos guardados solo en este teléfono",
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.55f),
-                    fontSize = 11.sp
-                )
-                Text(
-                    appVersionLabel,
-                    color = MaterialTheme.colorScheme.onBackground.copy(alpha = 0.42f),
-                    fontSize = 10.sp,
-                    modifier = Modifier.padding(bottom = 12.dp)
-                )
+                    Text(appVersionLabel, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 12.dp))
                 }
             }
             }

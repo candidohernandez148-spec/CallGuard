@@ -3,6 +3,10 @@ package com.callguard
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -14,7 +18,7 @@ import androidx.compose.ui.unit.dp
 internal fun ProfileSelector(vm: CallGuardViewModel) {
     val prefs = LocalContext.current.getSharedPreferences("callguard_policy", 0)
     if (prefs.windows().any { it.applies(java.time.LocalDateTime.now()) }) {
-        Text("Horario activo · ${vm.profile.label}. La selección manual cambia el perfil base.")
+        Text("${vm.profile.label} por horario. Aquí eliges el perfil base.")
     }
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         Profile.all(prefs).forEach { profile ->
@@ -28,9 +32,15 @@ internal fun ProfileSelector(vm: CallGuardViewModel) {
 internal fun Fold(title: String, content: @Composable () -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     Card(Modifier.fillMaxWidth(), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
-        TextButton(onClick = { expanded = !expanded }, modifier = Modifier.fillMaxWidth()) {
-            Text(title, Modifier.weight(1f))
-            Text(if (expanded) "Cerrar" else "Ver")
+        TextButton(
+            onClick = { expanded = !expanded },
+            modifier = Modifier.fillMaxWidth().semantics {
+                stateDescription = if (expanded) "Abierto" else "Cerrado"
+            },
+            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
+        ) {
+            Text(title, Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurface)
+            Icon(if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null)
         }
         if (expanded) Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) { content() }
     }
@@ -42,14 +52,14 @@ internal fun CustomRules(policy: CallPolicy) {
     val vault = remember { Vault.of(ctx) }
     var rotating by remember { mutableStateOf(policy.rotatingProtection()) }
     PolicySwitchRow(Icons.Rounded.Security, MaterialTheme.colorScheme.primary, "Números distintos",
-        "Desde el tercer desconocido distinto en 90 s. Requiere contactos y registro activo.",
+        "Desde el tercer desconocido en 90 s. Requiere contactos e historial.",
         rotating, !policy.privateMode()) { policy.setRotating(it); rotating = it }
     for ((key,title) in listOf("patterns" to "Patrones y rangos","emergency" to "Números de emergencia")) {
         Fold(title) {
             val emergency = key == "emergency"
             var input by remember { mutableStateOf("") }
             var entries by remember { mutableStateOf(vault.get(key)) }
-            Text(if (emergency) "Pasan incluso en Solo contactos. Nadie y lista negra tienen prioridad."
+            Text(if (emergency) "Siempre pasan, salvo en «Nadie» o si están en la lista negra."
                 else "Cada ? sustituye un dígito. Ejemplos +52998123???? o +529981234500-+529981234599.",
                 style = MaterialTheme.typography.bodySmall)
             OutlinedTextField(input, { input = it.trim() }, singleLine = true,
@@ -64,7 +74,7 @@ internal fun CustomRules(policy: CallPolicy) {
                 }
             }
             if (emergency && rule != null && rule in vault.get("blocked_numbers"))
-                Text("La lista negra impedirá esta excepción.", color = MaterialTheme.colorScheme.error)
+                Text("Este número está en la lista negra.", color = MaterialTheme.colorScheme.error)
             Button({
                 if (!emergency) pending = rule
                 else if (rule != null) {

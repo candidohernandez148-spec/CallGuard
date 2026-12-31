@@ -87,7 +87,7 @@ internal fun RulesScreen() {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         PolicyGroup(title = "Lista negra", modifier = Modifier.fillMaxWidth()) {
             Text(
-                "Tiene prioridad sobre tus contactos.",
+                "También bloquea a tus contactos.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -132,7 +132,7 @@ internal fun RulesScreen() {
             denied.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             if (expanded) NumberPage(denied, policy.mask())
             if (denied.loaded && blockedNumbers.isEmpty()) {
-                Text("Todavía no tienes números bloqueados manualmente.", style = MaterialTheme.typography.bodySmall,
+                Text("Lista vacía.", style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
@@ -152,8 +152,8 @@ internal fun RulesScreen() {
                 title = "Solo favoritos",
                 subtitle = if (favoritesOnly && context.checkSelfPermission(Manifest.permission.READ_CONTACTS) !=
                     android.content.pm.PackageManager.PERMISSION_GRANTED)
-                    "Sin contactos no se pueden verificar favoritos. Se bloquean también las devoluciones."
-                    else "Bloquear números que no estén marcados como favoritos",
+                    "Sin acceso a contactos también se bloquean las devoluciones."
+                    else null,
                 checked = favoritesOnly,
                 onCheckedChange = {
                     favoritesOnly = it
@@ -164,8 +164,8 @@ internal fun RulesScreen() {
             PolicySwitchRow(
                 icon = Icons.Rounded.Public,
                 accent = AccentOrange,
-                title = "Números internacionales",
-                subtitle = if (region == null) "País de SIM/red no detectado" else "Bloquear números de otros países · $region",
+                title = "Bloquear llamadas del extranjero",
+                subtitle = if (region == null) "No se detectó tu país" else "Solo desconocidos. Tu país: $region",
                 checked = blockForeign,
                 enabled = region != null,
                 onCheckedChange = { blockForeign = it; policy.setBlockForeignEnabled(it) }
@@ -175,7 +175,7 @@ internal fun RulesScreen() {
                 icon = Icons.AutoMirrored.Rounded.VolumeOff,
                 accent = AccentPurple,
                 title = "Silenciar bloqueadas",
-                subtitle = "La llamada sigue apareciendo",
+                subtitle = "Se muestran sin sonar",
                 checked = silenceBlocked,
                 onCheckedChange = { silenceBlocked = it; policy.setSilenceBlockedEnabled(it) }
             )
@@ -185,7 +185,7 @@ internal fun RulesScreen() {
                 accent = AccentPink,
                 title = "Avisos de bloqueo",
                 subtitle = if (!canNotify && (notificationPromptAttempted || notifyBlocked))
-                    "Avisos desactivados · abrir Ajustes" else "Notificación local",
+                    "Actívalos en Ajustes" else null,
                 checked = notifyBlocked && canNotify,
                 onCheckedChange = { value ->
                     if (!value) {
@@ -222,7 +222,7 @@ internal fun RulesScreen() {
                 icon = Icons.Rounded.Schedule,
                 accent = AccentBlue,
                 title = "Programar protección",
-                subtitle = if (scheduled) "Activa dentro del horario" else "Todo el día",
+                subtitle = if (scheduled) null else "Todo el día",
                 checked = scheduled,
                 onCheckedChange = {
                     scheduled = it

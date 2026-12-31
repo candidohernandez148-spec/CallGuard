@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -51,10 +52,7 @@ internal fun Dashboard(
                     dampingRatio = 0.55f, stiffness = 180f), label = "Escudo")
             Box(Modifier.size(46.dp).scale(size.value).background(accent.copy(alpha = 0.16f),
                 androidx.compose.foundation.shape.CircleShape), contentAlignment = Alignment.Center) {
-                androidx.compose.animation.Crossfade(targetState = active, label = "Protección") { on ->
-                Icon(Icons.Rounded.Security, null, tint = if (on) Color(0xFF71E5B1) else accent,
-                    modifier = Modifier.size(28.dp))
-                }
+                Icon(Icons.Rounded.Security, null, tint = accent, modifier = Modifier.size(28.dp))
             }
             Text("Protección", Modifier.weight(1f), color = Color.White, style = MaterialTheme.typography.titleMedium)
             Switch(modifier = Modifier.scale(1.14f).padding(horizontal = 4.dp), checked = enabled, onCheckedChange = null, enabled = ready)
@@ -88,34 +86,58 @@ internal fun Dashboard(
 }
 
 @Composable
-internal fun SetupGuide(role: Boolean, contacts: Boolean, required: Boolean, onRules: () -> Unit) {
+internal fun SetupGuide(
+    role: Boolean, roleAvailable: Boolean, contacts: Boolean, required: Boolean, openSettings: Boolean,
+    onActivate: () -> Unit, onContacts: () -> Unit, onRules: () -> Unit
+) {
     val prefs = androidx.compose.ui.platform.LocalContext.current.getSharedPreferences("callguard_policy", 0)
     val done = androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(prefs.getBoolean("guide_done", false)) }
-    if (done.value) return
-    val step = when {
-        required && !contacts -> 1
-        !role -> 2
-        else -> 3
+    fun dismiss() {
+        prefs.edit().putBoolean("guide_done", true).apply()
+        done.value = true
     }
-    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Primeros pasos · $step de 3", style = MaterialTheme.typography.titleMedium)
-            LinearProgressIndicator(progress = { step / 3f }, modifier = Modifier.fillMaxWidth())
-            Text(when (step) {
-                1 -> "Permite el acceso a contactos abajo para reconocer tu agenda. También puedes elegir Mi lista en Protección."
-                2 -> "Elige CallGuard como filtro de llamadas en el apartado Filtro Android."
-                else -> "Prueba un número sin llamar desde Reglas → Simular y permitir."
-            })
-            Row {
-                if (step == 3) Button({
-                    prefs.edit().putBoolean("guide_done", true).apply()
-                    done.value = true
-                    onRules()
-                }) { Text("Ir a Reglas") }
-                TextButton({
-                    prefs.edit().putBoolean("guide_done", true).apply()
-                    done.value = true
-                }) { Text("Cerrar guía") }
+
+    if (!role || !contacts) {
+        Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
+                if (!role) {
+                    if (roleAvailable) {
+                        SetupAction("Filtro de llamadas", "Activar", onActivate)
+                    } else {
+                        Text("Este teléfono no admite el filtro de llamadas.", style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+                if (!role && !contacts) PolicyDivider()
+                if (!contacts) {
+                    SetupAction(
+                        if (required) "Acceso a contactos" else "Mostrar nombres (opcional)",
+                        if (openSettings) "Abrir ajustes" else "Permitir", onContacts
+                    )
+                }
+            }
+        }
+    }
+    if (role && (contacts || !required) && !done.value) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            TextButton({ dismiss(); onRules() }, modifier = Modifier.weight(1f)) { Text("Revisar reglas") }
+            IconButton(onClick = ::dismiss) { Icon(Icons.Rounded.Close, "Ocultar sugerencia") }
+        }
+    }
+}
+
+@Composable
+private fun SetupAction(label: String, action: String, onClick: () -> Unit) {
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val stacked = maxWidth.value / LocalDensity.current.fontScale < 260f
+        if (stacked) {
+            Column {
+                Text(label, style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick) { Text(action) }
+            }
+        } else {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick) { Text(action) }
             }
         }
     }

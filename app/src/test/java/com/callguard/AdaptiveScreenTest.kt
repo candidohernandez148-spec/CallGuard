@@ -2,6 +2,7 @@ package com.callguard
 
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -35,6 +36,43 @@ class AdaptiveScreenTest {
                 }
             }
         }
+    }
+
+    @Test fun setupActionsAreDirectAndReadableAtLargeSize() {
+        val role = androidx.compose.runtime.mutableStateOf(false)
+        val contacts = androidx.compose.runtime.mutableStateOf(false)
+        var rulesOpened = false
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, 1.6f)) {
+                MaterialTheme {
+                    Column(Modifier.width(300.dp)) {
+                        SetupGuide(
+                            role = role.value, roleAvailable = true, contacts = contacts.value,
+                            required = true, openSettings = false,
+                            onActivate = { role.value = true },
+                            onContacts = { contacts.value = true },
+                            onRules = { rulesOpened = true }
+                        )
+                    }
+                }
+            }
+        }
+        compose.onNodeWithText("Revisar reglas").assertDoesNotExist()
+        compose.onNodeWithText("Activar").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Activar").assertDoesNotExist()
+        compose.onNodeWithText("Permitir").assertIsDisplayed().performClick()
+        compose.onNodeWithText("Permitir").assertDoesNotExist()
+        compose.onNodeWithText("Revisar reglas").assertIsDisplayed().performClick()
+        compose.runOnIdle { assertTrue(rulesOpened) }
+        compose.onNodeWithText("Revisar reglas").assertDoesNotExist()
+    }
+
+    @Test fun emptyHistoryExplainsPrivateModeWithoutShowingStats() {
+        org.robolectric.RuntimeEnvironment.getApplication().getSharedPreferences("callguard_policy", 0)
+            .edit().putBoolean("private_mode", true).apply()
+        section(CallGuardSection.ACTIVITY)
+        compose.onNodeWithText("Historial en pausa por el modo privado.").assertIsDisplayed()
+        compose.onNodeWithText("Resumen", substring = true).assertDoesNotExist()
     }
 
     @Test fun threeColumnsAtStandardSize() {
@@ -92,6 +130,11 @@ class AdaptiveScreenTest {
         policy.recordCall(200L, "+529991234567", "Ejemplo B", CallHistoryDirection.INCOMING,
             CallHistoryOutcome.INCOMING_DETECTED)
         section(CallGuardSection.ACTIVITY)
+        compose.onNodeWithText("Bloqueadas y silenciadas").assertDoesNotExist()
+        compose.onNodeWithText("Resumen (2)").performScrollTo().performClick()
+        compose.onNodeWithText("Bloqueadas y silenciadas").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("Resumen (2)").performScrollTo().performClick()
+        compose.onNodeWithText("Bloqueadas y silenciadas").assertDoesNotExist()
         compose.onNodeWithText("Bloqueadas").performScrollTo().performClick()
         compose.onNodeWithText("Ejemplo A").performScrollTo().assertIsDisplayed()
         compose.onNodeWithText("Ejemplo B").assertDoesNotExist()

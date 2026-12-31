@@ -39,10 +39,10 @@ internal object LocalRisk {
         others.count { it.length == number.length && it != number && it.dropLast(3) == number.dropLast(3) } >= 2
 
     fun explanation(reason: String) = when (reason) {
-        "Lista local de spam" -> "Riesgo alto · coincidencia con el archivo importado"
-        "Serie de números similares" -> "Riesgo alto · tres números con la misma raíz en 90 s"
-        "Llamada insistente" -> "Riesgo medio · repetición en 3 minutos"
-        "Ráfaga de números distintos" -> "Riesgo medio · varios desconocidos en 90 s"
+        "Lista local de spam" -> "Riesgo alto · En tu lista de spam"
+        "Serie de números similares" -> "Riesgo alto · 3 números similares en 90 s"
+        "Llamada insistente" -> "Riesgo medio · Repitió en 3 min"
+        "Ráfaga de números distintos" -> "Riesgo medio · Varios desconocidos en 90 s"
         else -> null
     }
 }
@@ -61,7 +61,7 @@ internal fun MeetingControl() {
     TextButton({
         until = if (active) 0 else System.currentTimeMillis() + 3600000
         prefs.edit().putLong("meeting", until).apply()
-    }) { Text(if (active) "Finalizar reunión" else "Reunión · silenciar desconocidos 1 h") }
+    }) { Text(if (active) "Finalizar reunión" else "Reunión · Silenciar desconocidos 1 h") }
 }
 
 internal fun previewContacts(ctx: Context, matches: (String) -> Boolean): List<String> {
@@ -130,18 +130,18 @@ internal fun LocalProtection() {
                 }
             }) { Text("Confirmar") } }, dismissButton = { TextButton({ pending = null }) { Text("Cancelar") } })
     }
-    Fold("Protección local y países") {
+    Fold("Spam y países") {
         FilterChip(campaign, {
             campaign = !campaign
             prefs.edit().putBoolean("campaign", campaign).apply()
-        }, label = { Text("Detectar series similares") })
-        Text("Desde el tercer desconocido en 90 s si solo cambian los últimos tres dígitos. Requiere contactos e historial activo.")
-        Text("Lista de spam · $spam números. TXT de hasta 1 MB, un número internacional con + por línea. Máximo 50 000.")
+        }, label = { Text("Números similares") })
+        Text("Bloquea al tercero en 90 s si solo cambian los últimos 3 dígitos. Requiere contactos e historial.")
+        Text("Spam ($spam) · TXT de hasta 1 MB y 50 000 números. Uno por línea, con + y código de país.")
         Row {
             Button({ picker.launch(arrayOf("text/plain")) }, enabled = !busy) { Text("Importar TXT") }
             TextButton({ pending = emptySet() }, enabled = !busy && spam > 0) { Text("Vaciar") }
         }
-        Text("País del número, no ubicación física. El bloqueo por país afecta también a contactos, salvo emergencias. Tiene prioridad sobre permisos temporales.")
+        Text("Se usa el país del número. El bloqueo incluye contactos y permisos temporales, salvo emergencias.")
         var pendingCountry by remember { mutableStateOf<String?>(null) }
         fun storeCountries(next: Set<String>) {
             perform {
@@ -156,7 +156,7 @@ internal fun LocalProtection() {
             }
         }
         var search by remember { mutableStateOf("") }
-        OutlinedTextField(search, { search = it }, label = { Text("Buscar país o código ISO") })
+        OutlinedTextField(search, { search = it }, label = { Text("Buscar país") })
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             val options = LocalRisk.regions.filter { it.contains(search,true) || LocalRisk.country(it).contains(search,true) }
             (countries + options.take(6)).forEach { code ->

@@ -10,10 +10,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.automirrored.rounded.CallMade
 import androidx.compose.material.icons.automirrored.rounded.CallReceived
 import androidx.compose.material3.Surface
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.History
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -73,28 +71,22 @@ internal fun ActivityScreen() {
     val denied = rememberNumberList(true, policy.ownRegion)
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         PolicyGroup(title = "Historial de llamadas", modifier = Modifier.fillMaxWidth()) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.History, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                Spacer(Modifier.size(8.dp))
-                Text("Total registrado", modifier = Modifier.weight(1f), fontWeight = FontWeight.SemiBold)
-                Text(historyEntries.size.toString(), color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
-            }
-            if (historyEntries.isNotEmpty()) {
-                val incoming = historyEntries.count { HistoryFilter.INCOMING.accepts(it.outcome) }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    DirectionTotal("Entrantes", incoming, true)
-                    DirectionTotal("Salientes", historyEntries.size - incoming, false)
-                }
-                WeeklyChart(historyEntries)
-            }
             if (historyEntries.isEmpty()) {
                 Text(
-                    "Sin llamadas registradas. Activa el filtro en Protección y permite el acceso a contactos para ver nombres. El modo privado pausa el historial.",
-                    style = MaterialTheme.typography.bodySmall,
+                    if (policy.privateMode()) "Historial en pausa por el modo privado." else "Aún no hay llamadas.",
+                    style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             } else {
+                Fold("Resumen (${historyEntries.size})") {
+                    val incoming = historyEntries.count { HistoryFilter.INCOMING.accepts(it.outcome) }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        DirectionTotal("Entrantes", incoming, true)
+                        DirectionTotal("Salientes", historyEntries.size - incoming, false)
+                    }
+                    WeeklyChart(historyEntries)
+                }
                 var selecting by remember { mutableStateOf(false) }
                 var selected by remember(historyEntries) { mutableStateOf(emptySet<CallHistoryEntry>()) }
                 var deleting by remember { mutableStateOf(false) }
@@ -115,7 +107,7 @@ internal fun ActivityScreen() {
                 undo?.let { n ->
                     if (n in denied.index) OutlinedButton({
                         denied.change(n, false) { undo = null }
-                    }, enabled = !denied.busy) { Text("Deshacer último bloqueo") }
+                    }, enabled = !denied.busy) { Text("Deshacer bloqueo") }
                 }
                 details?.let { n ->
                     val calls = historyEntries.filter { it.identity(policy.ownRegion) == n }
@@ -124,7 +116,7 @@ internal fun ActivityScreen() {
                         title = { Text(n.masked(policy.mask())) },
                         text = { Column {
                             if (!policy.mask()) Text(country)
-                            Text("Llamadas registradas · ${calls.size}")
+                            Text("Llamadas · ${calls.size}")
                             Text("Bloqueadas · " + calls.count { it.outcome == CallHistoryOutcome.BLOCKED })
                             Text("Silenciadas · " + calls.count { it.outcome == CallHistoryOutcome.SILENCED })
                             calls.map { it.reason }.filter { it.isNotBlank() }.groupingBy { it }.eachCount()
@@ -142,8 +134,8 @@ internal fun ActivityScreen() {
                         dismissButton = { OutlinedButton({ temporary = null }) { Text("Cancelar") } })
                 }
                 if (deleting) androidx.compose.material3.AlertDialog(onDismissRequest = { deleting = false },
-                    title = { Text("¿Eliminar ${selected.size} eventos locales?") },
-                    text = { Text("Se mantienen las excepciones recientes y el historial de Android.") },
+                    title = { Text("¿Borrar la selección (${selected.size})?") },
+                    text = { Text("Se conservan las excepciones y el historial del teléfono.") },
                     confirmButton = { Button({
                         val events = selected
                         deleting = false
@@ -168,8 +160,8 @@ internal fun ActivityScreen() {
                 if (confirmClear) {
                     androidx.compose.material3.AlertDialog(
                         onDismissRequest = { confirmClear = false },
-                        title = { Text("¿Borrar el historial local?") },
-                        text = { Text("Se eliminarán los eventos y las llamadas recientes usadas para excepciones. Tus listas y el historial del teléfono se conservarán.") },
+                        title = { Text("¿Borrar el historial de CallGuard?") },
+                        text = { Text("También se borrarán las excepciones recientes. Se conservan tus listas y el historial del teléfono.") },
                         confirmButton = {
                             Button(onClick = {
                                 confirmClear = false
@@ -193,7 +185,7 @@ internal fun ActivityScreen() {
                 val filtered = remember(historyEntries, filter, grouped, query, region) {
                     historyGroups(historyEntries, filter, query, grouped, region)
                 }
-                if (filtered.isEmpty()) Text("Sin llamadas en esta categoría")
+                if (filtered.isEmpty()) Text("Sin resultados")
                 filtered.take(visible).forEach { group ->
                     val entry = group.first()
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))

@@ -71,7 +71,7 @@ internal fun ProtectionScreen() {
         onDispose { prefs.unregisterOnSharedPreferenceChangeListener(listener) }
     }
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        PolicyGroup(title = "Quién puede llamarte", modifier = Modifier.fillMaxWidth()) {
+        PolicyGroup(title = "¿Quién puede llamarte?", modifier = Modifier.fillMaxWidth()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 listOf(
                     CallPolicy.AllowMode.CONTACTS.ordinal to "Contactos",
@@ -117,7 +117,7 @@ internal fun ProtectionScreen() {
                     Button(
                         onClick = {
                             if (!PhoneNumbers.isValidPhoneNumber(numberInput, CountryCode.ownRegion(context))) {
-                                numberInputError = "Introduce un número de teléfono válido"
+                                numberInputError = "Número no válido"
                             } else {
                                 val input = numberInput
                                 saved.change(input, true) {
@@ -138,7 +138,7 @@ internal fun ProtectionScreen() {
                 icon = Icons.Rounded.Replay,
                 accent = AccentGreen,
                 title = "Llamadas repetidas",
-                subtitle = "Permitir si vuelve a llamar en 3 min",
+                subtitle = "Si vuelve a llamar en 3 min",
                 checked = repeated,
                 enabled = mode != CallPolicy.AllowMode.NOBODY.ordinal,
                 onCheckedChange = { repeated = it; policy.setRepeatedAllowed(it) }
@@ -148,13 +148,13 @@ internal fun ProtectionScreen() {
                 icon = Icons.AutoMirrored.Rounded.CallMade,
                 accent = AccentBlue,
                 title = "Devoluciones",
-                subtitle = "Números que marcaste en los últimos 7 días",
+                subtitle = "Si llamaste en los últimos 7 días",
                 checked = allowRecent,
                 enabled = mode != CallPolicy.AllowMode.NOBODY.ordinal,
                 onCheckedChange = { allowRecent = it; policy.setRecentCallbacksAllowed(it) }
             )
         }
-        PolicyGroup(title = "Pausa temporal", modifier = Modifier.fillMaxWidth()) {
+        PolicyGroup(title = "Pausar filtro", modifier = Modifier.fillMaxWidth()) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(30, 60, 120).forEach { minutes ->
                     OutlinedButton(

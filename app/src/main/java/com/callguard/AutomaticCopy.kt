@@ -68,7 +68,7 @@ internal fun AutomaticCopyControls(vm: CallGuardViewModel, damaged: Boolean) {
         }
     }
     if (!damaged || AutomaticCopy.file(ctx).exists()) PolicyGroup("Copia automática local") {
-        Text("Reglas y listas cifradas en este dispositivo. Se reemplaza a diario cuando Android lo permite. Se pierde al desinstalar o perder la clave del dispositivo.")
+        Text("Copia diaria cifrada en este teléfono. Android puede retrasarla. Se pierde al desinstalar o perder la clave.")
         if (!damaged) OutlinedButton({
             perform {
                 withContext(Dispatchers.IO) { AutomaticCopy.configure(ctx, !enabled) }
